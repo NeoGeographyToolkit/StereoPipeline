@@ -46,6 +46,7 @@
 #include <iomanip>
 #include <string>
 #include <vector>
+#include <deque>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -81,10 +82,12 @@ struct Options: vw::GdalWriteOptions {
   std::string sfs_dem, lola_dem, max_lit_image_mosaic, output_dem, output_weight,
     shadow_fill_mode;
   double image_threshold, weight_blur_sigma, lit_blend_length,
-    shadow_blend_length, min_blend_size, shadow_fill_max_diam;
+    shadow_blend_length, min_blend_size, shadow_fill_max_diam,
+    shadow_fill_smooth_min, shadow_fill_max_depth;
   Options(): image_threshold(0.0), weight_blur_sigma(0.0), lit_blend_length(0.0),
              shadow_blend_length(0.0), min_blend_size(0.0),
-             shadow_fill_max_diam(0.0) {}
+             shadow_fill_max_diam(0.0), shadow_fill_smooth_min(0.0),
+             shadow_fill_max_depth(0.0) {}
 };
 
 // Label connected shadow blobs with 4-connectivity. Here shadow(col, row) is
@@ -388,6 +391,53 @@ void cleanShadowClassification(ImageView<float> const& image_mosaic_crop,
   }
 }
 
+// For each hole pixel, the 4-connected distance in pixels to the nearest pixel
+// outside the hole (1 on the hole edge). Only the hole pixels of dist are written.
+void holeEdgeDistance(ImageView<char> const& is_hole,
+                      std::vector<Vector2i> const& pix,
+                      // Output
+                      ImageView<double> & dist) {
+  int cols = is_hole.cols(), rows = is_hole.rows();
+  int dcol[4] = {1, -1, 0, 0};
+  int drow[4] = {0, 0, 1, -1};
+  std::deque<Vector2i> queue;
+  for (size_t i = 0; i < pix.size(); i++) {
+    int col = pix[i].x(), row = pix[i].y();
+    dist(col, row) = -1.0;
+    for (int k = 0; k < 4; k++) {
+      int c = col + dcol[k], r = row + drow[k];
+      if (c < 0 || r < 0 || c >= cols || r >= rows || !is_hole(c, r)) {
+        dist(col, row) = 1.0;
+        queue.push_back(pix[i]);
+        break;
+      }
+    }
+  }
+  while (!queue.empty()) {
+    Vector2i p = queue.front();
+    queue.pop_front();
+    for (int k = 0; k < 4; k++) {
+      int c = p.x() + dcol[k], r = p.y() + drow[k];
+      if (c < 0 || r < 0 || c >= cols || r >= rows || !is_hole(c, r))
+        continue;
+      if (dist(c, r) >= 0)
+        continue;
+      dist(c, r) = dist(p.x(), p.y()) + 1.0;
+      queue.push_back(Vector2i(c, r));
+    }
+  }
+}
+
+// Polynomial smooth minimum of a and b over a transition width k. It equals
+// std::min(a, b) when |a - b| >= k, is never above it, and has a continuous slope.
+// With k <= 0 it is the plain minimum.
+double smoothMin(double a, double b, double k) {
+  if (k <= 0)
+    return std::min(a, b);
+  double h = std::max(0.0, std::min(1.0, 0.5 + 0.5 * (b - a) / k));
+  return b * (1.0 - h) + a * h - k * h * (1.0 - h);
+}
+
 // Build the fill DEM used inside the shadow. For 'lola' this is the LOLA DEM.
 // For 'curved' and 'lola-curved' it is the SfS DEM outside the shadow blobs (so
 // the fill is continuous with the surrounding terrain across the boundary), and
@@ -401,6 +451,7 @@ ImageView<float> buildShadowFill(ImageView<float> const& sfs_dem_crop,
                                  ImageView<PixelMask<float>> const& inv_mask,
                                  std::string const& mode,
                                  double min_blend_size, double max_diam,
+                                 double smooth_min_k, double max_depth,
                                  float lola_nodata) {
   ImageView<float> fill_crop;
   if (mode == "lola") {
@@ -467,6 +518,10 @@ ImageView<float> buildShadowFill(ImageView<float> const& sfs_dem_crop,
       is_hole(col, row) = 0;
   }
 
+  // Distance in pixels from the hole edge, used to taper the smooth minimum.
+  ImageView<double> hole_dist(cols, rows);
+  double smooth_min_taper = 10.0;
+
   for (int b = 1; b <= num_blobs; b++) {
     // Skip blobs that are not fully contained (they extend past the crop): these
     // keep the plain fill (LOLA for 'curved', the SfS for 'lola-curved'), the
@@ -492,17 +547,48 @@ ImageView<float> buildShadowFill(ImageView<float> const& sfs_dem_crop,
     double c_est = estimateLocalCurvature(sfs_d, shadow, blob_pix[b], cols, rows);
     double forcing = std::max(c_est, 0.0);
     solveSOR(is_hole, sfs_d, forcing, blob_pix[b], zfill);
+    if (smooth_min_k > 0)
+      holeEdgeDistance(is_hole, blob_pix[b], hole_dist);
+
+    // The solution is linear in the forcing. To keep the fill no deeper than
+    // max_depth below LOLA, also solve with no forcing and scale the forcing part
+    // by the largest factor in [0, 1] that meets the limit. This keeps it smooth.
+    std::vector<double> z_forced(blob_pix[b].size()), z_flat(blob_pix[b].size());
+    for (size_t i = 0; i < blob_pix[b].size(); i++)
+      z_forced[i] = zfill(blob_pix[b][i].x(), blob_pix[b][i].y());
+    double scale = 1.0;
+    if (max_depth > 0 && forcing > 0) {
+      solveSOR(is_hole, sfs_d, 0.0, blob_pix[b], zfill);
+      for (size_t i = 0; i < blob_pix[b].size(); i++) {
+        int col = blob_pix[b][i].x(), row = blob_pix[b][i].y();
+        z_flat[i] = zfill(col, row);
+        if (lola_dem_crop(col, row) == lola_nodata)
+          continue;
+        double floor_val = (double)lola_dem_crop(col, row) - max_depth;
+        double dip = z_flat[i] - z_forced[i];
+        if (dip > 0 && z_forced[i] < floor_val)
+          scale = std::min(scale, std::max(0.0, (z_flat[i] - floor_val) / dip));
+      }
+    }
 
     for (size_t i = 0; i < blob_pix[b].size(); i++) {
       int col = blob_pix[b][i].x(), row = blob_pix[b][i].y();
-      double val = zfill(col, row);
+      double val = z_forced[i];
+      if (scale < 1.0)
+        val = z_flat[i] + scale * (z_forced[i] - z_flat[i]);
       // 'curved' uses the surface as is. 'lola-curved' takes the per-pixel
       // minimum of the surface, the SfS, and LOLA, so the fill follows
       // whichever is lowest and cannot rise above the surrounding terrain.
+      // A smooth minimum (width smooth_min_k) avoids a slope jump where the
+      // lowest surface switches. Its width tapers to 0 at the hole edge, where the
+      // surface equals the SfS, so the fill meets the SfS there with no step.
       if (mode == "lola-curved") {
-        val = std::min(val, (double)sfs_dem_crop(col, row));
+        double k = 0.0;
+        if (smooth_min_k > 0)
+          k = smooth_min_k * std::min(1.0, hole_dist(col, row) / smooth_min_taper);
+        val = smoothMin(val, (double)sfs_dem_crop(col, row), k);
         if (lola_dem_crop(col, row) != lola_nodata)
-          val = std::min(val, (double)lola_dem_crop(col, row));
+          val = smoothMin(val, (double)lola_dem_crop(col, row), k);
       }
       fill_crop(col, row) = val;
     }
@@ -721,7 +807,8 @@ public:
     ImageView<float> fill_crop
       = buildShadowFill(sfs_dem_crop, lola_dem_crop, inv_mask,
                         m_opt.shadow_fill_mode, m_opt.min_blend_size,
-                        m_opt.shadow_fill_max_diam, m_lola_nodata);
+                        m_opt.shadow_fill_max_diam, m_opt.shadow_fill_smooth_min,
+                        m_opt.shadow_fill_max_depth, m_lola_nodata);
 
     // Do the blending
     ImageView<float> blended_dem
@@ -773,6 +860,10 @@ void handle_arguments(int argc, char *argv[], Options& opt) {
      "What to put in a permanently shadowed hole before blending. 'lola' uses the LOLA DEM (the legacy behavior). 'curved' fills with a surface grown from the surrounding SfS that curves gently downward, found by solving the Laplace equation with a locally estimated curvature, clamped so it cannot rise above its surroundings. 'lola-curved' (the default) is the per-pixel minimum of the SfS, LOLA, and that curved surface, so the fill cannot rise above the surrounding terrain. See --shadow-fill-max-diameter.")
     ("shadow-fill-max-diameter", po::value<double>(&opt.shadow_fill_max_diam)->default_value(0.0),
      "The maximum hole diameter, in pixels, for which the curved surface is computed in the 'curved' and 'lola-curved' modes. Larger holes keep the plain LOLA or SfS fill. Ignored when --shadow-fill-mode is 'lola'. A value such as 300 is reasonable.")
+    ("shadow-fill-smooth-min", po::value<double>(&opt.shadow_fill_smooth_min)->default_value(0.0),
+     "In the 'lola-curved' mode, combine the curved surface, SfS, and LOLA with a smooth minimum of this width, in meters, instead of a plain minimum, to avoid creases where the lowest surface changes. Set to 0 for the plain minimum.")
+    ("shadow-fill-max-depth", po::value<double>(&opt.shadow_fill_max_depth)->default_value(0.0),
+     "In the 'curved' and 'lola-curved' modes, reduce the downward curvature of the fill in a shadowed hole so it goes no deeper than this many meters below LOLA. Set to 0 for no limit.")
     ("output-dem", po::value(&opt.output_dem), "The blended output DEM to save.")
     ("output-weight", po::value(&opt.output_weight), "The weight showing the proportion of the SfS DEM in the blend with the LOLA DEM (1 is for purely SfS and 0 is for purely LOLA).");
 
@@ -812,6 +903,9 @@ void handle_arguments(int argc, char *argv[], Options& opt) {
   if (opt.shadow_fill_mode != "lola" && opt.shadow_fill_max_diam <= 0)
     vw_throw(ArgumentErr() << "The --shadow-fill-max-diameter must be positive "
              << "for the 'curved' and 'lola-curved' shadow fill modes.\n");
+  if (opt.shadow_fill_smooth_min < 0 || opt.shadow_fill_max_depth < 0)
+    vw_throw(ArgumentErr() << "The --shadow-fill-smooth-min and --shadow-fill-max-depth "
+             << "values must be non-negative.\n");
 
   // Create the output directory
   vw::create_out_dir(opt.output_dem);
