@@ -474,6 +474,9 @@ def keepOnlySpecified(keep_only, out_prefix, subdirs, settings):
     # Delete the other files and directories
     for f in list(all_files) + subdirs:
         if f not in keep_files:
+            if not os.path.lexists(f):
+                # An earlier cleanup may have wiped it
+                continue
             print("Deleting: " + f)
             if os.path.isdir(f):
                 shutil.rmtree(f)
@@ -1118,7 +1121,13 @@ if __name__ == '__main__':
             if (opt.stop_point <= step):
                 sys.exit()
         if (opt.stop_point > Step.clean):
-          if len(subdirs) == 0:
+          if opt.entry_point == Step.clean and \
+             os.path.exists(out_prefix + '-dirList.txt'):
+            # Cleanup-only run. Wipe the tiles of the existing run. A regenerated
+            # list can differ with other options or another build. Form the paths
+            # with the current prefix, as the run may have been moved.
+            subdirs = [tile_dir(out_prefix, tile) for tile in readTiles(out_prefix)]
+          else:
             # If this was not created by now, do it now
             subdirs = create_subdirs_symlink(opt, args, settings)
           keepOnlySpecified(opt.keep_only, out_prefix, subdirs, settings)
