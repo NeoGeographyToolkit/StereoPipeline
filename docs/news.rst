@@ -111,6 +111,9 @@ parallel_stereo (:numref:`parallel_stereo`):
   * Option ``--skip-image-normalization`` now accepts any GDAL-supported input
     image format, including ``.vrt``. It works with ``--cost-mode`` 3 and 4
     (:numref:`stereodefault`).
+  * Fixed a cleanup-only run (``--entry-point 6``) leaving tile subdirectories
+    on disk when the job size or build differed from the original run
+    (:numref:`entrypoints`).
 
 jitter_solve (:numref:`jitter_solve`):
   * Added ``--gcp-robust-threshold``, to apply a robust cost function to the
