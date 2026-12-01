@@ -2023,7 +2023,7 @@ The blending can be done as::
       --shadow-blend-length 20           \
       --min-blend-size 25                \
       --weight-blur-sigma 10             \
-      --shadow-fill-mode lola-curved     \
+      --shadow-fill-mode lola            \
       --shadow-fill-max-diameter 300     \
       --output-dem sfs_blend.tif         \
       --output-weight sfs_weight.tif
@@ -2048,10 +2048,11 @@ dimensions less than ``--min-blend-size``, where the SfS DEM is
 kept. See :numref:`sfs_blend` for more details.
 
 The ``--shadow-fill-mode`` option, shown above, controls the hole fill
-(:numref:`sfs_blend_fill`). The default value ``lola-curved`` uses the per-pixel
+(:numref:`sfs_blend_fill`). The value ``lola`` fills with the plain LOLA DEM,
+and is recommended for now. The default value ``lola-curved`` uses the per-pixel
 minimum of the SfS, the LOLA DEM, and a surface that curves gently downward in
-the hole, so the fill cannot rise above the surrounding terrain. The value
-``lola`` keeps the original behavior of filling with the plain LOLA DEM.
+the hole, so the fill cannot rise above the surrounding terrain. It can however
+produce spurious pits below both the SfS and LOLA on shadowed crater floors.
 
 The blended result should be inspected. If the fill in some shadowed areas needs
 to be touched up, that area can be re-blended on a clip and merged back into the
