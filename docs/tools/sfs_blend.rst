@@ -32,7 +32,9 @@ shadowed hole. Three modes are supported.
 
 - ``lola-curved`` (the default): the per-pixel minimum of the SfS, the LOLA DEM,
   and the curved surface. The minimum keeps the fill from rising above the
-  surrounding terrain even when LOLA itself does that.
+  surrounding terrain even when LOLA itself does that. This mode can however
+  produce spurious pits below both the SfS and LOLA on shadowed crater floors,
+  so ``lola`` is recommended for now.
 
 The seam where the fill meets the lit terrain is softened with a feathered blur:
 the blended DEM is blurred (with a standard deviation of
@@ -48,7 +50,7 @@ A reasonable invocation is::
       --lola-dem lola.tif                 \
       --max-lit-image-mosaic max_lit.tif  \
       --image-threshold 0.005             \
-      --shadow-fill-mode lola-curved      \
+      --shadow-fill-mode lola             \
       --shadow-fill-max-diameter 300      \
       --lit-blend-length 20               \
       --shadow-blend-length 20            \
