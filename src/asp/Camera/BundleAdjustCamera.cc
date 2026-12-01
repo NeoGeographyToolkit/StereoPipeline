@@ -475,8 +475,10 @@ void calcCameraCenters(std::string const& stereo_session,
   return;
 }
 
-// Some logic for camera position uncertainty, used in bundle_adjust and jitter_solve
-void handleCameraPositionUncertainty(asp::BaBaseOptions & opt, bool have_datum) {
+// Some logic for camera position uncertainty, used in bundle_adjust and jitter_solve.
+// Caps --parameter-tolerance at 1e-10 unless the user set it.
+void handleCameraPositionUncertainty(asp::BaBaseOptions & opt, bool have_datum,
+                                     bool user_set_param_tol) {
 
   // Create map from image name to index
   std::map<std::string, int> image_name_to_index;
@@ -510,7 +512,9 @@ void handleCameraPositionUncertainty(asp::BaBaseOptions & opt, bool have_datum) 
   }
 
   // This constraint requires the solver to work harder to converge.
-  opt.parameter_tolerance = std::min(opt.parameter_tolerance, 1e-10);
+  // Keep the parameter tolerance if set by the user.
+  if (!user_set_param_tol)
+    opt.parameter_tolerance = std::min(opt.parameter_tolerance, 1e-10);
 
   // Ensure each horizontal and vertical uncertainty is positive
   for (int i = 0; i < (int)opt.image_files.size(); i++) {

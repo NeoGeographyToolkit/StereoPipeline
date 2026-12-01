@@ -176,8 +176,10 @@ void calcCameraCenters(std::string const& stereo_session,
                        std::vector<vw::CamPtr>  const& cams,
                        std::vector<std::vector<vw::Vector3>> & cam_positions);
 
-// Some logic for camera position uncertainty, used in bundle_adjust and jitter_solve
-void handleCameraPositionUncertainty(asp::BaBaseOptions & opt, bool have_datum);
+// Some logic for camera position uncertainty, used in bundle_adjust and jitter_solve.
+// Caps --parameter-tolerance at 1e-10 unless the user set it.
+void handleCameraPositionUncertainty(asp::BaBaseOptions & opt, bool have_datum,
+                                     bool user_set_param_tol);
 
 } // end namespace asp
 

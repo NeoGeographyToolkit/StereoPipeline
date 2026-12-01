@@ -1466,7 +1466,8 @@ Optimization
 
 --parameter-tolerance <double (default: 1e-8)>
     Stop when the relative error in the variables being optimized is less than
-    this. When ``--solve-intrinsics`` is used, the default is 1e-12.
+    this. When ``--solve-intrinsics`` is used, the default is 1e-12. Otherwise,
+    when ``--camera-position-uncertainty`` is used, the default is 1e-10.
 
 --num-passes <integer (default: 2)>
     How many passes of bundle adjustment to do, with given number

@@ -708,8 +708,10 @@ void loadValidateBaOptions(po::variables_map const& vm,
   // If opt.camera_position_uncertainty is non-empty, read this file. It
   // has the image name and the uncertainty in the camera position.
   bool have_camera_position_uncertainty = !opt.camera_position_uncertainty_str.empty();
+  bool user_set_param_tol = !vm["parameter-tolerance"].defaulted();
   if (have_camera_position_uncertainty)
-   asp::handleCameraPositionUncertainty(opt, have_datum);
+   asp::handleCameraPositionUncertainty(opt, have_datum, user_set_param_tol);
+  vw::vw_out() << "Parameter tolerance: " << opt.parameter_tolerance << "\n";
 
   // Set camera weight to 0 if camera position weight is positive
   if (opt.camera_position_weight > 0) {
@@ -939,7 +941,8 @@ void handleBaArgs(int argc, char *argv[], asp::BaOptions& opt) {
      "Set the maximum number of iterations.")
     ("parameter-tolerance",  po::value(&opt.parameter_tolerance)->default_value(1e-8),
      "Stop when the relative error in the variables being optimized is less than this. "
-     "When --solve-intrinsics is used, the default is 1e-12.")
+     "When --solve-intrinsics is used, the default is 1e-12. Otherwise, when "
+     "--camera-position-uncertainty is used, the default is 1e-10.")
     ("num-passes",
      po::value(&opt.num_passes)->default_value(2),
      "How many passes of bundle adjustment to do, with given number of iterations in each "
