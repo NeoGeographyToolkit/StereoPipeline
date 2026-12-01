@@ -2483,7 +2483,7 @@ Command-line options for jitter_solve
     (:numref:`jitter_anchor_points`). Available as of build 2026/10
     (:numref:`release`).
 
---parameter-tolerance <double (default: 1e-8)>
+--parameter-tolerance <double (default: 1e-12)>
     Stop when the relative error in the variables being optimized
     is less than this.
 

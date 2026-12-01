@@ -728,8 +728,10 @@ void handle_arguments(int argc, char *argv[], Options& opt, rig::RigSet & rig) {
 
   bool have_camera_position_uncertainty = !opt.camera_position_uncertainty_str.empty();
   bool have_datum = true; // Jitter solving always expects a datum
+  bool user_set_param_tol = !vm["parameter-tolerance"].defaulted();
   if (have_camera_position_uncertainty)
-   asp::handleCameraPositionUncertainty(opt, have_datum);
+   asp::handleCameraPositionUncertainty(opt, have_datum, user_set_param_tol);
+  vw::vw_out() << "Parameter tolerance: " << opt.parameter_tolerance << "\n";
 
   if (opt.rotation_weight < 0)
     vw_throw(ArgumentErr() << "The rotation weight must be non-negative.\n");

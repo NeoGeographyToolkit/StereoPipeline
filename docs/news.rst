@@ -73,6 +73,8 @@ bundle_adjust (:numref:`bundle_adjust`):
   * The options ``--transform-cameras-using-gcp``,
     ``--transform-cameras-with-shared-gcp``, and ``--init-camera-using-gcp``
     now fail for non-pinhole cameras, where they had no effect.
+  * Bug fix: with ``--camera-position-uncertainty``, a user-set
+    ``--parameter-tolerance`` is no longer capped at 1e-10 (:numref:`ba_options`).
 
 parallel_stereo (:numref:`parallel_stereo`):
   * Added the ``--mapproject`` option, to mapproject the raw input images onto a
@@ -141,6 +143,9 @@ jitter_solve (:numref:`jitter_solve`):
     in parallel.
   * The camera position uncertainty constraint uses the analytical cost function
     (:numref:`ba_cam_constraints`).
+  * Bug fix: with ``--camera-position-uncertainty``, a user-set
+    ``--parameter-tolerance`` is no longer capped at 1e-10
+    (:numref:`jitter_options`).
 
 sfs (:numref:`sfs`):
   * Added the `SfsPipeline repository
