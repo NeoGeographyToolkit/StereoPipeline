@@ -91,8 +91,12 @@ value is too large for the image. This keeps a minimum number of points across
 the smaller dimension. On a small image a value such as 100 may therefore be
 lowered, with a printed message.
 
-The usual outputs, ``D_sub.tif`` and ``D_sub_spread.tif``, are still written,
-unchanged, unaffected by any of these additional options.
+The usual outputs, ``D_sub.tif`` and ``D_sub_spread.tif``, are still written.
+They are the low-resolution seed, gridded at ``--output_dec_scale`` times the
+input pixel size, with disparities in those coarse pixels. With
+``--subpixel-mode 1`` they are written as float, so the sub-pixel fractions are
+kept. Otherwise they are integers. For accurate sub-pixel offsets at
+full resolution use the match file or GeoPackage outputs below.
 
 .. _sparse_disp_match:
 

@@ -803,6 +803,11 @@ def run_blocks(param):
           zip(XYc_i[:,0], XYc_i[:,1], search_range_xy_i[:,0], search_range_xy_i[:,1], dxy0_i[:,0],dxy0_i[:,1]):
         #print("S_buffer.Nodata=%f, T_buffer.noData"% (matcher.S_sub.noData, matcher.T_sub.noData)
         count=count+1
+        # The search window is read at integer pixels, and the measured offset is
+        # relative to it, so the prior offset must be an integer too. A fractional
+        # prior (from sub-pixel matches at the previous level) would be counted twice.
+        dx0 = np.round(dx0)
+        dy0 = np.round(dy0)
         t_xr=[Xc-(template_size/2-1)-KW,      Xc+(template_size/2) +KW]
         t_yr=[Yc-(template_size/2-1)-KW,      Xc+(template_size/2) +KW]
         s_xr=[Xc+dx0-(search_range_x/2-1)-KW, Xc+(search_range_x/2)+KW]
@@ -1773,8 +1778,12 @@ def main():
         yg     = (np.arange(0, ny1)+0.5)*Gdy+y0
         disp_file   = output_prefix + '-D_sub.tif'
         spread_file = output_prefix + '-D_sub_spread.tif'
-        dispDs      = driver.Create(disp_file,   nx1, ny1, 3, gdalconst.GDT_Int32)
-        spreadDs    = driver.Create(spread_file, nx1, ny1, 3, gdalconst.GDT_Int32)
+        # With sub-pixel refinement keep the fractional disparity, else integers
+        disp_type   = gdalconst.GDT_Int32
+        if options.subpixel_mode >= 1:
+            disp_type = gdalconst.GDT_Float32
+        dispDs      = driver.Create(disp_file,   nx1, ny1, 3, disp_type)
+        spreadDs    = driver.Create(spread_file, nx1, ny1, 3, disp_type)
         # interpolate the scaled dx and dy values
         OutBlocksize = 1024
         c0_out       = np.arange(0, xg.shape[0], OutBlocksize)
