@@ -2840,7 +2840,12 @@ Command-line options for jitter_solve
 --use-lon-lat-height-gcp-error
     Constrain the triangulated points tied to GCP in the longitude, latitude,
     and height space, instead of ECEF. The standard deviations in the GCP file
-    are applied accordingly.
+    are applied in degrees for latitude and longitude and in meters for height.
+
+--use-neu-gcp-error
+    Constrain the triangulated points tied to GCP in the local North, East, and
+    Up frame at each GCP, instead of ECEF. The three standard deviations in the
+    GCP file are applied along North, East, and Up, in meters.
 
 --overlap-limit <integer (default: 0)>
     Limit the number of subsequent images to search for matches to

@@ -457,8 +457,13 @@ void handle_arguments(int argc, char *argv[], Options& opt, rig::RigSet & rig) {
     ("use-lon-lat-height-gcp-error",
      po::bool_switch(&opt.use_llh_error)->default_value(false)->implicit_value(true),
      "Constrain the triangulated points tied to GCP in the longitude, latitude, and height "
-     "space, instead of ECEF. The standard deviations in the GCP file are applied "
-     "accordingly.")
+     "space, instead of ECEF. The standard deviations in the GCP file are applied in "
+     "degrees for latitude and longitude and in meters for height.")
+    ("use-neu-gcp-error",
+     po::bool_switch(&opt.use_neu_error)->default_value(false)->implicit_value(true),
+     "Constrain the triangulated points tied to GCP in the local North, East, and Up "
+     "frame at each GCP, instead of ECEF. The three standard deviations in the GCP file "
+     "are applied along North, East, and Up, in meters.")
     ("accept-provided-mapproj-dem",
      po::bool_switch(&asp::stereo_settings().accept_provided_mapproj_dem)->default_value(false)->implicit_value(true),
      "Accept the DEM provided on the command line as the one mapprojection was done with, "
@@ -732,6 +737,10 @@ void handle_arguments(int argc, char *argv[], Options& opt, rig::RigSet & rig) {
   if (have_camera_position_uncertainty)
    asp::handleCameraPositionUncertainty(opt, have_datum, user_set_param_tol);
   vw::vw_out() << "Parameter tolerance: " << opt.parameter_tolerance << "\n";
+
+  if (opt.use_llh_error && opt.use_neu_error)
+    vw_throw(ArgumentErr()
+             << "Cannot use both --use-lon-lat-height-gcp-error and --use-neu-gcp-error.\n");
 
   if (opt.rotation_weight < 0)
     vw_throw(ArgumentErr() << "The rotation weight must be non-negative.\n");
@@ -1229,8 +1238,9 @@ void jitterSolvePass(int                                 pass,
   asp::recordCostTerm("reference terrain", problem.NumResidualBlocks(), cost_terms);
 
   // Add the GCP constraint. GCP can come from GCP files or ISIS cnet.
-  addGcpConstraint(opt, outliers, opt.use_llh_error, opt.fix_gcp_xyz,
-                   cnet, tri_points_vec, weight_per_residual, problem); // outputs
+  addGcpConstraint(opt, outliers, opt.use_llh_error, opt.use_neu_error,
+                   opt.fix_gcp_xyz, cnet, tri_points_vec,
+                   weight_per_residual, problem); // outputs
   asp::recordCostTerm("GCP", problem.NumResidualBlocks(), cost_terms);
 
   // Add the constraint to keep the camera positions close to initial values.

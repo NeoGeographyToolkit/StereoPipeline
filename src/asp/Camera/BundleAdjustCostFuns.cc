@@ -1296,6 +1296,7 @@ void addCamPositionUncertaintyCostFun(asp::BaOptions           const& opt,
 void addGcpOrDemConstraint(asp::BaBaseOptions const& opt,
                            std::string        const& cost_function_str,
                            bool                      use_llh_error,
+                           bool                      use_neu_error,
                            bool                      fix_gcp_xyz,
                            // Outputs
                            vw::ControlNetwork & cnet,
@@ -1320,20 +1321,23 @@ void addGcpOrDemConstraint(asp::BaBaseOptions const& opt,
     if (ba_state.get_point_outlier(ipt))
       continue; // skip outliers
 
-    if (cnet[ipt].type() == vw::ControlPoint::GroundControlPoint)
+    bool is_gcp = (cnet[ipt].type() == vw::ControlPoint::GroundControlPoint);
+    if (is_gcp)
       num_gcp++;
 
     vw::Vector3 observation = cnet[ipt].position();
     vw::Vector3 xyz_sigma   = cnet[ipt].sigma();
 
     ceres::CostFunction* cost_function = NULL;
-    if (!use_llh_error) {
-      cost_function = asp::XYZError::Create(observation, xyz_sigma);
-    } else {
+    if (use_neu_error && is_gcp) {
+      cost_function = asp::NEUError::Create(observation, xyz_sigma, opt.datum);
+    } else if (use_llh_error) {
       vw::Vector3 llh_sigma = xyz_sigma;
       // make lat, lon into lon, lat
       std::swap(llh_sigma[0], llh_sigma[1]);
       cost_function = LLHError::Create(observation, llh_sigma, opt.datum);
+    } else {
+      cost_function = asp::XYZError::Create(observation, xyz_sigma);
     }
 
     // By default GCP get a non-robust loss, as those are assumed to be accurate.
@@ -1341,12 +1345,12 @@ void addGcpOrDemConstraint(asp::BaBaseOptions const& opt,
     // --cost-function) is applied to the GCP. For from-DEM points (not GCP),
     // the --heights-from-dem option uses a robust cost function with its own
     // robust threshold. The threshold acts on the residual already normalized
-    // by the sigma (see XYZError / LLHError).
-    bool is_gcp = (cnet[ipt].type() == vw::ControlPoint::GroundControlPoint);
+    // by the sigma (see XYZError / LLHError / NEUError).
     ceres::LossFunction* loss_function = NULL;
     if (is_gcp && opt.gcp_robust_threshold > 0) {
       loss_function = get_loss_function(cost_function_str, opt.gcp_robust_threshold);
-    } else if ((!opt.heights_from_dem.empty() ||
+    } else if (!is_gcp &&
+               (!opt.heights_from_dem.empty() ||
                 !opt.heights_from_dem_list.empty()) &&
                opt.heights_from_dem_uncertainty > 0 &&
                opt.heights_from_dem_robust_threshold > 0) {

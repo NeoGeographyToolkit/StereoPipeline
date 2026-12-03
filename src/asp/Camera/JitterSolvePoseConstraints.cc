@@ -280,6 +280,7 @@ void addTriConstraint(asp::BaBaseOptions     const& opt,
 void addGcpConstraint(asp::BaBaseOptions     const& opt,
                       std::set<int>          const& outliers,
                       bool                          use_llh_error,
+                      bool                          use_neu_error,
                       bool                          fix_gcp_xyz,
                       // Outputs
                       vw::ControlNetwork      & cnet,
@@ -301,19 +302,21 @@ void addGcpConstraint(asp::BaBaseOptions     const& opt,
 
     // Use same cost function as for bundle adjustment
     ceres::CostFunction* cost_function = NULL;
-    if (!use_llh_error) {
-      cost_function = XYZError::Create(observation, xyz_sigma);
-    } else {
+    if (use_neu_error) {
+      cost_function = NEUError::Create(observation, xyz_sigma, opt.datum);
+    } else if (use_llh_error) {
       vw::Vector3 llh_sigma = xyz_sigma;
       // make lat, lon into lon, lat
       std::swap(llh_sigma[0], llh_sigma[1]);
       cost_function = LLHError::Create(observation, llh_sigma, opt.datum);
+    } else {
+      cost_function = XYZError::Create(observation, xyz_sigma);
     }
 
     // By default GCP get a non-robust loss, as they are assumed to be accurate.
     // With --gcp-robust-threshold, a robust loss (of type --cost-function) is
     // applied instead. The robust threshold acts on the GCP residual already
-    // normalized by the GCP sigma (see XYZError / LLHError).
+    // normalized by the GCP sigma (see XYZError / LLHError / NEUError).
     ceres::LossFunction* loss_function = NULL;
     if (opt.gcp_robust_threshold > 0)
       loss_function = get_loss_function(opt.cost_function, opt.gcp_robust_threshold);

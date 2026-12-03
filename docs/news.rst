@@ -75,6 +75,11 @@ bundle_adjust (:numref:`bundle_adjust`):
     now fail for non-pinhole cameras, where they had no effect.
   * Bug fix: with ``--camera-position-uncertainty``, a user-set
     ``--parameter-tolerance`` is no longer capped at 1e-10 (:numref:`ba_options`).
+  * Added ``--use-neu-gcp-error``, to apply GCP sigmas along local North/East/Up
+    axes in meters instead of ECEF X/Y/Z axes (:numref:`ba_options`).
+  * Bug fix: GCP no longer inherit the ``--heights-from-dem-robust-threshold``
+    robust loss when ``--heights-from-dem`` is set and
+    ``--gcp-robust-threshold`` is not.
 
 parallel_stereo (:numref:`parallel_stereo`):
   * Added the ``--mapproject`` option, to mapproject the raw input images onto a
@@ -149,6 +154,8 @@ jitter_solve (:numref:`jitter_solve`):
   * Bug fix: with ``--camera-position-uncertainty``, a user-set
     ``--parameter-tolerance`` is no longer capped at 1e-10
     (:numref:`jitter_options`).
+  * Added ``--use-neu-gcp-error``, to apply GCP sigmas along North/East/Up
+    axes in meters instead of ECEF X/Y/Z axes (:numref:`jitter_options`).
 
 sfs (:numref:`sfs`):
   * Added the `SfsPipeline repository
@@ -214,6 +221,8 @@ dem2gcp (:numref:`dem2gcp`):
     camera rays with the DEM (as for the ``--heights-from-dem`` constraint in
     ``bundle_adjust``, :numref:`heights_from_dem`), rather than by triangulation.
     This is more robust when the rays meet at a small convergence angle.
+  * Added ``--gcp-vertical-sigma``, to set a separate vertical GCP sigma in
+    meters (:numref:`dem2gcp`).
 
 dem_mosaic (:numref:`dem_mosaic`):
   * By default, smooth Euclidean blending weights are used. These 

@@ -56,9 +56,26 @@ bool LLHError::operator()(const double* point, double* residuals) const {
   observation_llh = m_datum.cartesian_to_geodetic(m_observation_xyz);
 
   for (size_t p = 0; p < m_observation_xyz.size(); p++) 
-    residuals[p] = (point_llh[p] - observation_llh[p])/m_sigma[p]; // Input units are meters
+    residuals[p] = (point_llh[p] - observation_llh[p])/m_sigma[p]; // lon, lat in deg; h in m
 
   return true;
+}
+
+NEUError::NEUError(vw::Vector3 const& observation_xyz, vw::Vector3 const& neu_sigma,
+                   vw::Datum const& datum):
+  m_observation_xyz(observation_xyz), m_neu_sigma(neu_sigma) {
+
+  bool is_good = (neu_sigma[0] > 0 && neu_sigma[1] > 0 && neu_sigma[2] > 0);
+  if (!is_good)
+    vw::vw_throw(vw::ArgumentErr() << "NEUError: Invalid neu_sigma: "
+                 << neu_sigma << ". All values must be positive.\n");
+
+  vw::Vector3 llh = datum.cartesian_to_geodetic(observation_xyz);
+  vw::Matrix3x3 NedToEcef = datum.lonlat_to_ned_matrix(llh);
+  m_EcefToNeu = vw::inverse(NedToEcef);
+  // Negate the third row so Down becomes Up
+  for (int col = 0; col < 3; col++)
+    m_EcefToNeu(2, col) = -m_EcefToNeu(2, col);
 }
 
 // Validate the weight and uncertainty, and return the ECEF-to-NED rotation anchored

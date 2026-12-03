@@ -480,6 +480,7 @@ void addTriConstraint(asp::BaOptions           const& opt,
 void addGcpOrDemConstraint(asp::BaBaseOptions const& opt,
                            std::string       const& cost_function_str,
                            bool                     use_llh_error,
+                           bool                     use_neu_error,
                            bool                     fix_gcp_xyz,
                            // Outputs
                            vw::ControlNetwork & cnet,

@@ -468,7 +468,14 @@ Command-line options
 --gcp-sigma <double (default: 1.0)>
     The sigma to use for the GCP points. A smaller value will give to GCP more
     weight. This should be a fraction of the image ground sample distance.
-    Measured in meters. See also ``--gcp-sigma-image``.
+    Measured in meters. See also ``--gcp-vertical-sigma`` and
+    ``--gcp-sigma-image``.
+
+--gcp-vertical-sigma <double (default: -1.0)>
+    If positive, use this sigma (in meters) for the vertical (third) GCP
+    coordinate instead of ``--gcp-sigma`` or ``--gcp-sigma-image``. Intended for
+    use with ``--use-neu-gcp-error`` in :ref:`bundle_adjust` or
+    :ref:`jitter_solve`.
 
 --output-gcp <string (default: "")>
     The produced GCP file with ground coordinates from the reference DEM.
