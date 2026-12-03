@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -143,7 +143,7 @@ void genWriteGcp(vw::GeoReference const& ref_dem_georef,
                  vw::ImageViewRef<vw::PixelMask<double>> const& interp_ref_dem,
                  vw::GeoReference const& warped_dem_georef,
                  std::vector<std::string> const& image_files,
-                 double gcp_sigma, int search_len,
+                 double gcp_sigma, double gcp_vertical_sigma, int search_len,
                  int max_num_gcp, int num_threads,
                  vw::ImageViewRef<vw::PixelMask<float>> const& gcp_sigma_image,
                  vw::GeoReference          const& gcp_sigma_image_georef,
@@ -238,7 +238,8 @@ void genWriteGcp(vw::GeoReference const& ref_dem_georef,
     // Set the GCP uncertainty for the ground point (in meters). The pixel sigmas
     // from the input match file will be ignored and replaced with (1, 1) when the
     // GCP file is written.
-    vw::Vector3 sigma(local_gcp_sigma, local_gcp_sigma, local_gcp_sigma);
+    double vert_sigma = (gcp_vertical_sigma > 0.0) ? gcp_vertical_sigma : local_gcp_sigma;
+    vw::Vector3 sigma(local_gcp_sigma, local_gcp_sigma, vert_sigma);
 
     Gcp gcp;
     gcp.cp = cp;
@@ -292,7 +293,7 @@ struct Options: public vw::GdalWriteOptions {
     left_cam, right_cam,  match_file, out_gcp, gcp_sigma_image, image_list, camera_list,
     match_files_prefix, clean_match_files_prefix, input_gcp_list;
   int search_len, max_num_gcp, max_pairwise_matches;
-  double gcp_sigma, max_disp;
+  double gcp_sigma, gcp_vertical_sigma, max_disp;
 };
 
 void handle_arguments(int argc, char *argv[], Options& opt) {
@@ -320,7 +321,11 @@ void handle_arguments(int argc, char *argv[], Options& opt) {
     ("gcp-sigma", po::value(&opt.gcp_sigma)->default_value(1.0),
      "The sigma to use for the GCP points. A smaller value will give to GCP more weight. "
      "This should be a fraction of the image ground sample distance. Measured in meters. "
-     "See also --gcp-sigma-image.")
+     "See also --gcp-vertical-sigma and --gcp-sigma-image.")
+    ("gcp-vertical-sigma", po::value(&opt.gcp_vertical_sigma)->default_value(-1.0),
+     "If positive, use this sigma (in meters) for the vertical (third) GCP coordinate "
+     "instead of --gcp-sigma or --gcp-sigma-image. Intended for use with "
+     "--use-neu-gcp-error in bundle_adjust or jitter_solve.")
     ("max-num-gcp", po::value(&opt.max_num_gcp)->default_value(-1),
      "The maximum number of GCP to write. If negative, all GCP are written. If more than "
      "this number, a random subset will be picked. The same subset will be selected if the "
@@ -403,6 +408,14 @@ void handle_arguments(int argc, char *argv[], Options& opt) {
     vw::vw_throw(vw::ArgumentErr()
                  << "Either specify both --left-camera and --right-camera, "
                  << "or --camera-list, but not both options.\n");
+
+  if (opt.gcp_sigma_image.empty() && !(opt.gcp_sigma > 0.0))
+    vw::vw_throw(vw::ArgumentErr()
+                 << "The value of --gcp-sigma must be positive.\n");
+
+  if (!vm["gcp-vertical-sigma"].defaulted() && !(opt.gcp_vertical_sigma > 0.0))
+    vw::vw_throw(vw::ArgumentErr()
+                 << "The value of --gcp-vertical-sigma must be positive.\n");
     
   // Turn on logging to file
   asp::log_to_file(argc, argv, "", opt.out_gcp);
@@ -605,7 +618,7 @@ int run_dem2gcp(int argc, char * argv[]) {
 
   genWriteGcp(ref_dem_georef, cnet, dem_xyz_vec, disparity,
               interp_ref_dem, warped_dem_georef, image_files,
-              opt.gcp_sigma, opt.search_len, opt.max_num_gcp,
+              opt.gcp_sigma, opt.gcp_vertical_sigma, opt.search_len, opt.max_num_gcp,
               opt.num_threads,
               gcp_sigma_image, gcp_sigma_image_georef,
               opt.out_gcp);

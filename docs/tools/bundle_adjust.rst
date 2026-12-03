@@ -615,12 +615,13 @@ The xyz sigma is 1 meter for regular non-GCP triangulated points and the value o
 ``--heights-from-dem-uncertainty`` for DEM-constrained points. See also
 ``--max-gcp-reproj-err`` for filtering GCP by reprojection error.
 
-When the ``--use-lon-lat-height-gcp-error`` flag is set, the three
-standard deviations are interpreted as applying not to :math:`x, y, z`
-but to latitude, longitude, and height above datum (in this order).
-Hence, if the latitude and longitude are known accurately, while the
-height less so, the third standard deviation can be set to something
-larger.
+When the ``--use-neu-gcp-error`` flag is set, the three standard deviations are
+applied along local North, East, and Up at each GCP, in meters. This allows
+setting separate horizontal and vertical uncertainties in meters.
+
+When the ``--use-lon-lat-height-gcp-error`` flag is set, the three standard
+deviations are applied to latitude, longitude, and height above datum (in this
+order), in degrees for latitude and longitude and in meters for height.
 
 See :numref:`ba_out_files` for the output files, including for
 more details about reports for GCP files.
@@ -1695,9 +1696,15 @@ Camera and ground constraints
     them during the optimization.
 
 --use-lon-lat-height-gcp-error
-    When having GCP (or a DEM constraint), constrain the triangulated points in the
-    longitude, latitude, and height space, instead of ECEF. The standard deviations
-    in the GCP file (or DEM uncertainty) are applied accordingly.
+    When having GCP (or a DEM constraint), constrain the triangulated points in
+    the longitude, latitude, and height space, instead of ECEF. The standard
+    deviations in the GCP file are applied in degrees for latitude and
+    longitude and in meters for height.
+
+--use-neu-gcp-error
+    Constrain the triangulated points tied to GCP in the local North, East, and
+    Up frame at each GCP, instead of ECEF. The three standard deviations in the
+    GCP file are applied along North, East, and Up, in meters.
 
 Solving for intrinsics
 ^^^^^^^^^^^^^^^^^^^^^^

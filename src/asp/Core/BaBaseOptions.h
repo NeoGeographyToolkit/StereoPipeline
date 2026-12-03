@@ -64,7 +64,7 @@ struct BaBaseOptions: public asp::OptimizerOptions {
     csv_format_str, csv_srs, csv_proj4_str, disparity_list, stereo_prefix_list;
   bool have_overlap_list, propagate_errors, match_first_to_last, single_threaded_cameras,
     update_isis_cubes_with_csm_state, save_adjusted_rpc, fix_gcp_xyz, use_llh_error,
-    save_cnet_as_gcp;
+    use_neu_error, save_cnet_as_gcp;
   double forced_triangulation_distance, max_triangulation_angle,
     max_init_reproj_error, reference_terrain_weight,
     reference_terrain_uncertainty, reference_terrain_robust_threshold,
@@ -92,7 +92,8 @@ struct BaBaseOptions: public asp::OptimizerOptions {
    overlap_limit(0), have_overlap_list(false), propagate_errors(false),
    match_first_to_last(false), single_threaded_cameras(false),
    update_isis_cubes_with_csm_state(false),
-   fix_gcp_xyz(false), use_llh_error(false), save_cnet_as_gcp(false),
+   fix_gcp_xyz(false), use_llh_error(false), use_neu_error(false),
+   save_cnet_as_gcp(false),
    max_gcp_reproj_err(-1.0), max_gcp_to_tri_points_ratio(-1.0),
    camera_type(BaCameraType_Other), max_num_reference_points(-1),
    datum(vw::Datum(asp::UNSPECIFIED_DATUM,

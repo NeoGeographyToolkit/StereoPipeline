@@ -726,6 +726,14 @@ void loadValidateBaOptions(po::variables_map const& vm,
     vw::vw_throw(vw::ArgumentErr()
               << "Cannot use --use-lon-lat-height-gcp-error without a datum. Set --datum.\n");
 
+  if (opt.use_neu_error && !have_datum)
+    vw::vw_throw(vw::ArgumentErr()
+              << "Cannot use --use-neu-gcp-error without a datum. Set --datum.\n");
+
+  if (opt.use_llh_error && opt.use_neu_error)
+    vw::vw_throw(vw::ArgumentErr()
+              << "Cannot use both --use-lon-lat-height-gcp-error and --use-neu-gcp-error.\n");
+
   if ((opt.calc_normalization_bounds || opt.calc_ip) &&
       (opt.stop_after_stats || opt.stop_after_matching))
     vw::vw_throw(vw::ArgumentErr()
@@ -1108,7 +1116,13 @@ void handleBaArgs(int argc, char *argv[], asp::BaOptions& opt) {
      po::bool_switch(&opt.use_llh_error)->default_value(false)->implicit_value(true),
      "When having GCP (or a DEM constraint), constrain the triangulated points in the "
      "longitude, latitude, and height space, instead of ECEF. The standard deviations "
-     "in the GCP file (or DEM uncertainty) are applied accordingly.")
+     "in the GCP file are applied in degrees for latitude and longitude and in meters "
+     "for height.")
+    ("use-neu-gcp-error",
+     po::bool_switch(&opt.use_neu_error)->default_value(false)->implicit_value(true),
+     "Constrain the triangulated points tied to GCP in the local North/East/Up "
+     "frame at each GCP, instead of ECEF. The three standard deviations in the GCP file "
+     "are applied along North/East/Up in meters.")
 
     // Solving for intrinsics
     ("solve-intrinsics",    po::bool_switch(&opt.solve_intrinsics)->default_value(false)->implicit_value(true),

@@ -103,6 +103,43 @@ struct LLHError {
   vw::Datum m_datum;
 };
 
+/// A ceres cost function. The residual is the difference between the
+/// current (floating) 3D point and the observed 3D point, rotated into the
+/// local North-East-Up (NEU) frame at the observed point and normalized by
+/// neu_sigma (in meters). Used for ground control points.
+struct NEUError {
+  NEUError(vw::Vector3 const& observation_xyz, vw::Vector3 const& neu_sigma,
+           vw::Datum const& datum);
+
+  template <typename T>
+  bool operator()(const T* point, T* residuals) const {
+    T diff[3];
+    for (size_t p = 0; p < 3; p++)
+      diff[p] = point[p] - T(m_observation_xyz[p]);
+
+    for (size_t r = 0; r < 3; r++) {
+      T val = T(0.0);
+      for (size_t c = 0; c < 3; c++)
+        val += T(m_EcefToNeu(r, c)) * diff[c];
+      residuals[r] = val / T(m_neu_sigma[r]);
+    }
+    return true;
+  }
+
+  // Factory to hide the construction of the CostFunction object from
+  // the client code.
+  static ceres::CostFunction* Create(vw::Vector3 const& observation_xyz,
+                                     vw::Vector3 const& neu_sigma,
+                                     vw::Datum const& datum) {
+    return (new ceres::AutoDiffCostFunction<NEUError, 3, 3>
+            (new NEUError(observation_xyz, neu_sigma, datum)));
+  }
+
+  vw::Vector3 m_observation_xyz;
+  vw::Vector3 m_neu_sigma;
+  vw::Matrix3x3 m_EcefToNeu;
+};
+
 /// This cost function imposes a rather hard constraint on camera center
 /// horizontal and vertical motion. It does so by knowing how many reprojection
 /// errors exist for this camera and making this cost function big enough to

@@ -145,6 +145,7 @@ void addTriConstraint(asp::BaBaseOptions     const& opt,
 void addGcpConstraint(asp::BaBaseOptions     const& opt,
                       std::set<int>          const& outliers,
                       bool                          use_llh_error,
+                      bool                          use_neu_error,
                       bool                          fix_gcp_xyz,
                       // Outputs
                       vw::ControlNetwork      & cnet,

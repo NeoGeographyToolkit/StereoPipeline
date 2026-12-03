@@ -207,7 +207,8 @@ int baOnePass(asp::BaOptions                & opt,
 
   // Add ground control points or points based on a DEM constraint
   int num_gcp = 0, num_gcp_or_dem_residuals = 0;
-  asp::addGcpOrDemConstraint(opt, opt.cost_function, opt.use_llh_error, opt.fix_gcp_xyz,
+  asp::addGcpOrDemConstraint(opt, opt.cost_function, opt.use_llh_error,
+                             opt.use_neu_error, opt.fix_gcp_xyz,
                              // Outputs
                              cnet, num_gcp, num_gcp_or_dem_residuals,
                              ba_state, problem);
