@@ -42,6 +42,7 @@
 #include <asp/Core/ImageNormalization.h>
 #include <asp/Core/OutlierProcessing.h>
 #include <asp/Core/BundleAdjustUtils.h>
+#include <asp/Core/GCP.h>
 #include <asp/Core/InterestPointMatching.h>
 #include <asp/Core/FileUtils.h>
 
@@ -525,7 +526,11 @@ void do_ba_ceres(asp::BaOptions & opt, std::vector<Vector3> const& estimated_cam
   }
 
   if (!opt.gcp_files.empty()) {
-    num_gcp = vw::add_ground_control_points(cnet, opt.gcp_files, opt.datum);
+    std::string sigma_frame;
+    bool skip_datum_check = false;
+    num_gcp = vw::add_ground_control_points(cnet, opt.gcp_files, opt.datum,
+                                            skip_datum_check, &sigma_frame);
+    asp::checkGcpSigmaFrame(sigma_frame, opt.use_llh_error, opt.use_neu_error);
     checkGcpRadius(opt.datum, cnet);
     vw::vw_out() << "Loaded " << num_gcp << " ground control points.\n";
   }
@@ -813,7 +818,9 @@ void do_ba_ceres(asp::BaOptions & opt, std::vector<Vector3> const& estimated_cam
   // Save the optimized control network in GCP format, after outlier filtering
   if (opt.save_cnet_as_gcp) {
     std::string gcp_file = opt.out_prefix + "-cnet.gcp";
-    asp::saveCnetAsGcp(cnet, ba_state, opt.datum, opt.image_files, gcp_file);
+    std::string sigma_frame = opt.use_neu_error ? "neu" : "";
+    asp::saveCnetAsGcp(cnet, ba_state, opt.datum, opt.image_files, sigma_frame,
+                       gcp_file);
   }
 
 } // end do_ba_ceres

@@ -77,6 +77,8 @@ bundle_adjust (:numref:`bundle_adjust`):
     ``--parameter-tolerance`` is no longer capped at 1e-10 (:numref:`ba_options`).
   * Added ``--use-neu-gcp-error``, to apply GCP sigmas along local North/East/Up
     axes in meters instead of ECEF X/Y/Z axes (:numref:`ba_options`).
+  * A GCP file can record the frame of its sigmas with a ``# sigma_frame:``
+    line. It is checked against ``--use-neu-gcp-error`` (:numref:`ba_use_gcp`).
   * Bug fix: GCP no longer inherit the ``--heights-from-dem-robust-threshold``
     robust loss when ``--heights-from-dem`` is set and
     ``--gcp-robust-threshold`` is not.
@@ -222,7 +224,8 @@ dem2gcp (:numref:`dem2gcp`):
     ``bundle_adjust``, :numref:`heights_from_dem`), rather than by triangulation.
     This is more robust when the rays meet at a small convergence angle.
   * Added ``--gcp-vertical-sigma``, to set a separate vertical GCP sigma in
-    meters (:numref:`dem2gcp`).
+    meters. The GCP file then records that its sigmas are along North, East,
+    and Up (:numref:`dem2gcp`).
 
 dem_mosaic (:numref:`dem_mosaic`):
   * By default, smooth Euclidean blending weights are used. These 

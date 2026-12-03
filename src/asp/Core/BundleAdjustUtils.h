@@ -169,6 +169,7 @@ void saveCnetAsGcp(vw::ControlNetwork const& cnet,
                    asp::BaState const& ba_state,
                    vw::Datum const& datum,
                    std::vector<std::string> const& image_files,
+                   std::string const& sigma_frame,
                    std::string const& filename);
 
 // Save the control network in GCP format using optimized positions from
@@ -178,6 +179,7 @@ void saveCnetAsGcp(vw::ControlNetwork const& cnet,
                    std::set<int> const& outliers,
                    vw::Datum const& datum,
                    std::vector<std::string> const& image_files,
+                   std::string const& sigma_frame,
                    std::string const& filename);
 
 } // end namespace asp

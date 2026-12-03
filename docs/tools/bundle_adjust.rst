@@ -619,6 +619,19 @@ When the ``--use-neu-gcp-error`` flag is set, the three standard deviations are
 applied along local North, East, and Up at each GCP, in meters. This allows
 setting separate horizontal and vertical uncertainties in meters.
 
+A GCP file can record the frame of its standard deviations with a comment line
+of the form::
+
+    # sigma_frame: neu
+
+The value can be ``neu`` (North, East, Up) or ``xyz`` (ECEF). Such a file is
+written by ``dem2gcp`` with ``--gcp-vertical-sigma`` (:numref:`dem2gcp`), and
+by ``--save-cnet-as-gcp`` when ``--use-neu-gcp-error`` is set. Then
+``bundle_adjust`` and ``jitter_solve`` fail unless ``--use-neu-gcp-error`` is
+set, as the sigmas would be applied along the wrong axes. A file without this
+line can be used with any of these options. All GCP files that set the frame
+must agree.
+
 When the ``--use-lon-lat-height-gcp-error`` flag is set, the three standard
 deviations are applied to latitude, longitude, and height above datum (in this
 order), in degrees for latitude and longitude and in meters for height.

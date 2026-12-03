@@ -38,12 +38,19 @@ namespace asp {
   };
 
   // Write GCP to a file. If ignore_pixel_sigma is true, or if a measure's
-  // pixel sigma is non-positive, use a pixel sigma of 1.
+  // pixel sigma is non-positive, use a pixel sigma of 1. If sigma_frame is
+  // non-empty ('xyz' or 'neu'), record it as a '# sigma_frame:' header line.
   void writeGcp(std::string const& gcpFile,
                 vw::GeoReference const& geo,
                 std::vector<Gcp> const& gcp_vec,
                 std::vector<std::string> const& image_files,
-                bool ignore_pixel_sigma);
+                bool ignore_pixel_sigma,
+                std::string const& sigma_frame = "");
+
+  // Ensure the sigma frame set in the GCP files (empty if not set) agrees with
+  // the --use-neu-gcp-error and --use-lon-lat-height-gcp-error options.
+  void checkGcpSigmaFrame(std::string const& sigma_frame, bool use_llh_error,
+                          bool use_neu_error);
 
   // Produce and write a GCP file. Can throw exceptions.
   void genWriteGcp(std::vector<std::string> const& image_files,

@@ -26,13 +26,35 @@
 
 namespace asp {
 
+// Ensure the sigma frame set in the GCP files (empty if not set) agrees with
+// the --use-neu-gcp-error and --use-lon-lat-height-gcp-error options.
+void checkGcpSigmaFrame(std::string const& sigma_frame, bool use_llh_error,
+                        bool use_neu_error) {
+
+  if (sigma_frame == "neu" && !use_neu_error)
+    vw::vw_throw(vw::ArgumentErr()
+                 << "The GCP file sets '# sigma_frame: neu', so the GCP sigmas are "
+                 << "along North, East, and Up. Set --use-neu-gcp-error.\n");
+
+  if (sigma_frame == "xyz" && use_neu_error)
+    vw::vw_throw(vw::ArgumentErr()
+                 << "The GCP file sets '# sigma_frame: xyz', so the GCP sigmas are "
+                 << "along ECEF X, Y, and Z. Do not set --use-neu-gcp-error.\n");
+
+  if (sigma_frame == "xyz" && use_llh_error)
+    vw::vw_throw(vw::ArgumentErr()
+                 << "The GCP file sets '# sigma_frame: xyz', so the GCP sigmas are "
+                 << "along ECEF X, Y, and Z. Do not set --use-lon-lat-height-gcp-error.\n");
+}
+
 // Write GCP to a file. If ignore_pixel_sigma is true, or if a measure's
 // pixel sigma is non-positive, use a pixel sigma of 1.
 void writeGcp(std::string const& gcpFile,
               vw::GeoReference const& geo,
               std::vector<Gcp> const& gcp_vec,
               std::vector<std::string> const& image_files,
-              bool ignore_pixel_sigma) {
+              bool ignore_pixel_sigma,
+              std::string const& sigma_frame) {
 
   vw::vw_out() << "Writing: " << gcpFile << "\n";
   std::ofstream ofs(gcpFile.c_str());
@@ -41,8 +63,16 @@ void writeGcp(std::string const& gcpFile,
   // It is important to keep track of the datum and projection, because the
   // elevations are relative to it
   ofs << "# WKT: " << geo.get_wkt() << "\n";
-  ofs << "# id lat lon height_above_datum sigma_x sigma_y sigma_z image_name "
-      << "pixel_x pixel_y sigma_x sigma_y, etc.\n";
+  if (sigma_frame == "neu") {
+    ofs << "# sigma_frame: neu\n";
+    ofs << "# id lat lon height_above_datum sigma_north sigma_east sigma_up image_name "
+        << "pixel_x pixel_y sigma_x sigma_y, etc.\n";
+  } else {
+    if (!sigma_frame.empty())
+      ofs << "# sigma_frame: " << sigma_frame << "\n";
+    ofs << "# id lat lon height_above_datum sigma_x sigma_y sigma_z image_name "
+        << "pixel_x pixel_y sigma_x sigma_y, etc.\n";
+  }
 
   // Iterate over the gcp_vec
   for (size_t gcp_id = 0; gcp_id < gcp_vec.size(); gcp_id++) {

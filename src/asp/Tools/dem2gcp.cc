@@ -282,9 +282,12 @@ void genWriteGcp(vw::GeoReference const& ref_dem_georef,
     gcp_vec.swap(local_vec);
   }
   
-  // Use pixel sigma of 1. TODO(oalexan1): Revisit.
+  // Use pixel sigma of 1. TODO(oalexan1): Revisit. A separate vertical sigma
+  // is meaningful only along North, East, and Up, so record that frame.
   bool ignore_pixel_sigma = true;
-  writeGcp(gcpFile, ref_dem_georef, gcp_vec, image_files, ignore_pixel_sigma);
+  std::string sigma_frame = (gcp_vertical_sigma > 0.0) ? "neu" : "";
+  writeGcp(gcpFile, ref_dem_georef, gcp_vec, image_files, ignore_pixel_sigma,
+           sigma_frame);
 }
 
 // Put the variables below in a struct

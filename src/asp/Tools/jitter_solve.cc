@@ -47,6 +47,7 @@
 #include <asp/Core/StereoSettings.h>
 #include <asp/Core/BaseCameraUtils.h>
 #include <asp/Core/BundleAdjustUtils.h>
+#include <asp/Core/GCP.h>
 #include <asp/Core/IpMatchingAlgs.h>
 #include <asp/Core/CameraTransforms.h>
 #include <asp/Core/ImageUtils.h>
@@ -1520,8 +1521,9 @@ void jitterSolvePass(int                                 pass,
   // Save the optimized control network in GCP format, after outlier filtering
   if (opt.save_cnet_as_gcp) {
     std::string gcp_file = opt.out_prefix + "-cnet.gcp";
+    std::string sigma_frame = opt.use_neu_error ? "neu" : "";
     asp::saveCnetAsGcp(cnet, tri_points_vec, outliers, opt.datum,
-                       opt.image_files, gcp_file);
+                       opt.image_files, sigma_frame, gcp_file);
   }
 
 } // end jitterSolvePass
@@ -1619,7 +1621,11 @@ void run_jitter_solve(int argc, char* argv[]) {
   // The counts of triangulated points, GCP, and anchor points are printed later,
   // after any reductions, together as a summary (:numref:`jitter_anchor_points`).
   if (!opt.gcp_files.empty()) {
-    vw::add_ground_control_points(cnet, opt.gcp_files, opt.datum);
+    std::string sigma_frame;
+    bool skip_datum_check = false;
+    vw::add_ground_control_points(cnet, opt.gcp_files, opt.datum,
+                                  skip_datum_check, &sigma_frame);
+    asp::checkGcpSigmaFrame(sigma_frame, opt.use_llh_error, opt.use_neu_error);
     checkGcpRadius(opt.datum, cnet);
   }
 

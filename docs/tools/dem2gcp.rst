@@ -473,9 +473,10 @@ Command-line options
 
 --gcp-vertical-sigma <double (default: -1.0)>
     If positive, use this sigma (in meters) for the vertical (third) GCP
-    coordinate instead of ``--gcp-sigma`` or ``--gcp-sigma-image``. Intended for
-    use with ``--use-neu-gcp-error`` in :ref:`bundle_adjust` or
-    :ref:`jitter_solve`.
+    coordinate instead of ``--gcp-sigma`` or ``--gcp-sigma-image``. The GCP
+    file then records that its sigmas are along North, East, and Up, and
+    :ref:`bundle_adjust` and :ref:`jitter_solve` require
+    ``--use-neu-gcp-error`` with it (:numref:`ba_use_gcp`).
 
 --output-gcp <string (default: "")>
     The produced GCP file with ground coordinates from the reference DEM.
