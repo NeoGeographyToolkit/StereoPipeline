@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -197,7 +197,7 @@ void produce_lowres_disparity(ASPGlobalOptions & opt) {
       vw::pyramid_correlate
       (// Compute image correlation using the PyramidCorrelationView class
        left_sub, right_sub, left_mask_sub, right_mask_sub,
-       vw::PREFILTER_LOG, stereo_settings().slogW,
+       vw::PREFILTER_LOG, stereo_settings().prefilterKernelWidth,
        search_range, kernel_size, cost_mode, corr_timeout, seconds_per_op, 
        stereo_settings().xcorr_threshold, stereo_settings().min_xcorr_level,
        rm_half_kernel, stereo_settings().corr_max_levels, stereo_alg, 
@@ -769,7 +769,7 @@ public:
       = vw::pyramid_correlate(m_left_image,   m_right_image,
                               m_left_mask,    m_right_mask,
                               prefilter_mode,
-                              stereo_settings().slogW,
+                              stereo_settings().prefilterKernelWidth,
                               local_search_range,
                               m_kernel_size,  m_cost_mode,
                               m_corr_timeout, m_seconds_per_op,
@@ -943,7 +943,7 @@ void stereo_correlation_2D(ASPGlobalOptions& opt) {
     vw_out(DebugMessage) << "\t   Prefilter:       "
                            << stereo_settings().pre_filter_mode << "\n";
     vw_out(DebugMessage) << "\t   Prefilter size:  "
-                         << stereo_settings().slogW << "\n";
+                         << stereo_settings().prefilterKernelWidth << "\n";
     vw_out() << "\t--------------------------------------------------\n";
   }
   
@@ -1609,11 +1609,11 @@ int main(int argc, char* argv[]) {
       switch (asp::stereo_settings().pre_filter_mode){
       case 2:
         vw_out() << "\t--> Using LOG pre-processing filter with "
-                 << asp::stereo_settings().slogW << " sigma blur.\n"; 
+                 << asp::stereo_settings().prefilterKernelWidth << " sigma blur.\n"; 
       break;
       case 1:
         vw_out() << "\t--> Using subtracted mean pre-processing filter with "
-                 << asp::stereo_settings().slogW << " sigma blur.\n";
+                 << asp::stereo_settings().prefilterKernelWidth << " sigma blur.\n";
         break;
       default:
         vw_out() << "\t--> Using No pre-processing filter." << std::endl;

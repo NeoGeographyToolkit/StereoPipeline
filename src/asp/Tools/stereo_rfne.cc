@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2025, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -67,10 +67,10 @@ refine_disparity(Image1T const& left_image,
   if (verbose) {
     if (stereo_settings().pre_filter_mode == 2)
       vw_out() << "\t--> Using LOG pre-processing filter with "
-               << stereo_settings().slogW << " sigma blur.\n";
+               << stereo_settings().prefilterKernelWidth << " sigma blur.\n";
     else if (stereo_settings().pre_filter_mode == 1)
       vw_out() << "\t--> Using Subtracted Mean pre-processing filter with "
-               << stereo_settings().slogW << " sigma blur.\n";
+               << stereo_settings().prefilterKernelWidth << " sigma blur.\n";
     else
       vw_out() << "\t--> NO preprocessing.\n";
   }
@@ -82,7 +82,8 @@ refine_disparity(Image1T const& left_image,
 
     refined_disp = parabola_subpixel(integer_disp,
                                      left_image, right_image,
-                                     prefilter_mode, stereo_settings().slogW,
+                                     prefilter_mode,
+                                     stereo_settings().prefilterKernelWidth,
                                      stereo_settings().subpixel_kernel);
 
   } else if (stereo_settings().subpixel_mode == 2) {
@@ -93,7 +94,7 @@ refine_disparity(Image1T const& left_image,
     refined_disp =
       bayes_em_subpixel(integer_disp,
                          left_image, right_image,
-                         prefilter_mode, stereo_settings().slogW,
+                         prefilter_mode, stereo_settings().prefilterKernelWidth,
                          stereo_settings().subpixel_kernel,
                          stereo_settings().subpixel_max_levels);
 
@@ -104,7 +105,7 @@ refine_disparity(Image1T const& left_image,
     refined_disp =
       affine_subpixel(integer_disp,
                       left_image, right_image,
-                      prefilter_mode, stereo_settings().slogW,
+                      prefilter_mode, stereo_settings().prefilterKernelWidth,
                       stereo_settings().subpixel_kernel,
                       stereo_settings().subpixel_max_levels);
 
@@ -120,7 +121,7 @@ refine_disparity(Image1T const& left_image,
     refined_disp =
       phase_subpixel(integer_disp,
                       left_image, right_image,
-                      prefilter_mode, stereo_settings().slogW,
+                      prefilter_mode, stereo_settings().prefilterKernelWidth,
                       stereo_settings().subpixel_kernel,
                       stereo_settings().subpixel_max_levels,
                       stereo_settings().phase_subpixel_accuracy);
@@ -133,7 +134,7 @@ refine_disparity(Image1T const& left_image,
     refined_disp =
       lk_subpixel(integer_disp,
                    left_image, right_image,
-                   prefilter_mode, stereo_settings().slogW,
+                   prefilter_mode, stereo_settings().prefilterKernelWidth,
                    stereo_settings().subpixel_kernel,
                    stereo_settings().subpixel_max_levels);
 

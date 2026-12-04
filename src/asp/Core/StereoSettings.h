@@ -134,10 +134,10 @@ namespace asp {
     bool stereo_dist_mode;   // Distributed stereo mode
 
     // Correlation options
-    float slogW;                      // Preprocessing filter width
+    float prefilterKernelWidth;       // Preprocessing filter width
     vw::uint16 pre_filter_mode;       // 0 = None
-                                      // 1 = Gaussian Blur
-                                      // 2 = Log Filter
+                                      // 1 = Subtracted mean
+                                      // 2 = LoG filter
 
     vw::uint16  seed_mode;            // 0 = None, use global search for each tile
                                       // 1 = Use low-res disparity from stereo
