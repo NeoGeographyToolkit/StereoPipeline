@@ -43,6 +43,7 @@
 #include <ogr_spatialref.h>
 #include <algorithm>
 #include <atomic>
+#include <exception>
 #include <omp.h>
 
 namespace po = boost::program_options;
@@ -178,6 +179,19 @@ void genWriteGcp(vw::GeoReference const& ref_dem_georef,
   vw::TerminalProgressCallback tpc("asp", "Producing GCP --> ");
   tpc.report_progress(0);
 
+  // A GeoReference must not be shared among threads, as its GDAL coordinate
+  // transformations are not thread-safe (see updateTriPtsFromDem). Give each
+  // thread its own copies, made here, before the loop.
+  std::vector<vw::GeoReference> thread_ref_georef(actual_threads, ref_dem_georef);
+  std::vector<vw::GeoReference> thread_warped_georef(actual_threads, warped_dem_georef);
+  std::vector<vw::GeoReference> thread_sigma_georef(actual_threads,
+                                                    gcp_sigma_image_georef);
+
+  // An exception that leaves an OpenMP loop terminates the program. Record the
+  // first one, skip the remaining points, and rethrow it after the loop.
+  std::exception_ptr first_error;
+  std::atomic<bool> has_error(false);
+
   #pragma omp parallel for num_threads(actual_threads) schedule(dynamic, 1000)
   for (int ipt = 0; ipt < num_pts; ipt++) {
 
@@ -188,66 +202,87 @@ void genWriteGcp(vw::GeoReference const& ref_dem_georef,
     if (tid == 0 && count % report_interval == 0)
       tpc.report_progress(double(count) / std::max(num_pts, 1));
 
-    vw::ControlPoint const& cp = cnet[ipt]; // alias
-
-    // Ground position in the warped DEM. Input GCP already have one, so use it.
-    // Tie points use the ray-to-DEM intersection (convergence-free), not the
-    // triangulated point, so near-parallel same-look observations do not
-    // mislocate the point (see updateTriPtsFromDem).
-    vw::Vector3 xyz;
-    if (cp.type() == vw::ControlPoint::GroundControlPoint)
-      xyz = cp.position();
-    else
-      xyz = dem_xyz_vec[ipt];
-    if (xyz == vw::Vector3(0, 0, 0))
-      continue; // no valid ground position for this point
-    vw::Vector3 llh;
-    llh = warped_dem_georef.datum().cartesian_to_geodetic(xyz);
-    vw::Vector2 dem_pix = warped_dem_georef.lonlat_to_pixel(vw::Vector2(llh.x(), llh.y()));
-
-    // Find the corresponding pixel in the reference DEM
-    DpixT disp = find_disparity(disparity, interp_disp,
-                                dem_pix.x(), dem_pix.y(), search_len);
-    if (!is_valid(disp))
-      continue;
-    vw::Vector2 ref_pix = dem_pix + disp.child();
-
-    // Find the interpolated masked height at the reference pixel. Skip invalid.
-    vw::PixelMask<double> ref_height = interp_ref_dem(ref_pix.x(), ref_pix.y());
-    if (!vw::is_valid(ref_height))
+    if (has_error)
       continue;
 
-    // Find lon-lat-height at the reference pixel
-    vw::Vector2 ref_lonlat = ref_dem_georef.pixel_to_lonlat(ref_pix);
-    vw::Vector3 ref_llh(ref_lonlat.x(), ref_lonlat.y(), ref_height.child());
+    try {
 
-    // The case when the GCP sigma comes from a file
-    double local_gcp_sigma = gcp_sigma;
-    if (have_gcp_sigma_image) {
-      vw::PixelMask<float> img_gcp_sigma
-        = vw::closestPixelVal(gcp_sigma_image, gcp_sigma_image_georef, xyz);
+      vw::GeoReference const& ref_georef    = thread_ref_georef[tid];
+      vw::GeoReference const& warped_georef = thread_warped_georef[tid];
+      vw::GeoReference const& sigma_georef  = thread_sigma_georef[tid];
 
-      // Flag bad gcp_sigmas as outliers
-      if (!is_valid(img_gcp_sigma) || std::isnan(img_gcp_sigma.child()) ||
-          img_gcp_sigma.child() <= 0.0)
+      vw::ControlPoint const& cp = cnet[ipt]; // alias
+
+      // Ground position in the warped DEM. Input GCP already have one, so use it.
+      // Tie points use the ray-to-DEM intersection (convergence-free), not the
+      // triangulated point, so near-parallel same-look observations do not
+      // mislocate the point (see updateTriPtsFromDem).
+      vw::Vector3 xyz;
+      if (cp.type() == vw::ControlPoint::GroundControlPoint)
+        xyz = cp.position();
+      else
+        xyz = dem_xyz_vec[ipt];
+      if (xyz == vw::Vector3(0, 0, 0))
+        continue; // no valid ground position for this point
+      vw::Vector3 llh;
+      llh = warped_georef.datum().cartesian_to_geodetic(xyz);
+      vw::Vector2 dem_pix = warped_georef.lonlat_to_pixel(vw::Vector2(llh.x(), llh.y()));
+
+      // Find the corresponding pixel in the reference DEM
+      DpixT disp = find_disparity(disparity, interp_disp,
+                                  dem_pix.x(), dem_pix.y(), search_len);
+      if (!is_valid(disp))
+        continue;
+      vw::Vector2 ref_pix = dem_pix + disp.child();
+
+      // Find the interpolated masked height at the reference pixel. Skip invalid.
+      vw::PixelMask<double> ref_height = interp_ref_dem(ref_pix.x(), ref_pix.y());
+      if (!vw::is_valid(ref_height))
         continue;
 
-      local_gcp_sigma = img_gcp_sigma.child();
+      // Find lon-lat-height at the reference pixel
+      vw::Vector2 ref_lonlat = ref_georef.pixel_to_lonlat(ref_pix);
+      vw::Vector3 ref_llh(ref_lonlat.x(), ref_lonlat.y(), ref_height.child());
+
+      // The case when the GCP sigma comes from a file
+      double local_gcp_sigma = gcp_sigma;
+      if (have_gcp_sigma_image) {
+        vw::PixelMask<float> img_gcp_sigma
+          = vw::closestPixelVal(gcp_sigma_image, sigma_georef, xyz);
+
+        // Flag bad gcp_sigmas as outliers
+        if (!is_valid(img_gcp_sigma) || std::isnan(img_gcp_sigma.child()) ||
+            img_gcp_sigma.child() <= 0.0)
+          continue;
+
+        local_gcp_sigma = img_gcp_sigma.child();
+      }
+
+      // Set the GCP uncertainty for the ground point (in meters). The pixel sigmas
+      // from the input match file will be ignored and replaced with (1, 1) when the
+      // GCP file is written.
+      double vert_sigma = (gcp_vertical_sigma > 0.0) ? gcp_vertical_sigma : local_gcp_sigma;
+      vw::Vector3 sigma(local_gcp_sigma, local_gcp_sigma, vert_sigma);
+
+      Gcp gcp;
+      gcp.cp = cp;
+      gcp.llh = ref_llh;
+      gcp.sigma = sigma;
+      thread_gcp[tid].push_back(IndexedGcp(ipt, gcp));
+
+    } catch (...) {
+      #pragma omp critical(genWriteGcpError)
+      {
+        if (!first_error)
+          first_error = std::current_exception();
+      }
+      has_error = true;
     }
-
-    // Set the GCP uncertainty for the ground point (in meters). The pixel sigmas
-    // from the input match file will be ignored and replaced with (1, 1) when the
-    // GCP file is written.
-    double vert_sigma = (gcp_vertical_sigma > 0.0) ? gcp_vertical_sigma : local_gcp_sigma;
-    vw::Vector3 sigma(local_gcp_sigma, local_gcp_sigma, vert_sigma);
-
-    Gcp gcp;
-    gcp.cp = cp;
-    gcp.llh = ref_llh;
-    gcp.sigma = sigma;
-    thread_gcp[tid].push_back(IndexedGcp(ipt, gcp));
   }
   tpc.report_finished();
+
+  if (first_error)
+    std::rethrow_exception(first_error);
 
   // Merge per-thread results
   std::vector<IndexedGcp> indexed_gcp;
