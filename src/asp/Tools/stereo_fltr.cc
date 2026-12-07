@@ -253,13 +253,13 @@ void write_good_pixel_and_filtered(ImageViewBase<ImageT> const& inputview,
     = subsample(apply_mask
                 (copy_mask
                  (vw::missing_pixel_image(inputview.impl()),
-                  create_mask(DiskImageView<vw::uint8>(opt.out_prefix+"-lMask.tif"), 0)
+                  create_mask(DiskImageView<vw::uint8>(opt.in_prefix+"-lMask.tif"), 0)
                   )
                  ), sub_scale);
 
   // Determine if we can attach geo information to the output image
   vw::GeoReference left_georef;
-  bool has_left_georef = read_georeference(left_georef,  opt.out_prefix + "-L.tif");
+  bool has_left_georef = read_georeference(left_georef,  opt.in_prefix + "-L.tif");
   bool has_nodata = false;
   double nodata = -32768.0;
 
@@ -349,7 +349,7 @@ void write_good_pixel_and_filtered(ImageViewBase<ImageT> const& inputview,
 
 void stereo_filtering(ASPGlobalOptions& opt) {
 
-  std::string post_correlation_fname = opt.out_prefix+"-RD.tif";
+  std::string post_correlation_fname = opt.in_prefix+"-RD.tif";
 
   try {
 
@@ -363,8 +363,8 @@ void stereo_filtering(ASPGlobalOptions& opt) {
 
     // Applying additional clipping from the edge. We make new
     // mask files to avoid a weird and tricky segfault due to ownership issues.
-    DiskImageView<vw::uint8> left_mask (opt.out_prefix+"-lMask.tif");
-    DiskImageView<vw::uint8> right_mask(opt.out_prefix+"-rMask.tif");
+    DiskImageView<vw::uint8> left_mask (opt.in_prefix+"-lMask.tif");
+    DiskImageView<vw::uint8> right_mask(opt.in_prefix+"-rMask.tif");
     
     // Erode at the edge. If not set, apply some logic as below.
     int32 edge_buffer = stereo_settings().edge_buffer_size;
@@ -375,7 +375,7 @@ void stereo_filtering(ASPGlobalOptions& opt) {
         edge_buffer = 5; // should be enough
     }  
 
-    DiskImageView<PixelGray<float>> left_disk_image (opt.out_prefix+"-L.tif");
+    DiskImageView<PixelGray<float>> left_disk_image (opt.in_prefix+"-L.tif");
 
     vw_out() << "\t--> Cleaning up disparity map prior to filtering processes ("
              << stereo_settings().rm_cleanup_passes << " pass).\n";
@@ -450,8 +450,8 @@ void gotcha_disparity_refinement(ASPGlobalOptions& opt) {
     = opt.session->pre_pointcloud_hook(disp_file_nogotcha);
 
   // TODO(oalexan1): How about no-data pixels in the left and right images?
-  std::string L_file = opt.out_prefix + "-L.tif";
-  std::string R_file = opt.out_prefix + "-R.tif";
+  std::string L_file = opt.in_prefix + "-L.tif";
+  std::string R_file = opt.in_prefix + "-R.tif";
   DiskImageView<float> left_image (L_file);
   DiskImageView<float> right_image(R_file);
   

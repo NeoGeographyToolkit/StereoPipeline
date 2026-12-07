@@ -119,14 +119,14 @@ void read_search_range_from_D_sub(vw::ImageView<vw::PixelMask<vw::Vector2f>> con
 void produce_lowres_disparity(ASPGlobalOptions & opt) {
 
   // Set up handles to read the input images
-  DiskImageView<vw::uint8> Lmask(opt.out_prefix + "-lMask.tif"),
-    Rmask(opt.out_prefix + "-rMask.tif");
+  DiskImageView<vw::uint8> Lmask(opt.in_prefix + "-lMask.tif"),
+    Rmask(opt.in_prefix + "-rMask.tif");
 
-  DiskImageView<PixelGray<float>> left_sub (opt.out_prefix + "-L_sub.tif"),
-    right_sub(opt.out_prefix + "-R_sub.tif");
+  DiskImageView<PixelGray<float>> left_sub (opt.in_prefix + "-L_sub.tif"),
+    right_sub(opt.in_prefix + "-R_sub.tif");
 
-  DiskImageView<uint8> left_mask_sub (opt.out_prefix+"-lMask_sub.tif"),
-    right_mask_sub(opt.out_prefix+"-rMask_sub.tif");
+  DiskImageView<uint8> left_mask_sub (opt.in_prefix+"-lMask_sub.tif"),
+    right_mask_sub(opt.in_prefix+"-rMask_sub.tif");
 
   Vector2 downsample_scale(double(left_sub.cols()) / double(Lmask.cols()),
                            double(left_sub.rows()) / double(Lmask.rows()));
@@ -357,7 +357,7 @@ BBox2 approximate_search_range(ASPGlobalOptions & opt, std::string const& match_
   // then do nothing.
   // TODO(oalexan1): Having this as a special case is annoying. Do something about this.
   bool matches_as_txt = stereo_settings().matches_as_txt;
-  std::string aligned_match_file = vw::match_filename(opt.out_prefix, "L.tif", "R.tif",
+  std::string aligned_match_file = vw::match_filename(opt.in_prefix, "L.tif", "R.tif",
                                                       matches_as_txt);
   if (match_filename != aligned_match_file)
     align_ip(opt.session->tx_left(), opt.session->tx_right(), in_left_ip, in_right_ip);
@@ -562,12 +562,12 @@ void lowres_correlation(ASPGlobalOptions & opt) {
     bool have_aligned_matches = (stereo_settings().alignment_method == "none" ||
                                   stereo_settings().alignment_method == "epipolar");
     if (have_aligned_matches)
-      match_filename = vw::match_filename(opt.out_prefix, "L.tif", "R.tif",
+      match_filename = vw::match_filename(opt.in_prefix, "L.tif", "R.tif",
                                           matches_as_txt);
     else
       match_filename = asp::stereoMatchFile(opt.session->left_cropped_image(crop_left),
                                             opt.session->right_cropped_image(crop_right),
-                                            opt.out_prefix, matches_as_txt);
+                                            opt.in_prefix, matches_as_txt);
     // The interest points must exist by now
     if (!fs::exists(match_filename))
       vw_throw(ArgumentErr() << "Missing IP matches file: " << match_filename);
@@ -587,8 +587,8 @@ void lowres_correlation(ASPGlobalOptions & opt) {
 
   // At this point stereo_settings().search_range is populated
 
-  DiskImageView<vw::uint8> Lmask(opt.out_prefix + "-lMask.tif"),
-    Rmask(opt.out_prefix + "-rMask.tif");
+  DiskImageView<vw::uint8> Lmask(opt.in_prefix + "-lMask.tif"),
+    Rmask(opt.in_prefix + "-rMask.tif");
 
   // Performing disparity on sub images
   if (stereo_settings().seed_mode > 0) {
@@ -623,7 +623,7 @@ void lowres_correlation(ASPGlobalOptions & opt) {
       vw_settings().reload_config();
       rebuild = true;
     }
-
+TODO: Can we do this without using symlinks?
     if (rebuild) {
       // It will be rebuilt except for seed-mode 3 when sparse_disp takes care of it.
       produce_lowres_disparity(opt);
@@ -827,14 +827,14 @@ void stereo_correlation_2D(ASPGlobalOptions& opt) {
   if (stereo_settings().compute_low_res_disparity_only) 
     return; // Just computed the low-res disparity, so quit.
 
-  std::string d_sub_file  = opt.out_prefix + "-D_sub.tif";
-  std::string spread_file = opt.out_prefix + "-D_sub_spread.tif";
+  std::string d_sub_file  = opt.in_prefix + "-D_sub.tif";
+  std::string spread_file = opt.in_prefix + "-D_sub_spread.tif";
 
   // Load D_sub
   ImageView<PixelMask<Vector2f>> sub_disp;
   vw::Vector2 upsample_scale;
   if (stereo_settings().seed_mode > 0)
-    load_D_sub_and_scale(opt.out_prefix, d_sub_file, sub_disp, upsample_scale);
+    load_D_sub_and_scale(opt.in_prefix, d_sub_file, sub_disp, upsample_scale);
   
   // Load D_sub_spread
   DispImageRef sub_disp_spread;
@@ -869,8 +869,8 @@ void stereo_correlation_2D(ASPGlobalOptions& opt) {
   }
 
   // Load data for full-resolution processing
-  std::string left_image_file = opt.out_prefix + "-L.tif";
-  std::string right_image_file = opt.out_prefix + "-R.tif";
+  std::string left_image_file = opt.in_prefix + "-L.tif";
+  std::string right_image_file = opt.in_prefix + "-R.tif";
   
   boost::shared_ptr<DiskImageResource>
     left_rsrc (vw::DiskImageResourcePtr(left_image_file)),
@@ -879,8 +879,8 @@ void stereo_correlation_2D(ASPGlobalOptions& opt) {
   // Load the normalized images.
   DiskImageView<PixelGray<float>> left_disk_image(left_rsrc), right_disk_image(right_rsrc);
   
-  DiskImageView<vw::uint8> Lmask(opt.out_prefix + "-lMask.tif"),
-    Rmask(opt.out_prefix + "-rMask.tif");
+  DiskImageView<vw::uint8> Lmask(opt.in_prefix + "-lMask.tif"),
+    Rmask(opt.in_prefix + "-rMask.tif");
   
   vw::CostFunctionType cost_mode = get_cost_mode_value();
   Vector2i kernel_size = stereo_settings().corr_kernel;
@@ -959,7 +959,7 @@ void stereo_correlation_2D(ASPGlobalOptions& opt) {
   }
   
   vw::GeoReference left_georef;
-  bool   has_left_georef = read_georeference(left_georef,  opt.out_prefix + "-L.tif");
+  bool   has_left_georef = read_georeference(left_georef,  opt.in_prefix + "-L.tif");
   bool   has_nodata      = false;
   double nodata          = -32768.0;
 
