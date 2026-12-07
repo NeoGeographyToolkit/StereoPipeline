@@ -79,6 +79,7 @@ SemiGlobalMatcher::SgmSubpixelMode get_sgm_subpixel_mode() {
 }
 
 // Read the search range from D_sub, and scale it to the full image
+// - Throws if no valid disparity data was read in from D_sub
 void read_search_range_from_D_sub(vw::ImageView<vw::PixelMask<vw::Vector2f>> const& sub_disp,
                                   vw::Vector2 const& upsample_scale,
                                   bool verbose) {
@@ -88,6 +89,9 @@ void read_search_range_from_D_sub(vw::ImageView<vw::PixelMask<vw::Vector2f>> con
     return;
 
   BBox2 search_range = vw::get_disparity_range(sub_disp);
+  if (search_range.fully_empty())
+    vw_throw(ArgumentErr() << "D_sub view did not contain any valid data!");
+
   search_range.min() = floor(elem_prod(search_range.min(), upsample_scale));
   search_range.max() = ceil (elem_prod(search_range.max(), upsample_scale));
   
@@ -280,7 +284,12 @@ void produce_lowres_disparity(ASPGlobalOptions & opt) {
     ImageView<PixelMask<Vector2f>> sub_disp;
     vw::Vector2 upsample_scale;
     load_D_sub_and_scale(opt.out_prefix, d_sub_file, sub_disp, upsample_scale);
-    read_search_range_from_D_sub(sub_disp, upsample_scale, verbose);
+    try {
+      read_search_range_from_D_sub(sub_disp, upsample_scale, verbose);
+    }
+    catch(const std::exception &e) {
+      vw_out() << e.what() << std::endl;
+    }
   }
 
 } // End produce_lowres_disparity
@@ -705,7 +714,11 @@ public:
       // The low-res version of bbox
       BBox2i seed_bbox(elem_quot(bbox.min(), m_upscale_factor),
                        elem_quot(bbox.max(), m_upscale_factor));
+      VW_OUT(DebugMessage, "stereo") 
+        << "\nInput seed box : " << seed_bbox << "\n";
       seed_bbox.expand(1);
+      VW_OUT(DebugMessage, "stereo") 
+        << "\nExpanded seed box : " << seed_bbox << "\n";
       seed_bbox.crop(m_seed_bbox);
       // Get the disparity range in d_sub corresponding to this tile.
       VW_OUT(DebugMessage, "stereo") 
@@ -748,12 +761,15 @@ public:
       if ((stereo_settings().corr_search_limit.min() != Vector2i()) || 
           (stereo_settings().corr_search_limit.max() != Vector2i())) {     
         local_search_range.crop(stereo_settings().corr_search_limit);
+        // TODO: verify that there is overlap!
         vw_out() << "\t--> Local search range constrained to: "
                  << local_search_range << "\n";
       }
     } else { // seed mode == 0
       local_search_range = stereo_settings().search_range;
     }
+    if (local_search_range.fully_empty())
+      vw_throw(ArgumentErr() << "The calculated local search range is fully empty!\n");
 
     SemiGlobalMatcher::SgmSubpixelMode sgm_subpixel_mode = get_sgm_subpixel_mode();
     Vector2i sgm_search_buffer = stereo_settings().sgm_search_buffer;
