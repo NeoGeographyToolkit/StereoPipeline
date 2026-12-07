@@ -232,10 +232,10 @@ void stereo_refinement(ASPGlobalOptions const& opt) {
   ImageViewRef<float> left_image, right_image;
   ImageViewRef<PixelMask<Vector2f>> input_disp;
   ImageViewRef<PixelMask<Vector2f>> sub_disp;
-  std::string left_image_file  = opt.out_prefix+"-L.tif";
-  std::string right_image_file = opt.out_prefix+"-R.tif";
-  std::string left_mask_file   = opt.out_prefix+"-lMask.tif";
-  std::string right_mask_file  = opt.out_prefix+"-rMask.tif";
+  std::string left_image_file  = opt.in_prefix+"-L.tif";
+  std::string right_image_file = opt.in_prefix+"-R.tif";
+  std::string left_mask_file   = opt.in_prefix+"-lMask.tif";
+  std::string right_mask_file  = opt.in_prefix+"-rMask.tif";
 
   int kernel_size = std::max(stereo_settings().subpixel_kernel[0],
                              stereo_settings().subpixel_kernel[1]);
@@ -259,8 +259,8 @@ void stereo_refinement(ASPGlobalOptions const& opt) {
                            (create_mask(right_image, right_nodata_val), kernel_size));
 
   // Read the correct type of correlation file (float for SGM/MGM, otherwise integer)
-  std::string disp_file  = opt.out_prefix + "-D.tif";
-  std::string blend_file = opt.out_prefix + "-B.tif";
+  std::string disp_file  = opt.in_prefix + "-D.tif";
+  std::string blend_file = opt.in_prefix + "-B.tif";
 
   if (stereo_settings().subpix_from_blend) { // Read the stereo_blend output file
     input_disp = DiskImageView<PixelMask<Vector2f>>(blend_file);
@@ -289,9 +289,9 @@ void stereo_refinement(ASPGlobalOptions const& opt) {
     ImageViewRef<PixelMask<float>> Rimg
       = copy_mask(right_image, create_mask(right_mask));
     // By now the stats should be cached, but need to respect the API
-    Vector6f left_stats  = gather_stats(Limg, opt.out_prefix, left_image_file,
+    Vector6f left_stats  = gather_stats(Limg, opt.in_prefix, left_image_file,
                                         stereo_settings().force_reuse_match_files);
-    Vector6f right_stats = gather_stats(Rimg, opt.out_prefix, right_image_file,
+    Vector6f right_stats = gather_stats(Rimg, opt.in_prefix, right_image_file,
                                         stereo_settings().force_reuse_match_files);
 
     bool use_percentile_stretch = false;
@@ -330,7 +330,7 @@ void stereo_refinement(ASPGlobalOptions const& opt) {
             stereo_settings().trans_crop_win);
 
   vw::GeoReference left_georef;
-  bool   has_left_georef = read_georeference(left_georef,  opt.out_prefix + "-L.tif");
+  bool   has_left_georef = read_georeference(left_georef,  opt.in_prefix + "-L.tif");
   bool   has_nodata      = false;
   double nodata          = -32768.0;
 

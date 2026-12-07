@@ -32,7 +32,7 @@ namespace asp {
   struct ASPGlobalOptions: vw::GdalWriteOptions {
     // Input
     std::string in_file1, in_file2, cam_file1, cam_file2, input_dem,
-    extra_argument1, extra_argument2, extra_argument3;
+    extra_argument1, extra_argument2, extra_argument3, in_prefix;
 
     // Settings
     std::string stereo_session, stereo_default_filename;

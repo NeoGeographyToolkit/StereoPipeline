@@ -769,7 +769,7 @@ void stereo_triangulation(std::string const& output_prefix,
 
     std::vector<DispImageType> disparity_maps;
     disparity_maps.push_back
-      (opt.session->pre_pointcloud_hook(opt.out_prefix+"-F.tif"));
+      (opt.session->pre_pointcloud_hook(opt.in_prefix+"-F.tif"));
 
     bool do_disp_or_matches_work
       = (stereo_settings().unalign_disparity                        ||
@@ -981,7 +981,7 @@ int main(int argc, char* argv[]) {
                          verbose, output_prefix, opt);
 
     // There is a single stereo pair. The filtered disparity must exist.
-    if (!fs::exists(opt.out_prefix+"-F.tif"))
+    if (!fs::exists(opt.in_prefix+"-F.tif"))
       vw_throw(ArgumentErr() << "No valid F.tif file found.\n");
 
     // Triangulation uses small tiles.

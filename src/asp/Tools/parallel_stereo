@@ -105,7 +105,7 @@ def sym_link_prev_run(prev_run_prefix, out_prefix):
       
     curr_dir = os.path.dirname(out_prefix)
     mkdir_p(curr_dir)
-    
+    #TODO avoid making these!
     for ext in ['L.tif', 'R.tif', 'L-cropped.tif', 'R-cropped.tif', 'L.tsai', 'R.tsai',
                 'L_cropped.tif', 'R_cropped.tif', 
                 'L_sub.tif', 'R_sub.tif', 'Mask_sub.tif', 'D_sub.tif', 'D_sub_spread.tif',
@@ -941,7 +941,10 @@ if __name__ == '__main__':
         if opt.stop_point <= Step.tri:
             raise Exception('Cannot resume at triangulation if --stop-point ' + \
                             'is set to stop before that.')
-        sym_link_prev_run(opt.prev_run_prefix, out_prefix)
+        
+        #sym_link_prev_run(opt.prev_run_prefix, out_prefix)
+        args.append('--input-prefix')
+        args.append(opt.prev_run_prefix)
 
         # Now that we have data, update the settings value
         settings = run_and_parse_output("stereo_parse", args, sep, opt.verbose)
