@@ -21,8 +21,7 @@ Shadow fill modes
 The ``--shadow-fill-mode`` option sets what fills a permanently
 shadowed hole. Three modes are supported.
 
-- ``lola``: fill the hole with the LOLA DEM. This is the earliest
-  implementation.
+- ``lola`` (the default): fill the hole with the LOLA DEM.
   
 - ``curved``: fill the hole with a surface grown from the surrounding
   SfS that curves gently downward into the hole. It is found by solving
@@ -30,11 +29,16 @@ shadowed hole. Three modes are supported.
   local terrain curvature as the forcing, clamped so the surface can
   only dip down, never rise above its surroundings.
 
-- ``lola-curved`` (the default): the per-pixel minimum of the SfS, the LOLA DEM,
+- ``lola-curved``: the per-pixel minimum of the SfS, the LOLA DEM,
   and the curved surface. The minimum keeps the fill from rising above the
   surrounding terrain even when LOLA itself does that. This mode can however
   produce spurious pits below both the SfS and LOLA on shadowed crater floors,
-  so ``lola`` is recommended for now.
+  and the descent into the hole is not always smooth. The options
+  ``--shadow-fill-max-depth`` and ``--shadow-fill-smooth-min`` limit these
+  effects.
+
+The ``curved`` and ``lola-curved`` modes are work in progress. Use ``lola``
+for production.
 
 The seam where the fill meets the lit terrain is softened with a feathered blur:
 the blended DEM is blurred (with a standard deviation of
@@ -101,7 +105,7 @@ Command-line options:
     Do not apply blending in shadowed areas whose pixel area is less
     than the square of this value, hence keeping there the SfS DEM.
 
---shadow-fill-mode <string (default: lola-curved)>
+--shadow-fill-mode <string (default: lola)>
     What to put in a permanently shadowed hole before the boundary
     blending: ``lola``, ``curved``, or ``lola-curved``
     (:numref:`sfs_blend_fill`).
@@ -111,6 +115,17 @@ Command-line options:
     is computed in the ``curved`` and ``lola-curved`` modes. Larger
     holes keep the plain LOLA or SfS fill. Ignored when
     ``--shadow-fill-mode`` is ``lola``.
+
+--shadow-fill-smooth-min <float (default 0)>
+    In the ``lola-curved`` mode, combine the curved surface, SfS, and
+    LOLA with a smooth minimum of this width, in meters, instead of a
+    plain minimum, to avoid creases where the lowest surface changes.
+    Set to 0 for the plain minimum.
+
+--shadow-fill-max-depth <float (default 0)>
+    In the ``curved`` and ``lola-curved`` modes, reduce the downward
+    curvature of the fill in a shadowed hole so it goes no deeper than
+    this many meters below LOLA. Set to 0 for no limit.
 
 --output-dem <arg>
     The blended output DEM to save.

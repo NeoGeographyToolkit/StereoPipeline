@@ -2048,8 +2048,8 @@ dimensions less than ``--min-blend-size``, where the SfS DEM is
 kept. See :numref:`sfs_blend` for more details.
 
 The ``--shadow-fill-mode`` option, shown above, controls the hole fill
-(:numref:`sfs_blend_fill`). The value ``lola`` fills with the plain LOLA DEM,
-and is recommended for now. The default value ``lola-curved`` uses the per-pixel
+(:numref:`sfs_blend_fill`). The default value ``lola`` fills with the plain
+LOLA DEM. The value ``lola-curved``, which is work in progress, uses the per-pixel
 minimum of the SfS, the LOLA DEM, and a surface that curves gently downward in
 the hole, so the fill cannot rise above the surrounding terrain. It can however
 produce spurious pits below both the SfS and LOLA on shadowed crater floors.
