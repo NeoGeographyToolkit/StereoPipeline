@@ -360,7 +360,7 @@ def produce_tiles(opt, args, settings, tile_w, tile_h):
     Generate a list of bounding boxes for each output tile. Use stereo_parse for
     that. Skip the tiles that have no valid low-res disparity (D_sub.tif).
     '''
-    
+    print('produce_tiles')
     # This cannot happen before we know trans_left_image_size
     key = 'trans_left_image_size'
     if key not in settings:
@@ -378,6 +378,7 @@ def produce_tiles(opt, args, settings, tile_w, tile_h):
               "Will not be able to exclude tiles with no data.")
     
     # Create the tiles with stereo_parse This can handle D_sub.
+    
     run_and_parse_output("stereo_parse", args + tile_opt, sep, verbose)
     tiles = readTiles(settings['out_prefix'][0])
     return tiles
@@ -554,6 +555,7 @@ skip_symlink_expr = r'^.*?-(PC\.tif|RD\.tif|log.*?\.txt)$'
 def create_subdirs_symlink(opt, args, settings):
     '''Create tile subdirectories and symlink files from parent run directory.
        Return the created subdirectories.'''
+    print('create_subdirs_symlink')
     out_prefix = settings['out_prefix'][0]
     tiles = produce_tiles(opt, args, settings, opt.job_size_w, opt.job_size_h)
     subdirs = readDirList(out_prefix)

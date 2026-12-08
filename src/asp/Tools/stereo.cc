@@ -693,6 +693,10 @@ void parseStereoHelper(int argc, char *argv[], ASPGlobalOptions& opt,
   if (!parseStereoFiles(override_out_prefix, input_files, // inputs
                         images, cameras, opt.out_prefix, opt.input_dem)) // outputs
     vw_throw(ArgumentErr() << "Missing the input files and/or output prefix.\n");
+  opt.in_prefix = asp::stereo_settings().input_prefix_override;
+  if (opt.in_prefix.empty())
+    opt.in_prefix = opt.out_prefix;
+
   if (images.size() >= 1)
     opt.in_file1 = images[0];
   if (images.size() >= 2)

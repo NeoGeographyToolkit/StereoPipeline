@@ -105,9 +105,9 @@ int main(int argc, char* argv[]) {
     xercesc::XMLPlatformUtils::Initialize();
     bool verbose = true;
     asp::ASPGlobalOptions opt;
-    std::string in_prefix, output_prefix;
+    std::string output_prefix;
     asp::parseStereoArgs(argc, argv, asp::ParseDescription(),
-                         verbose, in_prefix, output_prefix, opt);
+                         verbose, output_prefix, opt);
 
     // This is needed for the stereo_dist distributed processing program. Save
     // the needed list of tiles to disk (and their mapprojected versions as a
@@ -141,7 +141,7 @@ int main(int argc, char* argv[]) {
              << asp::stereo_settings().left_image_crop_win.width()   << ","
              << asp::stereo_settings().left_image_crop_win.height()  << "\n";
 
-    vw_out() << "in_prefix," << in_prefix << "\n";
+    vw_out() << "in_prefix," << opt.in_prefix << "\n";
     vw_out() << "out_prefix," << output_prefix << "\n";
 
     // Output only the named options (no positional args) so that callers

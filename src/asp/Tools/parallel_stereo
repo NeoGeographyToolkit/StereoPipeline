@@ -943,7 +943,7 @@ if __name__ == '__main__':
                             'is set to stop before that.')
         
         #sym_link_prev_run(opt.prev_run_prefix, out_prefix)
-        args.append('--input-prefix')
+        args.append('--input-prefix-override')
         args.append(opt.prev_run_prefix)
 
         # Now that we have data, update the settings value
