@@ -37,6 +37,7 @@ class StereoSessionFactory {
                              std::string const& right_image_file  = "",
                              std::string const& left_camera_file  = "",
                              std::string const& right_camera_file = "",
+                             std::string const& in_prefix        = "",
                              std::string const& out_prefix        = "",
                              std::string const& input_dem         = "",
                              bool allow_map_promote=true, // If true, allow isis to become isismapisis based on dem availability

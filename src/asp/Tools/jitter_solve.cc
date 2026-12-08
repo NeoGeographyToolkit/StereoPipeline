@@ -613,6 +613,7 @@ void handle_arguments(int argc, char *argv[], Options& opt, rig::RigSet & rig) {
                       (opt.stereo_session, // may change
                       opt, opt.image_files[0], opt.image_files[0],
                       opt.camera_files[0], opt.camera_files[0],
+                      opt.out_prefix,
                       opt.out_prefix, input_dem,
                       allow_map_promote, quiet);
   } catch (const std::exception& e) {
@@ -1539,7 +1540,7 @@ void run_jitter_solve(int argc, char* argv[]) {
   bool approximate_pinhole_intrinsics = false;
   {
     PhaseTimer t("load cameras");
-    asp::load_cameras(opt.image_files, opt.camera_files, opt.out_prefix, opt,
+    asp::load_cameras(opt.image_files, opt.camera_files, opt.out_prefix, opt.out_prefix, opt,
                       approximate_pinhole_intrinsics,
                       // Outputs
                       opt.stereo_session,  // may change

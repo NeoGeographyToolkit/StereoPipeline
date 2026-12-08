@@ -390,6 +390,7 @@ int main(int argc, char *argv[]) {
                         opt.image_file, opt.image_file,
                         opt.camera_file, opt.camera_file,
                         opt.output_rpc,
+                        opt.output_rpc,
                         opt.dem_file,
                         allow_map_promote));
 

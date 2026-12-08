@@ -65,6 +65,7 @@ public:
                   std::string const& right_image_file,
                   std::string const& left_camera_file,
                   std::string const& right_camera_file,
+                  std::string const& in_prefix,
                   std::string const& out_prefix,
                   std::string const& input_dem);
 
@@ -184,7 +185,7 @@ protected: // Variables
   vw::GdalWriteOptions m_options;
   std::string m_left_image_file,  m_right_image_file;
   std::string m_left_camera_file, m_right_camera_file;
-  std::string m_out_prefix, m_input_dem;
+  std::string m_in_prefix, m_out_prefix, m_input_dem;
 
   /// Object to help with camera model loading, mostly used by derived classes.
   CameraModelLoader m_camera_loader;
