@@ -163,7 +163,8 @@ void produceTiles(bool is_map_projected,
       int beg_x = ix * tile_x;
       int beg_y = iy * tile_y;
 
-      // TODO: Why does this tile range not exactly match the tiles in stereo_corr.cc?
+      // Note that the D_sub regions checked here may not exactly match the region
+      // used in stereo_corr to compute the search range.
       
       bool has_valid_vals = true;
       if (have_D_sub) {
@@ -178,13 +179,6 @@ void produceTiles(bool is_map_projected,
         max_sub_x = std::min(max_sub_x, sub_disp.cols() - 1);
         max_sub_y = std::min(max_sub_y, sub_disp.rows() - 1);
       
-        vw::vw_out() << "For tile r,c = " <<iy<<", "<<ix<<
-          ", min_sub_x = " << min_sub_x <<
-          ", min_sub_y = " << min_sub_y <<
-          ", max_sub_x = " << max_sub_x <<
-          ", max_sub_y = " << max_sub_y <<
-          "\n";
-
         for (int y = min_sub_y; y <= max_sub_y; y++) {
           for (int x = min_sub_x; x <= max_sub_x; x++) {
             if (is_valid(sub_disp(x, y))) {
