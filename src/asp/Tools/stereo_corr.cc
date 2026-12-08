@@ -599,14 +599,16 @@ void lowres_correlation(ASPGlobalOptions & opt) {
     bool crop_left  = (stereo_settings().left_image_crop_win  != BBox2i(0, 0, 0, 0));
     bool crop_right = (stereo_settings().right_image_crop_win != BBox2i(0, 0, 0, 0));
     
-    std::string sub_disp_file = opt.out_prefix + "-D_sub.tif";
+    std::string sub_disp_file = opt.in_prefix + "-D_sub.tif";
 
     // Also need to rebuild if the inputs changed after the mask files were produced.
     bool inputs_changed = (!first_is_newer(sub_disp_file, opt.in_file1,  opt.in_file2,
                                            opt.cam_file1, opt.cam_file2));
 
-    bool rebuild = crop_left || crop_right || inputs_changed || 
-                   (asp::stereo_settings().max_disp_spread > 0.0);
+    // We can't rebuild if called from parallel_stereo
+    bool rebuild = (crop_left || crop_right || inputs_changed || 
+                   (asp::stereo_settings().max_disp_spread > 0.0)) &&
+                   asp::stereo_settings().input_prefix_override.empty();
 
     try {
       vw_log().console_log().rule_set().add_rule(-1,"fileio");
@@ -623,7 +625,7 @@ void lowres_correlation(ASPGlobalOptions & opt) {
       vw_settings().reload_config();
       rebuild = true;
     }
-TODO: Can we do this without using symlinks?
+
     if (rebuild) {
       // It will be rebuilt except for seed-mode 3 when sparse_disp takes care of it.
       produce_lowres_disparity(opt);

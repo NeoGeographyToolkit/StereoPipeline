@@ -250,6 +250,9 @@ PreProcessingDescription::PreProcessingDescription():
       "It is assumed that the left and right input images have been mapprojected onto "
       "surfaces with the provided heights above a datum. The datum is read from the "
       "image geoheaders.")
+    ("input-prefix-override",
+     po::value(&global.input_prefix_override)->default_value(""),
+      "Override the input prefix with this value. Needed during parallel stereo.")
     ("output-prefix-override",
      po::value(&global.output_prefix_override)->default_value(""),
       "Override the output prefix with this value. Needed during parallel stereo.")
