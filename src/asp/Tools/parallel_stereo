@@ -943,14 +943,15 @@ if __name__ == '__main__':
                             'is set to stop before that.')
         
         sym_link_prev_run(opt.prev_run_prefix, out_prefix)
-        args.append('--input-prefix-override')
-        args.append(opt.prev_run_prefix)
 
         # Now that we have data, update the settings value
         settings = run_and_parse_output("stereo_parse", args, sep, opt.verbose)
 
         # Create the directory tree for this run
         subdirs = create_subdirs_symlink(opt, args, settings)
+    
+    args.append('--input-prefix-override')
+    args.append(out_prefix)
 
     # TODO(oalexan1): The giant block below needs to be broken up into two
     # functions, called main_run() and and tile_run(). Careful testing will be

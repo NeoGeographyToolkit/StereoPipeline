@@ -566,6 +566,8 @@ def create_subdirs_symlink(opt, args, settings):
     except Exception:
         pass
 
+    return subdirs
+
     for tile_id in range(len(subdirs)):
         tile = tiles[tile_id]
         subdir = subdirs[tile_id]
