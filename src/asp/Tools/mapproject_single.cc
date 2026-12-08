@@ -429,7 +429,8 @@ int main(int argc, char* argv[]) {
                         opt,
                         opt.image_file, opt.image_file, // The same file is passed in twice
                         opt.camera_file, opt.camera_file,
-                        opt.output_file,
+                        opt.output_file, // Unused
+                        opt.output_file, // Unused
                         "", // Do not use a DEM to not make the session mapprojected
                         false)); // Do not allow promotion from normal to map projected session
 

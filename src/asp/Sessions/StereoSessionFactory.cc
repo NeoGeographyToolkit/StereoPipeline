@@ -130,6 +130,7 @@ SessionPtr StereoSessionFactory::create(std::string      & session_type, // in-o
                                         std::string const& right_image_file,
                                         std::string const& left_camera_file,
                                         std::string const& right_camera_file,
+                                        std::string const& in_prefix,
                                         std::string const& out_prefix,
                                         std::string const& input_dem,
                                         bool allow_map_promote, 
@@ -466,7 +467,7 @@ SessionPtr StereoSessionFactory::create(std::string      & session_type, // in-o
   session->initialize(options,         // Initialize the new object
                       left_image_file,  right_image_file,
                       left_camera_file, right_camera_file,
-                      out_prefix, input_dem);
+                      in_prefix, out_prefix, input_dem);
   session_type = session->name(); // update the session name 
 
   return session;

@@ -942,7 +942,7 @@ if __name__ == '__main__':
             raise Exception('Cannot resume at triangulation if --stop-point ' + \
                             'is set to stop before that.')
         
-        #sym_link_prev_run(opt.prev_run_prefix, out_prefix)
+        sym_link_prev_run(opt.prev_run_prefix, out_prefix)
         args.append('--input-prefix-override')
         args.append(opt.prev_run_prefix)
 
@@ -997,6 +997,7 @@ if __name__ == '__main__':
                 print("Computed the low-resolution disparity. Stopping, as " + \
                       "--compute-low-res-disparity-only is set.")
                 sys.exit(0)
+            
 
             # Run full-res stereo using multiple processes.
             check_system_memory(opt, args, settings)
