@@ -714,11 +714,7 @@ public:
       // The low-res version of bbox
       BBox2i seed_bbox(elem_quot(bbox.min(), m_upscale_factor),
                        elem_quot(bbox.max(), m_upscale_factor));
-      VW_OUT(DebugMessage, "stereo") 
-        << "\nInput seed box : " << seed_bbox << "\n";
       seed_bbox.expand(1);
-      VW_OUT(DebugMessage, "stereo") 
-        << "\nExpanded seed box : " << seed_bbox << "\n";
       seed_bbox.crop(m_seed_bbox);
       // Get the disparity range in d_sub corresponding to this tile.
       VW_OUT(DebugMessage, "stereo") 
@@ -761,7 +757,6 @@ public:
       if ((stereo_settings().corr_search_limit.min() != Vector2i()) || 
           (stereo_settings().corr_search_limit.max() != Vector2i())) {     
         local_search_range.crop(stereo_settings().corr_search_limit);
-        // TODO: verify that there is overlap!
         vw_out() << "\t--> Local search range constrained to: "
                  << local_search_range << "\n";
       }
