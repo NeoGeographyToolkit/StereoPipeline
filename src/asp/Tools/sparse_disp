@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # __BEGIN_LICENSE__
-#  Copyright (c) 2009-2013, United States Government as represented by the
+#  Copyright (c) 2009-2026, United States Government as represented by the
 #  Administrator of the National Aeronautics and Space Administration. All
 #  rights reserved.
 #
@@ -809,22 +809,23 @@ def run_blocks(param):
         dx0 = np.round(dx0)
         dy0 = np.round(dy0)
         t_xr=[Xc-(template_size/2-1)-KW,      Xc+(template_size/2) +KW]
-        t_yr=[Yc-(template_size/2-1)-KW,      Xc+(template_size/2) +KW]
-        s_xr=[Xc+dx0-(search_range_x/2-1)-KW, Xc+(search_range_x/2)+KW]
-        s_yr=[Yc+dy0-(search_range_y/2-1)-KW, Yc+(search_range_y/2)+KW]
+        t_yr=[Yc-(template_size/2-1)-KW,      Yc+(template_size/2) +KW]
+        s_xr=[Xc+dx0-(search_range_x/2-1)-KW, Xc+dx0+(search_range_x/2)+KW]
+        s_yr=[Yc+dy0-(search_range_y/2-1)-KW, Yc+dy0+(search_range_y/2)+KW]
 
         # Read in the data for this block. Use the im_subset objects:
         # read nodata if we read past the image edges.
 
-        # Read T
-        T_buffer.setBounds(t_xr[0]-KW, t_yr[0]-KW, template_size+2.*KW,
+        # Read T. The ranges above already include the KW filter margin, so the
+        # template proper starts at Xc-(template_size/2-1).
+        T_buffer.setBounds(t_xr[0], t_yr[0], template_size+2.*KW,
                            template_size+2.*KW, update=1)
         T_img=T_buffer.z[0,:,:]
         if np.mean(T_img<=T_buffer.noData)>.1: # bail if > 10% 0, flag with C=-2
             continue
 
         # Read S
-        S_buffer.setBounds(s_xr[0]-KW, s_yr[0]-KW, search_range_x+2.*KW,
+        S_buffer.setBounds(s_xr[0], s_yr[0], search_range_x+2.*KW,
                            search_range_y+2.*KW, update=1)
         S_img=S_buffer.z[0,:,:]
         if np.mean(S_img<=S_buffer.noData) > .25: # bail if > 25% 0
