@@ -121,9 +121,13 @@ void set_focal_length(vw::CameraModel* cam, double const& focal);
 void get_distortion(vw::CameraModel const* cam, vw::Vector<double> &dist);
 void set_distortion(vw::CameraModel* cam, vw::Vector<double> const& dist);
 
-// Synchronize initial shared intrinsic parameters across cameras
+// Synchronize initial shared intrinsic parameters across cameras. Differing values
+// in a shared group are an error, unless copy_shared_intrinsics is set.
 bool syncUpInitialSharedParams(BACameraType camera_type,
                                asp::BaState const& ba_state,
+                               asp::IntrinsicOptions const& intr_opts,
+                               std::vector<std::string> const& image_files,
+                               bool copy_shared_intrinsics,
                                std::vector<vw::CamPtr>& camera_models);
 
 // Allocate storage for distortion parameters

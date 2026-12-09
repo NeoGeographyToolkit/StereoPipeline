@@ -1747,6 +1747,11 @@ Solving for intrinsics
     and the rest are per camera (:numref:`ba_share_intrinsics`). For optical bar
     cameras see :numref:`kh9_controls`.
 
+--copy-shared-intrinsics
+    If cameras share intrinsics but start with different values for them, copy
+    the values of the first camera in each group to the others. By default this
+    is an error (:numref:`ba_share_intrinsics`).
+
 --intrinsics-limits <string (default: "")>
     Set a string in quotes that contains min max pairs bounding the intrinsic
     parameters. As of build 2026/11 (:numref:`release`), these are absolute

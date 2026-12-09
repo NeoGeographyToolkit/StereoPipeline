@@ -62,6 +62,8 @@ bundle_adjust (:numref:`bundle_adjust`):
     ``motion_compensation_factor`` (:numref:`kh9_controls`).
   * For optical bar cameras, the velocity can be shared across all cameras of a
     block with ``--intrinsics-to-share velocity`` (:numref:`kh9_controls`).
+  * Cameras sharing intrinsics with different initial values is now an error.
+    Override with ``--copy-shared-intrinsics`` (:numref:`ba_share_intrinsics`).
   * Bug fix: for optical bar cameras with a velocity vector, the solved camera
     orientation now rotates the start and end poses together (while still
     allowing the end pose to float separately if desired). The start pose is now

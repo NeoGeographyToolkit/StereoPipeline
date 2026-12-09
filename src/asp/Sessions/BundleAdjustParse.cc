@@ -1141,6 +1141,11 @@ void handleBaArgs(int argc, char *argv[], asp::BaOptions& opt) {
      "not share any of them pass in an empty string. Also can specify 'all' or 'none'. If "
      "sharing intrinsics per sensor, the listed intrinsics are shared within each sensor "
      "and the rest are per camera. For optical bar cameras, see the documentation.")
+    ("copy-shared-intrinsics",
+     po::bool_switch(&opt.copy_shared_intrinsics)->default_value(false)->implicit_value(true),
+     "If cameras share intrinsics but start with different values for them, copy the "
+     "values of the first camera in each group to the others. By default this is an "
+     "error.")
     ("intrinsics-limits", po::value(&intrinsics_limit_str)->default_value(""),
      "Specify minimum and maximum bounds for the intrinsic parameters. These are absolute "
      "bounds on the parameter values, not ratios relative to the initial values. Values "

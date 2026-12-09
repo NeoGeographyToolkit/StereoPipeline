@@ -967,6 +967,9 @@ than one group of cameras, with velocity shared only within each group. Sharing
 ``motion_compensation_factor`` or ``final_pose`` is not supported, as these
 usually differ between the forward and aft cameras.
 
+Cameras that share the motion parameters must start with the same values for
+them (:numref:`ba_share_intrinsics`).
+
 Creation of a terrain model
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

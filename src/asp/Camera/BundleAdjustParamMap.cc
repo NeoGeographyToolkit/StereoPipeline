@@ -767,11 +767,66 @@ void set_distortion(vw::CameraModel* cam, vw::Vector<double> const& dist) {
   vw::vw_throw(vw::ArgumentErr() << "Unknown camera type in set_distortion().\n");
 }
 
+// Names of the optical bar motion values that differ between two motion vectors,
+// as stored in the distortion vector by get_distortion(). This only makes the
+// error message about differing shared intrinsics more specific.
+std::string diffOpticalBarMotion(vw::Vector<double> const& a,
+                                 vw::Vector<double> const& b) {
+  std::vector<std::string> names = {"speed", "motion_compensation_factor",
+                                    "scan_time", "velocity", "final_pose"};
+  std::vector<std::vector<int>> indices = {{0}, {1}, {2}, {3, 4, 5}, {6, 7, 8}};
+  std::string ans;
+  for (size_t it = 0; it < names.size(); it++) {
+    for (int k: indices[it]) {
+      if (a[k] != b[k]) {
+        ans += (ans.empty() ? "" : ", ") + names[it];
+        break;
+      }
+    }
+  }
+  return ans;
+}
+
+// A shared intrinsic differs between two cameras of its group. Copy the value of
+// the first camera with a warning if allowed, else throw an error naming the group,
+// the images, and what differs.
+void handleSharedDiff(std::string const& what,
+                      int first_index, int icam,
+                      asp::IntrinsicOptions const& intr_opts,
+                      std::vector<std::string> const& image_files,
+                      bool copy_shared_intrinsics,
+                      bool & printed_warning) {
+
+  if (!copy_shared_intrinsics) {
+    std::string group = "all cameras";
+    if (intr_opts.share_intrinsics_per_sensor)
+      group = "image list " + std::to_string(intr_opts.cam2sensor.at(icam) + 1);
+    vw::vw_throw(vw::ArgumentErr()
+      << "The cameras for images " << image_files.at(first_index) << " and "
+      << image_files.at(icam) << " share intrinsics (group: " << group
+      << "), but have different values for: " << what << ". Set "
+      << "--intrinsics-to-share so that these are not shared, or use "
+      << "--copy-shared-intrinsics to copy the values of the first camera in "
+      << "each group to the others.\n");
+  }
+
+  if (!printed_warning) {
+    vw::vw_out(vw::WarningMessage)
+      << "Found cameras sharing intrinsics, but with different values for: " << what
+      << ". Copying the values from the first camera in each group.\n";
+    printed_warning = true;
+  }
+}
+
 // If some cameras share an intrinsic parameter, that parameter must start with
-// the same value for all cameras sharing it. This is a bugfix.
-// Return true if the cameras were changed.
+// the same value for all cameras sharing it. Otherwise this is an error, unless
+// copy_shared_intrinsics is set, when the value of the first camera in the group
+// is copied to the others. Return true if the cameras were changed.
 bool syncUpInitialSharedParams(BACameraType camera_type,
                                asp::BaState const& ba_state,
+                               asp::IntrinsicOptions const& intr_opts,
+                               std::vector<std::string> const& image_files,
+                               bool copy_shared_intrinsics,
                                std::vector<vw::CamPtr>& camera_models) {
 
   bool cameras_changed = false;
@@ -791,11 +846,9 @@ bool syncUpInitialSharedParams(BACameraType camera_type,
     distortion_groups[distortion_group].insert(icam);
   }
 
-  // Iterate over focus groups. Get the focus. Apply it to all cameras in the group.
-  // Print a warning if the focus is not the same for all cameras in the group.
+  // Focal length
   bool printed_focal_warning = false;
   for (auto const& group : focal_groups) {
-    int focus_group = group.first;
     std::set<int> const& cams = group.second;
     int first_index = *cams.begin();
     double focal_length = -1.0;
@@ -804,21 +857,17 @@ bool syncUpInitialSharedParams(BACameraType camera_type,
       double curr_focal_length = -1.0;
       get_focal_length(camera_models[icam].get(), curr_focal_length);
       if (curr_focal_length != focal_length) {
-        if (!printed_focal_warning) {
-          vw::vw_out(vw::WarningMessage)
-            << "Found cameras sharing a focal length, but different focal "
-            "lengths. Copying the value from the first camera in each group.\n";
-          printed_focal_warning = true;
-          cameras_changed = true;
-        }
+        handleSharedDiff("focal_length", first_index, icam, intr_opts, image_files,
+                         copy_shared_intrinsics, printed_focal_warning);
         set_focal_length(camera_models[icam].get(), focal_length);
+        cameras_changed = true;
       }
     }
   }
-  // Same for optical center
+
+  // Optical center
   bool printed_center_warning = false;
   for (auto const& group: center_groups) {
-    int center_group = group.first;
     std::set<int> const& cams = group.second;
     int first_index = *cams.begin();
     vw::Vector2 optical_center = Vector2(-1, -1);
@@ -827,22 +876,17 @@ bool syncUpInitialSharedParams(BACameraType camera_type,
       Vector2 curr_optical_center = Vector2(-1, -1);
       get_optical_center(camera_models[icam].get(), curr_optical_center);
       if (curr_optical_center != optical_center) {
-        if (!printed_center_warning) {
-          vw::vw_out(vw::WarningMessage)
-            << "Found cameras sharing an optical center, but different centers. "
-            "Copying the value from the first camera in each group.\n";
-          printed_center_warning = true;
-          cameras_changed = true;
-        }
+        handleSharedDiff("optical_center", first_index, icam, intr_opts, image_files,
+                         copy_shared_intrinsics, printed_center_warning);
         set_optical_center(camera_models[icam].get(), optical_center);
+        cameras_changed = true;
       }
     }
   }
 
-  // Same for distortion
+  // Distortion. For optical bar cameras this is the motion.
   bool printed_distortion_warning = false;
   for (auto const& group: distortion_groups) {
-    int distortion_group = group.first;
     std::set<int> const& cams = group.second;
     int first_index = *cams.begin();
     vw::Vector<double> distortion_params;
@@ -851,14 +895,13 @@ bool syncUpInitialSharedParams(BACameraType camera_type,
       vw::Vector<double> curr_distortion_params;
       get_distortion(camera_models[icam].get(), curr_distortion_params);
       if (curr_distortion_params != distortion_params) {
-        if (!printed_distortion_warning) {
-          vw::vw_out(vw::WarningMessage)
-            << "Found cameras sharing a distortion model, but different distortion "
-            "parameters. Copying the value from the first camera in each group.\n";
-          printed_distortion_warning = true;
-          cameras_changed = true;
-        }
+        std::string what = "other_intrinsics (distortion)";
+        if (camera_type == BaCameraType_OpticalBar)
+          what = diffOpticalBarMotion(distortion_params, curr_distortion_params);
+        handleSharedDiff(what, first_index, icam, intr_opts, image_files,
+                         copy_shared_intrinsics, printed_distortion_warning);
         set_distortion(camera_models[icam].get(), distortion_params);
+        cameras_changed = true;
       }
     }
   }

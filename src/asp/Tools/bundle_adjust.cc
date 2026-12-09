@@ -609,7 +609,9 @@ void do_ba_ceres(asp::BaOptions & opt, std::vector<Vector3> const& estimated_cam
   // Sync up any camera intrinsics that should be shared. Do this before
   // populating the param storage values.
   cameras_changed = cameras_changed ||
-    syncUpInitialSharedParams(opt.camera_type, ba_state, opt.camera_models);
+    syncUpInitialSharedParams(opt.camera_type, ba_state, opt.intrinsics_options,
+                              opt.image_files, opt.copy_shared_intrinsics,
+                              opt.camera_models);
 
   // Fill in the camera and intrinsic parameters.
   std::vector<vw::CamPtr> new_cam_models;

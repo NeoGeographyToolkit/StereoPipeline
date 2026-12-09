@@ -1020,6 +1020,10 @@ The other intrinsics are shared or kept separate together, as one block. For
 optical bar cameras, see :numref:`kh9_controls` for the velocity, which can be
 shared by all cameras with a single list.
 
+The cameras in a group must start with the same values for the intrinsics they
+share. Otherwise ``bundle_adjust`` stops with an error (as of build 2026/12,
+:numref:`release`). This can be overridden with ``--copy-shared-intrinsics``.
+
 .. _ba_frame_linescan:
 
 Mixing frame and linescan cameras
