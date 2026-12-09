@@ -348,13 +348,8 @@ void updateTriPtsFromDem(vw::ControlNetwork const& cnet,
   vw::Stopwatch sw;
   sw.start();
 
-  // A GeoReference must not be shared among threads. Its projections go through
-  // one GDAL coordinate transformation per direction, which is not thread-safe.
-  // When the ray search in one thread evaluates a point outside the projection
-  // domain and fails, a valid projection that runs at the same time in another
-  // thread can fail too. Give each thread its own copy, which has its own
-  // transformations. Make the copies here, before the loop, so that the copying
-  // itself is serial.
+  // A GeoReference is not thread-safe, as its GDAL coordinate transformations
+  // are shared. Give each thread its own copy.
   std::vector<vw::GeoReference> thread_georef(nthreads, dem_georef);
 
   // An exception that leaves an OpenMP loop terminates the program. Record the

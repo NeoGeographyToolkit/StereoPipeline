@@ -179,9 +179,8 @@ void genWriteGcp(vw::GeoReference const& ref_dem_georef,
   vw::TerminalProgressCallback tpc("asp", "Producing GCP --> ");
   tpc.report_progress(0);
 
-  // A GeoReference must not be shared among threads, as its GDAL coordinate
-  // transformations are not thread-safe (see updateTriPtsFromDem). Give each
-  // thread its own copies, made here, before the loop.
+  // A GeoReference is not thread-safe, as its GDAL coordinate transformations
+  // are shared. Give each thread its own copy.
   std::vector<vw::GeoReference> thread_ref_georef(actual_threads, ref_dem_georef);
   std::vector<vw::GeoReference> thread_warped_georef(actual_threads, warped_dem_georef);
   std::vector<vw::GeoReference> thread_sigma_georef(actual_threads,
