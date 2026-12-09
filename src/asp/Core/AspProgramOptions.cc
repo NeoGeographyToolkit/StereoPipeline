@@ -40,6 +40,7 @@
 #include <boost/algorithm/string/replace.hpp>
 
 #include <map>
+#include <omp.h>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -80,6 +81,10 @@ asp::check_command_line(int argc, char *argv[], vw::GdalWriteOptions& opt,
 
   // Set a handful of of env vars for ISIS, GDAL, PROJ
   asp::set_asp_env_vars();
+
+  // OpenCV turns on OpenMP dynamic adjustment when it loads, and then a loop on a
+  // busy machine may get fewer threads than requested. Turn it off.
+  omp_set_dynamic(0);
   
   // We distinguish between all_public_options, which is all the
   // options we must parse, even if we don't need some of them, and
