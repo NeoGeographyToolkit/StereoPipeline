@@ -331,6 +331,39 @@ If desired to create linescan cameras to given specifications, use instead
 
 See :numref:`cam_gen_validation` for how to validate the created cameras.
 
+.. _cam_gen_linescan_crop:
+
+Cropping a linescan camera
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+To crop a linescan camera to a range of image lines, run::
+
+    cam_gen --camera-type linescan       \
+      input.tif --input-camera input.xml \
+      --linescan-crop 1000 2000          \
+      --linescan-crop-margin 500         \
+      -o output.json
+
+This keeps 2000 lines, starting with line 1000 (counting from 0). The image must
+be cropped the same way, such as with::
+
+    gdal_translate -srcwin 0 1000 <width> 2000 input.tif output.tif
+
+where ``<width>`` is the image width. Here, ``input.tif`` is the uncropped image.
+The produced camera is in the CSM model state format (:numref:`csm_state`). Its
+number of lines and the times of the image lines are updated.
+
+The positions and orientations are not resampled. Only those needed to
+interpolate the camera poses for the kept lines are kept, the rest are removed.
+These are the four at or before the first image line, the four after the last
+image line, and those in between, as the poses are found with Lagrange
+interpolation of order 8. That makes the produced camera agree with the
+original one for the kept lines, to within numerical precision.
+
+This can be validated by mapprojecting (:numref:`mapproject`) the original
+image with the original camera, and the cropped image with the cropped camera,
+onto the same DEM and grid, and comparing the results (:numref:`geodiff`).
+
 .. _opticalbar2csm:
 
 Fit CSM to Optical Bar
@@ -364,6 +397,9 @@ These images and camera models can be compared with the help of mapprojection
 (:numref:`cam_gen_validation`). The original image and cameras are passed to one
 mapprojection command, then the new image and new camera to another. The resulting
 images should agree at the pixel level.
+
+To crop the produced linescan camera, take the rotated image and the produced
+camera, and follow :numref:`cam_gen_linescan_crop`.
 
 .. _cam_gen_extrinsics:
 
@@ -711,6 +747,18 @@ Command-line options
 --bundle-adjust-prefix <string (default: "")>
     Use the camera adjustment obtained by previously running
     bundle_adjust when providing an input camera.
+
+--linescan-crop <integer integer (default: -1 -1)>
+    Crop a linescan camera to the given starting line and number of
+    lines, and remove the positions and orientations not needed for
+    these lines. The starting line is 0-based. Write a CSM camera.
+    Requires ``--camera-type linescan`` and ``--input-camera``. See
+    :numref:`cam_gen_linescan_crop`.
+
+--linescan-crop-margin <integer (default: 0)>
+    With ``--linescan-crop``, also keep the positions and orientations
+    needed for this many lines before the first line and after the last line
+    of the cropped image.
 
 --threads <integer (default: 0)>
     Select the number of threads to use for each process. If 0, use

@@ -58,6 +58,8 @@
 #include <vw/FileIO/FileTypes.h>
 #include <vw/FileIO/FileUtils.h>
 
+#include <usgscsm/UsgsAstroLsSensorModel.h>
+
 #include <boost/filesystem.hpp>
 #include <boost/algorithm/string.hpp>
 #include <boost/program_options.hpp>
@@ -81,6 +83,8 @@ struct Options : public vw::GdalWriteOptions {
   double focal_length, pixel_pitch, gcp_std, height_above_datum,
     cam_height, cam_weight, cam_ctr_weight;
   Vector2 optical_center, camera_position_uncertainty;
+  vw::Vector2i linescan_crop;
+  int linescan_crop_margin;
   vw::Vector3 camera_center, camera_center_llh;
   std::vector<double> lon_lat_values, pixel_values, distortion;
   bool refine_camera, parse_ecef, planet_pinhole;
@@ -89,6 +93,7 @@ struct Options : public vw::GdalWriteOptions {
   vw::Datum datum;
   Options(): focal_length(-1), pixel_pitch(-1), gcp_std(1), height_above_datum(0), refine_camera(false), cam_height(0), cam_weight(0), cam_ctr_weight(0),
   camera_position_uncertainty(vw::Vector2(0, 0)),
+  linescan_crop(vw::Vector2i(-1, -1)), linescan_crop_margin(0),
   planet_pinhole(false), parse_ecef(false), num_pixel_samples(0),
   exact_tsai_to_csm_conv(false), csm_refit_distortion(false), csm_refit_pose(false) {}
 };
@@ -216,6 +221,15 @@ void handleArguments(int argc, char *argv[], Options& opt) {
     ("bundle-adjust-prefix", po::value(&opt.bundle_adjust_prefix),
      "Use the camera adjustment obtained by previously running bundle_adjust "
      "when providing an input camera.")
+    ("linescan-crop", po::value(&opt.linescan_crop)->default_value(vw::Vector2i(-1, -1),
+                                                                  "-1 -1"),
+     "Crop a linescan camera to the given starting line and number of lines, and "
+     "remove the positions and orientations not needed for these lines. The starting "
+     "line is 0-based. Write a CSM camera. Requires --camera-type linescan and "
+     "--input-camera.")
+    ("linescan-crop-margin", po::value(&opt.linescan_crop_margin)->default_value(0),
+     "With --linescan-crop, also keep the positions and orientations needed for this "
+     "many lines before the first line and after the last line of the cropped image.")
   ;
 
   general_options.add(vw::GdalWriteOptionsDescription(opt));
@@ -278,6 +292,18 @@ void handleArguments(int argc, char *argv[], Options& opt) {
 
   if (opt.camera_type == "linescan" && out_ext != ".json")
     vw_throw(ArgumentErr() << "An output linescan camera must end with .json.\n");
+
+  if (opt.linescan_crop != vw::Vector2i(-1, -1)) {
+    if (opt.camera_type != "linescan" || opt.input_camera.empty())
+      vw_throw(ArgumentErr() << "Option --linescan-crop requires --camera-type linescan "
+               << "and --input-camera.\n");
+    if (opt.linescan_crop[0] < 0 || opt.linescan_crop[1] <= 0)
+      vw_throw(ArgumentErr() << "For --linescan-crop, the starting line must be "
+               << "non-negative and the number of lines positive.\n");
+  }
+  if (opt.linescan_crop_margin < 0)
+    vw_throw(ArgumentErr() << "The value of --linescan-crop-margin must be "
+             << "non-negative.\n");
 
   if (opt.camera_type == "opticalbar" && out_ext != ".tsai")
     vw_throw(ArgumentErr() << "An output optical bar camera must be in .tsai format.\n");
@@ -857,6 +883,21 @@ void formCamera(Options & opt, vw::GeoReference & geo,
   return;
 }
 
+// Crop a CSM linescan camera, if --linescan-crop is set
+void cropLinescanIfNeeded(Options const& opt, asp::CsmModel & csm) {
+
+  if (opt.linescan_crop == vw::Vector2i(-1, -1))
+    return;
+
+  UsgsAstroLsSensorModel * ls_model
+    = dynamic_cast<UsgsAstroLsSensorModel*>(csm.m_gm_model.get());
+  if (ls_model == NULL)
+    vw_throw(ArgumentErr() << "Option --linescan-crop requires a CSM linescan camera.\n");
+
+  asp::cropLinescan(opt.linescan_crop[0], opt.linescan_crop[1],
+                    opt.linescan_crop_margin, ls_model);
+}
+
 void saveLinescan(Options & opt) {
 
   // Load the cameras. For now load without any adjustment, which will be applied later.
@@ -873,6 +914,8 @@ void saveLinescan(Options & opt) {
 
   // Get a pointer to the underlying CSM model. It is owned by camera_model.
   asp::CsmModel * csm_cam = asp::csm_model(camera_model);
+  if (csm_cam == NULL)
+    vw_throw(ArgumentErr() << "Expecting a CSM camera.\n");
 
   // Apply the adjustment from the base camera model to the CSM model.
   asp::stereo_settings().bundle_adjust_prefix = local_prefix;
@@ -883,6 +926,7 @@ void saveLinescan(Options & opt) {
                                      camera_model,
                                      csm_cam);
 
+  cropLinescanIfNeeded(opt, *csm_cam);
 
   vw_out() << "Writing: " << opt.out_camera << "\n";
   csm_cam->saveState(opt.out_camera);
@@ -894,11 +938,15 @@ void opticalBarToLinescan(Options & opt) {
              << "Option --bundle-adjust-prefix is not supported when converting "
              << "an opticalbar camera to a linescan camera. Ensure the input camera "
              << "is created with any adjustments applied to it internally.\n");
+  if (opt.linescan_crop != vw::Vector2i(-1, -1))
+    vw_throw(ArgumentErr()
+             << "Option --linescan-crop is not supported when converting an "
+             << "opticalbar camera to a linescan camera. Run cam_gen again on the "
+             << "produced linescan camera.\n");
   
   vw::Vector2i image_size = vw::file_image_size(opt.image_file);
   asp::CsmModel csm;
   asp::fitCsmLinescanToOpticalBar(opt.input_camera, image_size, opt.datum, csm);
-
 
   vw_out() << "Writing: " << opt.out_camera << "\n";
   csm.saveState(opt.out_camera);

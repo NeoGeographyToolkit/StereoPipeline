@@ -133,6 +133,13 @@ void resampleQuatSlerp(std::vector<double> const& in_times,
 void resampleModel(int num_lines_per_position, int num_lines_per_orientation,
                    UsgsAstroLsSensorModel * ls_model); 
 
+// Crop a linescan model to lines [start_line, start_line + num_lines). Keep the
+// position and orientation samples needed to interpolate the poses from
+// margin_lines before the first line to margin_lines after the last line.
+// Remove the rest. No resampling.
+void cropLinescan(int start_line, int num_lines, int margin_lines,
+                  UsgsAstroLsSensorModel * ls_model);
+
 // Get the time at a given line. 
 double get_time_at_line(double line, UsgsAstroLsSensorModel const* ls_model);
 

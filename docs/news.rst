@@ -197,6 +197,9 @@ cam_gen (:numref:`cam_gen`):
   * Added ``--vendor esri`` to create cameras from a vendor exterior orientation
     format (:numref:`aerial_bathymetry`).
   * Removed the obsolete ``--parse-eci`` option.
+  * Added ``--linescan-crop`` to crop a linescan camera to a range of lines, and
+    remove the positions and orientations not needed for these lines
+    (:numref:`cam_gen_linescan_crop`).
 
 sparse_disp (:numref:`sparse_disp`):
   * Added the ability to produce subpixel-level match files (parabola subpixel)

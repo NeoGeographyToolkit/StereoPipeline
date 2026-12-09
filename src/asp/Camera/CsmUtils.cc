@@ -756,6 +756,109 @@ void resampleModel(int num_lines_per_position, int num_lines_per_orientation,
   return;
 }
 
+// Find the range of samples of a uniformly sampled table that the Lagrange
+// interpolation in usgscsm uses for times in [min_time, max_time]. That uses up
+// to 4 samples at or before a given time and 4 after it, and fewer near the table
+// ends. Keeping this range gives the same interpolated values as before.
+void poseSampleRange(double t0, double dt, int num_samples,
+                     double min_time, double max_time,
+                     int & beg, int & end) {
+
+  if (dt <= 0.0 || num_samples < 2)
+    vw::vw_throw(vw::ArgumentErr() << "Expecting at least two tabulated values "
+                 << "and a positive time step.\n");
+
+  int min_index = int(floor((min_time - t0) / dt));
+  int max_index = int(floor((max_time - t0) / dt));
+  beg = std::max(0, std::min(min_index - 3, num_samples - 2));
+  end = std::max(beg + 1, std::min(max_index + 4, num_samples - 1));
+}
+
+// Keep the values with indices in [beg, end] of a table having the given
+// number of values per sample.
+void keepPoseSamples(int beg, int end, int len, std::vector<double> & vals) {
+  vals = std::vector<double>(vals.begin() + len * beg, vals.begin() + len * (end + 1));
+}
+
+// Crop a linescan model to lines [start_line, start_line + num_lines). Keep the
+// position and orientation samples needed to interpolate the poses from
+// margin_lines before the first line to margin_lines after the last line.
+// Remove the rest. No resampling.
+void cropLinescan(int start_line, int num_lines, int margin_lines,
+                  UsgsAstroLsSensorModel * ls_model) {
+
+  if (start_line < 0 || num_lines <= 0 || margin_lines < 0 ||
+      start_line + num_lines > ls_model->m_nLines)
+    vw::vw_throw(vw::ArgumentErr() << "Cannot crop a linescan camera with "
+                 << ls_model->m_nLines << " lines to start at line " << start_line
+                 << " and have " << num_lines << " lines, with a margin of "
+                 << margin_lines << " lines.\n");
+
+  // The CSM adjustable parameters depend on the time of the first position or
+  // orientation sample, which will change. ASP keeps these at zero.
+  for (size_t i = 0; i < ls_model->m_currentParameterValue.size(); i++) {
+    if (ls_model->m_currentParameterValue[i] != 0.0)
+      vw::vw_throw(vw::ArgumentErr() << "Cannot crop a linescan camera with nonzero "
+                   << "CSM adjustable parameters (m_currentParameterValue).\n");
+  }
+
+  // Shift the lines. The time at each line is piecewise linear in the line, with
+  // the pieces starting at m_intTimeLines. Shifting those keeps the time
+  // of each line and works with any number of pieces.
+  double old_time0 = get_time_at_line(0, ls_model);
+  for (size_t i = 0; i < ls_model->m_intTimeLines.size(); i++)
+    ls_model->m_intTimeLines[i] -= start_line;
+  ls_model->m_nLines = num_lines;
+  ls_model->m_startingEphemerisTime += get_time_at_line(0, ls_model) - old_time0;
+
+  // The time range to keep, including the margin, with one extra line for pixels
+  // between line centers.
+  double t1 = get_time_at_line(-margin_lines - 1, ls_model);
+  double t2 = get_time_at_line(num_lines + margin_lines, ls_model);
+  double min_time = std::min(t1, t2), max_time = std::max(t1, t2);
+
+  // Positions and velocities. The sun positions, if more than one, use the same
+  // time base, so must be trimmed the same way.
+  int num_pos = ls_model->m_numPositions / NUM_XYZ_PARAMS;
+  int num_sun = ls_model->m_sunPosition.size() / NUM_XYZ_PARAMS;
+  if (num_sun > 1 && num_sun != num_pos)
+    vw::vw_throw(vw::ArgumentErr() << "Cannot crop a linescan camera having "
+                 << "a different number of positions and sun positions.\n");
+  int beg = 0, end = 0;
+  poseSampleRange(ls_model->m_t0Ephem, ls_model->m_dtEphem, num_pos,
+                  min_time, max_time, beg, end);
+  keepPoseSamples(beg, end, NUM_XYZ_PARAMS, ls_model->m_positions);
+  if (int(ls_model->m_velocities.size()) == NUM_XYZ_PARAMS * num_pos)
+    keepPoseSamples(beg, end, NUM_XYZ_PARAMS, ls_model->m_velocities);
+  if (num_sun > 1) {
+    keepPoseSamples(beg, end, NUM_XYZ_PARAMS, ls_model->m_sunPosition);
+    if (int(ls_model->m_sunVelocity.size()) == NUM_XYZ_PARAMS * num_sun)
+      keepPoseSamples(beg, end, NUM_XYZ_PARAMS, ls_model->m_sunVelocity);
+  }
+  ls_model->m_t0Ephem += beg * ls_model->m_dtEphem;
+  ls_model->m_numPositions = ls_model->m_positions.size();
+  vw::vw_out() << "Kept positions " << beg << " to " << end << " out of "
+               << num_pos << ".\n";
+
+  // Orientations
+  int num_quat = ls_model->m_numQuaternions / NUM_QUAT_PARAMS;
+  poseSampleRange(ls_model->m_t0Quat, ls_model->m_dtQuat, num_quat,
+                  min_time, max_time, beg, end);
+  keepPoseSamples(beg, end, NUM_QUAT_PARAMS, ls_model->m_quaternions);
+  ls_model->m_t0Quat += beg * ls_model->m_dtQuat;
+  ls_model->m_numQuaternions = ls_model->m_quaternions.size();
+  vw::vw_out() << "Kept orientations " << beg << " to " << end << " out of "
+               << num_quat << ".\n";
+
+  // Recompute the reference point, ground sample distance, etc., for the cropped
+  // image. This also redoes the projective approximation used as initial guess
+  // in groundToImage().
+  ls_model->m_gsd = 1.0; // Flag as needing recompute
+  ls_model->m_flyingHeight = 1000.0; // Flag as needing recompute
+  std::string modelState = ls_model->getModelState();
+  ls_model->replaceModelState(modelState);
+}
+
 // Get the time at a given line. 
 double get_time_at_line(double line, UsgsAstroLsSensorModel const* ls_model) {
 
