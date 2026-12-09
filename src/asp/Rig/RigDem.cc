@@ -88,10 +88,8 @@ void updateTriPtsFromDem(std::vector<rig::CameraParameters> const& cam_params,
     if (xyz_guess == vw::Vector3(0, 0, 0))
       continue;
 
-    vw::Vector3 accum_xyz(0, 0, 0);
-    int num_intersections = 0;
-
-    // Iterate through all camera observations for this triangulated point
+    // The ray for each inlier observation of this point
+    std::vector<vw::Vector3> cam_ctrs, cam_dirs;
     for (const auto& cid_fid: pid_to_cid_fid[pid]) {
 
       int cid = cid_fid.first;
@@ -109,40 +107,14 @@ void updateTriPtsFromDem(std::vector<rig::CameraParameters> const& cam_params,
       Eigen::Vector3d cam_ctr, cam_dir;
       rig::calcCamCtrDir(cam_params[cams[cid].camera_type], dist_pix, world_to_cam[cid],
                          cam_ctr, cam_dir);
-
-      // Convert Eigen types to VW types for DEM intersection
-      vw::Vector3 cam_ctr_vw(cam_ctr[0], cam_ctr[1], cam_ctr[2]);
-      vw::Vector3 ray_dir_vw(cam_dir[0], cam_dir[1], cam_dir[2]);
-
-      // Intersect ray with DEM
-      bool treat_nodata_as_zero = false;
-      bool has_intersection = false;
-      double height_error_tol = 0.001; // 1 mm
-      vw::Vector3 dem_xyz = vw::camera_pixel_to_dem_xyz
-        (cam_ctr_vw, ray_dir_vw,
-         dem_image,
-         dem_georef, treat_nodata_as_zero, has_intersection,
-         height_error_tol, xyz_guess, height_guess);
-
-      if (!has_intersection)
-        continue;
-
-      accum_xyz += dem_xyz;
-      num_intersections++;
+      cam_ctrs.push_back(vw::Vector3(cam_ctr[0], cam_ctr[1], cam_ctr[2]));
+      cam_dirs.push_back(vw::Vector3(cam_dir[0], cam_dir[1], cam_dir[2]));
     }
 
-    // Average the successful intersections
-    vw::Vector3 dem_xyz(0, 0, 0);
-    if (num_intersections > 0)
-      dem_xyz = accum_xyz / double(num_intersections);
-
+    vw::Vector3 dem_xyz = asp::demXyzFromRays(cam_ctrs, cam_dirs, xyz_guess, height_guess,
+                                              dem_image, interp_dem, dem_georef);
     if (dem_xyz == vw::Vector3(0, 0, 0))
       continue; // Skip invalid points
-
-    // Project vertically onto DEM
-    vw::Vector3 observation = dem_xyz;
-    if (asp::updatePointHeightFromDem(dem_georef, interp_dem, observation))
-      dem_xyz = observation;
 
     // Convert from VW to Eigen
     dem_xyz_vec[pid] = Eigen::Vector3d(dem_xyz[0], dem_xyz[1], dem_xyz[2]);

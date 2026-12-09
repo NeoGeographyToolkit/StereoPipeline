@@ -27,6 +27,8 @@
 #include <vw/Camera/CameraModel.h>
 #include <vw/BundleAdjustment/CameraRelation.h>
 
+#include <atomic>
+#include <exception>
 #include <map>
 #include <set>
 #include <string>
@@ -88,6 +90,48 @@ void buildOverlapList(std::string const& out_prefix,
 void check_for_duplicates(std::vector<std::string> const& image_files,
                           std::vector<std::string> const& camera_files,
                           std::string const& out_prefix);
+
+// Run the body of an OpenMP loop iteration. An exception that leaves an OpenMP
+// loop terminates the program, so record the first one, skip the remaining
+// iterations, and rethrow it with rethrowIfError() after the loop.
+class OmpExceptionCatcher {
+public:
+  OmpExceptionCatcher(): m_has_error(false) {}
+
+  template <class Func>
+  void run(Func const& func) {
+    if (m_has_error)
+      return;
+    try {
+      func();
+    } catch (...) {
+      #pragma omp critical(OmpExceptionCatcher)
+      {
+        if (!m_error)
+          m_error = std::current_exception();
+      }
+      m_has_error = true;
+    }
+  }
+
+  void rethrowIfError() {
+    if (m_error)
+      std::rethrow_exception(m_error);
+  }
+
+private:
+  std::exception_ptr m_error;
+  std::atomic<bool> m_has_error;
+};
+
+// Intersect rays with a DEM, average the intersections, and project the average
+// vertically onto the DEM. Return the zero vector if no ray hits the DEM.
+vw::Vector3 demXyzFromRays(std::vector<vw::Vector3> const& cam_ctrs,
+                           std::vector<vw::Vector3> const& cam_dirs,
+                           vw::Vector3 const& xyz_guess, double height_guess,
+                           vw::ImageViewRef<vw::PixelMask<float>> const& dem_image,
+                           vw::ImageViewRef<vw::PixelMask<double>> const& interp_dem,
+                           vw::GeoReference const& dem_georef);
 
 // Shoot rays from all matching interest points. Intersect those with a DEM. Find
 // their average. Project it vertically onto the DEM. Invalid or uncomputable

@@ -39,7 +39,6 @@
 #include <vw/Image/Interpolation.h>
 
 #include <atomic>
-#include <exception>
 #include <omp.h>
 #include <vw/Image/ImageChannels.h>
 #include <vw/Image/PixelTypeInfo.h>
@@ -300,6 +299,44 @@ bool updatePointHeightFromDem(vw::GeoReference const& dem_georef,
   return true;
 }
 
+// Intersect rays with a DEM, average the intersections, and project the average
+// vertically onto the DEM. Return the zero vector if no ray hits the DEM.
+vw::Vector3 demXyzFromRays(std::vector<vw::Vector3> const& cam_ctrs,
+                           std::vector<vw::Vector3> const& cam_dirs,
+                           vw::Vector3 const& xyz_guess, double height_guess,
+                           vw::ImageViewRef<vw::PixelMask<float>> const& dem_image,
+                           vw::ImageViewRef<vw::PixelMask<double>> const& interp_dem,
+                           vw::GeoReference const& dem_georef) {
+
+  Vector3 accumulated_xyz(0, 0, 0);
+  int num_intersections = 0;
+  for (size_t m = 0; m < cam_ctrs.size(); m++) {
+    bool treat_nodata_as_zero = false;
+    bool has_intersection = false;
+    double height_error_tol = 0.001; // 1 mm should be enough
+    Vector3 dem_xyz = vw::camera_pixel_to_dem_xyz
+      (cam_ctrs[m], cam_dirs[m], dem_image, dem_georef, treat_nodata_as_zero,
+       has_intersection, height_error_tol, xyz_guess, height_guess);
+    if (!has_intersection)
+      continue;
+    accumulated_xyz += dem_xyz;
+    num_intersections++;
+  }
+
+  if (num_intersections == 0)
+    return Vector3();
+
+  Vector3 avg_xyz = accumulated_xyz / double(num_intersections);
+  if (avg_xyz == Vector3())
+    return Vector3();
+
+  Vector3 xyz = avg_xyz;
+  if (updatePointHeightFromDem(dem_georef, interp_dem, xyz))
+    return xyz;
+
+  return avg_xyz;
+}
+
 // Shoot rays from all matching interest points. Intersect those with a DEM. Find
 // their average. Project it vertically onto the DEM. Invalid or uncomputable
 // xyz are set to the zero vector. When the DEM fits in memory it is held there
@@ -352,11 +389,7 @@ void updateTriPtsFromDem(vw::ControlNetwork const& cnet,
   // are shared. Give each thread its own copy.
   std::vector<vw::GeoReference> thread_georef(nthreads, dem_georef);
 
-  // An exception that leaves an OpenMP loop terminates the program. Record the
-  // first one, skip the remaining points, and rethrow it after the loop.
-  std::exception_ptr first_error;
-  std::atomic<bool> has_error(false);
-
+  OmpExceptionCatcher catcher;
   #pragma omp parallel for num_threads(nthreads) schedule(dynamic, 100)
   for (int ipt = 0; ipt < num_tri_points; ipt++) {
 
@@ -364,83 +397,37 @@ void updateTriPtsFromDem(vw::ControlNetwork const& cnet,
     if (omp_get_thread_num() == 0 && count % report_interval == 0)
       tpc.report_progress(double(count) / std::max(num_tri_points, 1));
 
-    if (has_error)
-      continue;
-
-    try {
-
-      vw::GeoReference const& georef = thread_georef[omp_get_thread_num()];
+    catcher.run([&]() {
 
       if (cnet[ipt].type() == vw::ControlPoint::GroundControlPoint)
-        continue; // GCP do not get modified
+        return; // GCP do not get modified
 
       if (outliers.find(ipt) != outliers.end())
-        continue; // Skip outliers
+        return; // Skip outliers
 
-      // The initial triangulated point
+      // The initial triangulated point. Points at planet center are outliers.
       Vector3 xyz_guess = cnet[ipt].position();
-
-      // Points at planet center are outliers. This check is likely redundant,
-      // but good to have.
       if (xyz_guess == Vector3(0, 0, 0))
-        continue;
+        return;
 
-      Vector3 accumulated_xyz(0,0,0);
-      int num_intersections = 0;
-
+      // The ray for each observation of this point
+      std::vector<Vector3> cam_ctrs, cam_dirs;
       for (size_t m = 0; m < cnet[ipt].size(); m++) {
-
-        // The observed value for the projection of point with index ipt into
-        // the camera with index icam.
         Vector2 observation = cnet[ipt][m].position();
-
-        // Intersect ray with DEM
-        bool treat_nodata_as_zero = false;
-        bool has_intersection = false;
-        double height_error_tol = 0.001; // 1 mm should be enough
         int icam = cnet[ipt][m].image_id();
-        Vector3 dem_xyz = vw::camera_pixel_to_dem_xyz
-          (camera_models[icam]->camera_center(observation),
-           camera_models[icam]->pixel_to_vector(observation),
-           dem_image,
-           georef, treat_nodata_as_zero, has_intersection,
-           height_error_tol, xyz_guess, height_guess);
-
-        if (!has_intersection)
-          continue;
-
-        accumulated_xyz += dem_xyz;
-        num_intersections++;
+        cam_ctrs.push_back(camera_models[icam]->camera_center(observation));
+        cam_dirs.push_back(camera_models[icam]->pixel_to_vector(observation));
       }
 
-      // Average the successful intersections.
-      if (num_intersections > 0)
-        dem_xyz_vec[ipt] = accumulated_xyz / double(num_intersections);
-      else
-        dem_xyz_vec[ipt] = Vector3();
-
-      if (dem_xyz_vec[ipt] == Vector3())
-        continue; // Skip invalid points
-
-      Vector3 observation = dem_xyz_vec[ipt];
-      if (updatePointHeightFromDem(georef, interp_dem, observation))
-        dem_xyz_vec[ipt] = observation;
-
-    } catch (...) {
-      #pragma omp critical(updateTriPtsFromDemError)
-      {
-        if (!first_error)
-          first_error = std::current_exception();
-      }
-      has_error = true;
-    }
+      dem_xyz_vec[ipt] = demXyzFromRays(cam_ctrs, cam_dirs, xyz_guess, height_guess,
+                                        dem_image, interp_dem,
+                                        thread_georef[omp_get_thread_num()]);
+    });
 
   } // end iterating over points
 
   tpc.report_finished();
-
-  if (first_error)
-    std::rethrow_exception(first_error);
+  catcher.rethrowIfError();
 
   sw.stop();
   vw::vw_out() << "Elapsed time in updating triangulated points from DEM: "

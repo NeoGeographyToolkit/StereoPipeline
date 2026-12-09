@@ -43,7 +43,6 @@
 #include <ogr_spatialref.h>
 #include <algorithm>
 #include <atomic>
-#include <exception>
 #include <omp.h>
 
 namespace po = boost::program_options;
@@ -186,11 +185,7 @@ void genWriteGcp(vw::GeoReference const& ref_dem_georef,
   std::vector<vw::GeoReference> thread_sigma_georef(actual_threads,
                                                     gcp_sigma_image_georef);
 
-  // An exception that leaves an OpenMP loop terminates the program. Record the
-  // first one, skip the remaining points, and rethrow it after the loop.
-  std::exception_ptr first_error;
-  std::atomic<bool> has_error(false);
-
+  asp::OmpExceptionCatcher catcher;
   #pragma omp parallel for num_threads(actual_threads) schedule(dynamic, 1000)
   for (int ipt = 0; ipt < num_pts; ipt++) {
 
@@ -201,10 +196,7 @@ void genWriteGcp(vw::GeoReference const& ref_dem_georef,
     if (tid == 0 && count % report_interval == 0)
       tpc.report_progress(double(count) / std::max(num_pts, 1));
 
-    if (has_error)
-      continue;
-
-    try {
+    catcher.run([&]() {
 
       vw::GeoReference const& ref_georef    = thread_ref_georef[tid];
       vw::GeoReference const& warped_georef = thread_warped_georef[tid];
@@ -222,7 +214,7 @@ void genWriteGcp(vw::GeoReference const& ref_dem_georef,
       else
         xyz = dem_xyz_vec[ipt];
       if (xyz == vw::Vector3(0, 0, 0))
-        continue; // no valid ground position for this point
+        return; // no valid ground position for this point
       vw::Vector3 llh;
       llh = warped_georef.datum().cartesian_to_geodetic(xyz);
       vw::Vector2 dem_pix = warped_georef.lonlat_to_pixel(vw::Vector2(llh.x(), llh.y()));
@@ -231,13 +223,13 @@ void genWriteGcp(vw::GeoReference const& ref_dem_georef,
       DpixT disp = find_disparity(disparity, interp_disp,
                                   dem_pix.x(), dem_pix.y(), search_len);
       if (!is_valid(disp))
-        continue;
+        return;
       vw::Vector2 ref_pix = dem_pix + disp.child();
 
       // Find the interpolated masked height at the reference pixel. Skip invalid.
       vw::PixelMask<double> ref_height = interp_ref_dem(ref_pix.x(), ref_pix.y());
       if (!vw::is_valid(ref_height))
-        continue;
+        return;
 
       // Find lon-lat-height at the reference pixel
       vw::Vector2 ref_lonlat = ref_georef.pixel_to_lonlat(ref_pix);
@@ -252,7 +244,7 @@ void genWriteGcp(vw::GeoReference const& ref_dem_georef,
         // Flag bad gcp_sigmas as outliers
         if (!is_valid(img_gcp_sigma) || std::isnan(img_gcp_sigma.child()) ||
             img_gcp_sigma.child() <= 0.0)
-          continue;
+          return;
 
         local_gcp_sigma = img_gcp_sigma.child();
       }
@@ -269,19 +261,10 @@ void genWriteGcp(vw::GeoReference const& ref_dem_georef,
       gcp.sigma = sigma;
       thread_gcp[tid].push_back(IndexedGcp(ipt, gcp));
 
-    } catch (...) {
-      #pragma omp critical(genWriteGcpError)
-      {
-        if (!first_error)
-          first_error = std::current_exception();
-      }
-      has_error = true;
-    }
+    });
   }
   tpc.report_finished();
-
-  if (first_error)
-    std::rethrow_exception(first_error);
+  catcher.rethrowIfError();
 
   // Merge per-thread results
   std::vector<IndexedGcp> indexed_gcp;
