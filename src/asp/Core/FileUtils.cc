@@ -52,18 +52,29 @@ namespace asp {
     return (VSIStatExL(file.c_str(), &stat_buf, VSI_STAT_EXISTS_FLAG) == 0);
   }
 
+  // Modification time of a local file or of a GDAL virtual file system path
+  // (for a remote object this is its Last-Modified time, 0 if unknown).
+  std::time_t fileModTime(std::string const& file) {
+    if (!isVsiPath(file))
+      return boost::filesystem::last_write_time(file);
+    VSIStatBufL stat_buf;
+    if (VSIStatL(file.c_str(), &stat_buf) != 0)
+      return 0;
+    return stat_buf.st_mtime;
+  }
+
   // Return true if the first file exists and is newer than all of the other files.
   bool first_is_newer(std::string              const& test_file, 
                       std::vector<std::string> const& other_files) {
-    if (!boost::filesystem::exists(test_file))
+    if (!fileExists(test_file))
       return false;
-    std::time_t test_time = boost::filesystem::last_write_time(test_file);
+    std::time_t test_time = fileModTime(test_file);
     for (size_t i = 0; i < other_files.size(); i++) {
       if (other_files[i] == "") // Ignore blank files that were passed in.
         continue;
-      if (!boost::filesystem::exists(other_files[i]))
+      if (!fileExists(other_files[i]))
         return false;
-      std::time_t t = boost::filesystem::last_write_time(other_files[i]);
+      std::time_t t = fileModTime(other_files[i]);
       if (test_time < t)
         return false;
     }
