@@ -142,6 +142,14 @@ set(VW_LIBNAMES VwBundleAdjustment  VwCore      VwImage          VwMosaic
                 VwCartography       VwGeometry  VwMath)
 find_external_library(VISIONWORKBENCH ${VISIONWORKBENCH_INSTALL_DIR} "" "${VW_LIBNAMES}" REQUIRED)
 
+if (ASP_STEREO_ONLY)
+  message(STATUS "Building the stereo tools only: no GUI, SfS, rig or alignment tools.")
+  # ISIS headers use Qt, so its Core modules are still needed with ISIS.
+  if (USE_ISIS)
+    find_package(Qt6 COMPONENTS Core Core5Compat REQUIRED)
+    set(ASP_QT_CORE_LIB Qt6::Core)
+  endif()
+else()
 message("Searching for Qt.")
 # QT is complicated to use and should go through find_package
 set(QT_QMAKE_EXECUTABLE  ${ASP_DEPS_DIR}/bin/qmake)
@@ -172,6 +180,8 @@ if(Qt6_FOUND)
 endif(Qt6_FOUND)
 
 find_external_library(QWT ${ASP_DEPS_DIR} "" "qwt" REQUIRED)
+set(ASP_QT_CORE_LIB Qt6::Core)
+endif()
 
 # TODO(oalexan1): Figure out why clang does not find OpenMP
 # Also try to to understand why OpenMP cannot be found
@@ -227,7 +237,7 @@ find_external_library(CERES ${ASP_DEPS_DIR} "ceres" "ceres" REQUIRED)
 find_external_library(GFLAGS ${ASP_DEPS_DIR} "gflags" "gflags" REQUIRED)
 find_external_library(GLOG ${ASP_DEPS_DIR} "glog" "glog" REQUIRED)
 
-if (NOT CORE_ASP_ONLY)
+if (NOT CORE_ASP_ONLY AND NOT ASP_STEREO_ONLY)
   find_external_library(LIBNABO ${ASP_DEPS_DIR} "nabo" "nabo" REQUIRED)
   find_external_library(GEOID ${ASP_DEPS_DIR} "" "egm2008" REQUIRED)
   find_external_library(LIBPOINTMATCHER ${ASP_DEPS_DIR} "" "pointmatcher" REQUIRED)
@@ -324,7 +334,7 @@ set(ASP_3RD_PARTY_LIBS ${Z_LIBRARIES} ${OPENCV_LIBRARIES}
     ${GDAL_LIBRARIES} ${PROJ_LIBRARIES} ${LAPACK_LIBRARIES} ${Boost_LIBRARIES}
     ${GEOTIFF_LIBRARIES}  ${JPEG_LIBRARIES} ${TIFF_LIBRARIES} 
     ${PNG_LIBRARIES} ${FLANN_LIBRARIES} ${LZ4_LIBRARIES}
-    Qt6::Core ${PROTOBUF_LIBRARIES} 
+    ${ASP_QT_CORE_LIB} ${PROTOBUF_LIBRARIES} 
     ${QWT_LIBRARIES} ${TBB_LIBRARIES})
 if (USE_OPENEXR)
   list(APPEND ASP_3RD_PARTY_LIBS ${OPENEXR_LIBRARIES} ${ILMBASE_LIBRARIES})
@@ -339,7 +349,7 @@ if (USE_ISIS)
 endif()
 
 # These are needed for rig_calibrator
-if (NOT CORE_ASP_ONLY)
+if (NOT CORE_ASP_ONLY AND NOT ASP_STEREO_ONLY)
   # MVE
   set(MVE_LIB_NAMES mveUtil mveCore mveDmrecon)
   find_external_library(MVE ${ASP_DEPS_DIR} "mve" "${MVE_LIB_NAMES}" REQUIRED)
@@ -402,9 +412,10 @@ set(ASP_OPENMVG_LIB_DEPENDENCIES "")
 # ASP Rig
 get_all_source_files("Rig" ASP_RIG_SRC_FILES)
 get_all_source_files("Rig/tests" ASP_RIG_TEST_FILES)
-if (CORE_ASP_ONLY)
-  # Exclude files that depend on MVE, Rayint, and Texrecon
-  list(FILTER ASP_RIG_SRC_FILES EXCLUDE REGEX "texture")
+if (CORE_ASP_ONLY OR ASP_STEREO_ONLY)
+  # Exclude files that depend on MVE, Rayint, and Texrecon. RigOptimizer
+  # uses TextureProcessing and is needed only by rig_calibrator.
+  list(FILTER ASP_RIG_SRC_FILES EXCLUDE REGEX "TextureProcessing|RigOptimizer")
 endif()
 set(ASP_RIG_LIB_DEPENDENCIES AspCore AspOpenMvg AspPclIO tbb ${OPENCV_LIBRARIES}
     ${SOLVER_LIBRARIES} ${MVE_LIBRARIES} ${RAYINT_LIBRARIES} ${TEXRECON_LIBRARIES})
@@ -440,7 +451,7 @@ get_all_source_files( "Gotcha/tests" ASP_GOTCHA_TEST_FILES)
 set(ASP_GOTCHA_LIB_DEPENDENCIES ${VISIONWORKBENCH_LIBRARIES} ${OPENCV_LIBRARIES} 
     ${Boost_LIBRARIES})
 
-if (NOT CORE_ASP_ONLY)
+if (NOT CORE_ASP_ONLY AND NOT ASP_STEREO_ONLY)
   # ASP PcAlign
   get_all_source_files("PcAlign" ASP_PC_ALIGN_SRC_FILES)
   get_all_source_files("PcAlign/tests" ASP_PC_ALIGN_TEST_FILES)
@@ -460,7 +471,7 @@ if (USE_ISIS)
     add_subdirectory(IsisIO)
 endif()
 
-if (NOT CORE_ASP_ONLY)
+if (NOT CORE_ASP_ONLY AND NOT ASP_STEREO_ONLY)
   add_subdirectory(PcAlign)
 endif()
 
@@ -469,10 +480,12 @@ add_subdirectory(OpenMVG)
 add_subdirectory(Camera)
 
 add_subdirectory(Sessions)
-add_subdirectory(GUI)
-add_subdirectory(SfmView)
 add_subdirectory(Gotcha)
-add_subdirectory(SfS)
+if (NOT ASP_STEREO_ONLY)
+  add_subdirectory(GUI)
+  add_subdirectory(SfmView)
+  add_subdirectory(SfS)
+endif()
 
 add_subdirectory(PclIO)
 

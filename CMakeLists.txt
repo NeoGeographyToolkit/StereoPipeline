@@ -22,6 +22,8 @@ set(USE_OPENEXR OFF CACHE BOOL "Use EXR (default OFF)")
 
 set(USE_ISIS ON CACHE BOOL "Use ISIS (default ON)")
 set(CORE_ASP_ONLY OFF CACHE BOOL "Build only core ASP (default OFF)")
+set(ASP_STEREO_ONLY OFF CACHE BOOL
+    "Build only the stereo tools, without the GUI, SfS, rig and alignment tools (default OFF)")
 
 if (APPLE)
     # A workaround for the clang included with conda build
