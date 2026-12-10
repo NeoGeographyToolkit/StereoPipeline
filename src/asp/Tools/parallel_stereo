@@ -1027,11 +1027,16 @@ if __name__ == '__main__':
             if (opt.stop_point <= step):
                 sys.exit()
             
+            print('blend')
             if not using_padded_tiles:
                 print("No work to do at the blending step.")
             else:
                 subdirs = create_subdirs_symlink(opt, args, settings)
+                print(opt)
+                print(subdirs)
                 if not opt.skip_spawn:
+                    print(opt)
+                    print(subdirs)
                     spawn_to_nodes(step, opt, settings, parallel_args, subdirs)
 
                 if not skip_refine_step:
