@@ -279,19 +279,6 @@ set(LIB_SUBDIR "") # No longer needed
 # ALE
 find_external_library(ALE ${ASP_DEPS_DIR} "ale" "ale" REQUIRED)
 
-# PCL
-# The PCL include directory is include/pcl-x.xx
-file(GLOB PCL_DIRS "${ASP_DEPS_DIR}/include/pcl-*") # all matches
-list(GET PCL_DIRS 0 PCL_DIR) # first entry
-if (NOT PCL_DIR) # must exist
-  message(FATAL_ERROR "Could not find the PCL include directory.")
-endif()
-get_filename_component(PCL_INC_DIR ${PCL_DIR} NAME) # extract pcl-x.xx
-set(PCL_LIB_NAMES pcl_common pcl_features pcl_filters pcl_io_ply pcl_io
-                  pcl_kdtree pcl_keypoints pcl_ml pcl_octree pcl_recognition
-                  pcl_registration pcl_sample_consensus pcl_search pcl_segmentation
-                  pcl_stereo pcl_surface pcl_tracking)
-find_external_library(PCL ${ASP_DEPS_DIR} "${PCL_INC_DIR}" "${PCL_LIB_NAMES}" REQUIRED)
 
 # OpenCV 
 set(OPENCV_LIB_NAMES opencv_calib3d     opencv_reg
@@ -338,7 +325,7 @@ set(ASP_3RD_PARTY_LIBS ${Z_LIBRARIES} ${OPENCV_LIBRARIES}
     ${GEOTIFF_LIBRARIES}  ${JPEG_LIBRARIES} ${TIFF_LIBRARIES} 
     ${PNG_LIBRARIES} ${FLANN_LIBRARIES} ${LZ4_LIBRARIES}
     Qt6::Core ${PROTOBUF_LIBRARIES} 
-    ${QWT_LIBRARIES} ${PCL_LIBRARIES} ${TBB_LIBRARIES})
+    ${QWT_LIBRARIES} ${TBB_LIBRARIES})
 if (USE_OPENEXR)
   list(APPEND ASP_3RD_PARTY_LIBS ${OPENEXR_LIBRARIES} ${ILMBASE_LIBRARIES})
 endif()
@@ -405,8 +392,7 @@ endif()
 # ASP PclIO
 get_all_source_files("PclIO" ASP_PCLIO_SRC_FILES)
 get_all_source_files( "PclIO/tests" ASP_PCLIO_TEST_FILES)
-set(ASP_PCLIO_LIB_DEPENDENCIES 
-    pcl_common pcl_io_ply pcl_io ${VISIONWORKBENCH_LIBRARIES} AspCore)
+set(ASP_PCLIO_LIB_DEPENDENCIES ${VISIONWORKBENCH_LIBRARIES} AspCore)
 
 # ASP OpenMVG
 get_all_source_files( "OpenMVG" ASP_OPENMVG_SRC_FILES)

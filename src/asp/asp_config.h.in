@@ -264,8 +264,6 @@
 /* Define to 1 if the PANSHARP app is available. */
 //#cmakedefine ASP_HAVE_PKG_PANSHARP
 
-/* Define to 1 if the PCL package is available. */
-#cmakedefine ASP_HAVE_PKG_PCL 1
 
 /* Define to 1 if the PC_ALIGN app is available. */
 //#cmakedefine ASP_HAVE_PKG_PC_ALIGN

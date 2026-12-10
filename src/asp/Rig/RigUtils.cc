@@ -33,8 +33,7 @@
 #include <glog/logging.h>
 #include <boost/filesystem.hpp>
 
-#include <pcl/io/ply_io.h>
-#include <pcl/io/pcd_io.h>
+#include <asp/PclIO/PointCloudWriter.h>
 
 #include <iostream>
 #include <fstream>
@@ -529,12 +528,9 @@ void exportToVoxblox(std::vector<std::string> const& cam_names,
       if (cam_images[cid].image.channels() != 1) 
         LOG(FATAL) << "Expecting a grayscale input image.\n";
       
-      // Form the pcl point cloud. Add the first band of the image as an intensity.
+      // Form the point cloud. Add the first band of the image as an intensity.
       // TODO(oalexan1): Make this a subroutine
-      pcl::PointCloud<pcl::PointNormal> pc;
-      pc.width = depth_cols;
-      pc.height = depth_rows;
-      pc.points.resize(std::int64_t(pc.width) * std::int64_t(pc.height)); // avoid overflow
+      std::vector<asp::PointNormalXYZ> pc(std::int64_t(depth_cols) * std::int64_t(depth_rows));
       int count = 0;
       for (int row = 0; row < depth_rows; row++) {
         for (int col = 0; col < depth_cols; col++) {
@@ -548,13 +544,15 @@ void exportToVoxblox(std::vector<std::string> const& cam_names,
             P = Eigen::Vector3d(xyz[0], xyz[1], xyz[2]);
             P = depth_to_image[cam_images[cid].camera_type] * P;
           }
-          pc.points[count].x         = P[0];
-          pc.points[count].y         = P[1];
-          pc.points[count].z         = P[2];
-          pc.points[count].normal_x  = cam_images[cid].image.at<uchar>(row, col); // intensity
-          pc.points[count].normal_y  = 1.0; // weight
-          pc.points[count].normal_y  = 1.0; // intersection err
-          pc.points[count].normal_y  = 0.0; // ensure initialization
+          pc[count].x         = P[0];
+          pc[count].y         = P[1];
+          pc[count].z         = P[2];
+          pc[count].normal_x  = cam_images[cid].image.at<uchar>(row, col); // intensity
+          pc[count].normal_y  = 1.0; // weight
+          pc[count].normal_y  = 1.0; // intersection err
+          pc[count].normal_y  = 0.0; // ensure initialization
+          pc[count].normal_z  = 0.0;
+          pc[count].curvature = 0.0;
           
           count++;
         }
@@ -569,7 +567,7 @@ void exportToVoxblox(std::vector<std::string> const& cam_names,
       std::string cloud_file = voxblox_subdir + "/" + timestamp_buffer + ".pcd";
       //std::cout << "Writing: " << cloud_file << std::endl;
       ofs << cloud_file << "\n"; // save its name in the index
-      pcl::io::savePCDFileBinary(cloud_file, pc); // writing binary is much faster than ascii
+      asp::writePcdBinary(cloud_file, depth_cols, depth_rows, pc); // binary is much faster than ascii
 
       num_saved_clouds++;
     }
