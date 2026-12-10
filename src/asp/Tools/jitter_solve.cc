@@ -114,6 +114,8 @@ struct Options: public asp::BaBaseOptions {
   vw::Vector2 orbit_uncertainty;
   double orbit_uncertainty_power;
   int orbit_polynomial_degree;
+  std::string orbit_along_track_uncertainty_str;
+  vw::Vector2 orbit_along_track_uncertainty;
 };
 
 void handle_arguments(int argc, char *argv[], Options& opt, rig::RigSet & rig) {
@@ -321,6 +323,13 @@ void handle_arguments(int argc, char *argv[], Options& opt, rig::RigSet & rig) {
      po::value(&opt.orbit_polynomial_degree)->default_value(2),
      "The degree of the polynomial in the along-track coordinate that models the "
      "orbit curve, in ECEF. Can be 1, 2, or 3.")
+    ("orbit-along-track-uncertainty",
+     po::value(&opt.orbit_along_track_uncertainty_str)->default_value(""),
+     "Also constrain the camera position samples along the orbit. Two values, in "
+     "meters (1 sigma), separated by a comma: the uncertainty of each sample relative "
+     "to its initial along-track position, allowing for one offset per camera and "
+     "one stretch rate per orbital group, and the uncertainty of each camera offset. "
+     "Needs --orbital-group-list.")
     ("camera-position-weight", po::value(&opt.camera_position_weight)->default_value(0.0),
      "A soft constraint to keep the camera positions close to the original values. "
      "It is meant to prevent a wholesale shift of the cameras. It can impede "
@@ -846,6 +855,18 @@ void handle_arguments(int argc, char *argv[], Options& opt, rig::RigSet & rig) {
     vw_throw(ArgumentErr() << "The option --orbit-uncertainty needs "
              << "--orbital-group-list.\n");
   }
+  opt.orbit_along_track_uncertainty = vw::Vector2(0, 0);
+  if (!opt.orbit_along_track_uncertainty_str.empty()) {
+    if (opt.orbital_group_list.empty())
+      vw_throw(ArgumentErr() << "The option --orbit-along-track-uncertainty needs "
+               << "--orbital-group-list.\n");
+    std::vector<double> vals
+      = vw::str_to_std_vec(opt.orbit_along_track_uncertainty_str, ",");
+    if (vals.size() != 2 || vals[0] <= 0 || vals[1] <= 0)
+      vw_throw(ArgumentErr() << "Set --orbit-along-track-uncertainty to two positive "
+               << "values separated by a comma.\n");
+    opt.orbit_along_track_uncertainty = vw::Vector2(vals[0], vals[1]);
+  }
   if (have_rig) {
     bool have_rig_transforms = opt.use_initial_rig_transforms;
     rig::readRigConfig(opt.rig_config, have_rig_transforms, rig);
@@ -1285,6 +1306,12 @@ void jitterSolvePass(int                                 pass,
                             orbit_groups, weight_per_residual, problem);
   }
   asp::recordCostTerm("orbit", problem.NumResidualBlocks(), cost_terms);
+  if (!orbit_groups.empty() && opt.orbit_along_track_uncertainty[0] > 0)
+    asp::addOrbitAlongConstraint(csm_models, opt.orbit_along_track_uncertainty,
+                                 opt.orbit_uncertainty_power,
+                                 // Outputs
+                                 orbit_groups, weight_per_residual, problem);
+  asp::recordCostTerm("orbit along-track", problem.NumResidualBlocks(), cost_terms);
 
   // Add constraints to keep quat norm close to 1, and make rotations 
   // not change too much.
@@ -1480,6 +1507,7 @@ void jitterSolvePass(int                                 pass,
     std::vector<std::vector<asp::OrbitSampleDev>> final_orbit_devs;
     asp::orbitDeviations(orbit_groups, csm_models, final_orbit_devs);
     asp::printOrbitDeviations("Final", final_orbit_devs);
+    asp::printOrbitAlongTrack(orbit_groups, final_orbit_devs);
     asp::saveOrbitDeviations(opt.out_prefix, opt.image_files, orbit_groups,
                              init_orbit_devs, final_orbit_devs);
   }

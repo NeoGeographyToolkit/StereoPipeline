@@ -255,10 +255,22 @@ optimized together with the cameras.
 
 For each position sample, the across-track and vertical deviations from the
 curve are divided by the two values of ``--orbit-uncertainty`` (1 sigma, in
-meters) and added to the cost function. The along-track position is not
-constrained, so a camera can slide along the curve. The option
+meters) and added to the cost function. This does not constrain the along-track
+position, so a camera can slide along the curve. The option
 ``--orbit-uncertainty-power`` makes the constraint rise more steeply past the
 uncertainty, as for ``--camera-position-uncertainty``.
+
+As of build 2026/12 (:numref:`release`), the option
+``--orbit-along-track-uncertainty`` also constrains the along-track position.
+Each sample is kept near its initial along-track coordinate, up to one offset
+per camera (a shift of the whole camera along the orbit, such as from a timing
+error) and one stretch rate per group, in parts per million (a uniform scale
+along the orbit, such as from a speed or clock rate error). The first value is
+the uncertainty of each sample relative to this model, and the second one is the
+uncertainty of each camera offset, both in meters. The offsets and the rate are
+printed at the end, and saved with the deviations (:numref:`jitter_orbit_dev`).
+Without this term, along-track motion of the cameras can trade off with changes
+in pitch.
 
 If the position samples are far from one curve, use a much looser
 ``--camera-position-uncertainty``.
@@ -2263,6 +2275,11 @@ Per camera, the root mean square and maximum absolute deviations are saved in::
 
     {output-prefix}-orbit_deviation_stats.txt
 
+With ``--orbit-along-track-uncertainty``, the sample file also has the final
+along-track shift of each sample from its initial value and its deviation from
+the modeled shift, and the stats file has each camera's along-track offset and
+the root mean square of that deviation.
+
 .. _jitter_orientation_offsets:
 
 Changes in camera orientations
@@ -2655,6 +2672,13 @@ Command-line options for jitter_solve
 --orbit-polynomial-degree <int (default: 2)>
     The degree of the polynomial in the along-track coordinate that models the
     orbit curve, in ECEF. Can be 1, 2, or 3. See :numref:`jitter_orbit`.
+
+--orbit-along-track-uncertainty <string (default: "")>
+    Also constrain the camera position samples along the orbit. Two values, in
+    meters (1 sigma), separated by a comma: the uncertainty of each sample
+    relative to its initial along-track position, allowing for one offset per
+    camera and one stretch rate per orbital group, and the uncertainty of each
+    camera offset. Needs ``--orbital-group-list``. See :numref:`jitter_orbit`.
 
 --camera-position-weight <double (default: 0.0)>
     A soft constraint to keep the camera positions close to the original values.

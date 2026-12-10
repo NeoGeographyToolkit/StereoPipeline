@@ -344,6 +344,121 @@ void addOrbitConstraint(std::vector<asp::CsmModel*> const& csm_models,
   }
 }
 
+// Keep the along-track coordinate of a position sample at its initial value a0, up
+// to a camera offset and a group stretch rate: the modeled value is
+// a0 * (1 + 1e-6 * rate) + offset. The rate is in parts per million, so it is of
+// order 1 while a0 can be hundreds of km. The Jacobian is analytic.
+class OrbitAlongError: public ceres::CostFunction {
+public:
+  OrbitAlongError(OrbitGroup const& group, vw::Vector3 const& init_ecef,
+                  double uncertainty, double power):
+    m_along(group.along), m_init_ecef(init_ecef), m_uncertainty(uncertainty),
+    m_power(power) {
+    set_num_residuals(1);
+    mutable_parameter_block_sizes()->push_back(NUM_XYZ); // position
+    mutable_parameter_block_sizes()->push_back(1);       // camera offset
+    mutable_parameter_block_sizes()->push_back(1);       // group rate
+    m_init_along = orbitFrameCoords(group, init_ecef)[0];
+  }
+
+  bool Evaluate(double const* const* parameters, double* residuals,
+                double** jacobians) const override {
+
+    double const* pos = parameters[0];
+    double offset = parameters[1][0];
+    double rate = parameters[2][0];
+
+    double a = m_init_along;
+    for (int col = 0; col < NUM_XYZ; col++)
+      a += m_along[col] * (pos[col] - m_init_ecef[col]);
+    double model = m_init_along * (1.0 + 1e-6 * rate) + offset;
+    double x = (a - model) / m_uncertainty;
+    residuals[0] = posUncResidual(x, m_power);
+
+    if (jacobians == NULL)
+      return true;
+
+    double f = posUncDerivative(x, m_power) / m_uncertainty;
+    if (jacobians[0] != NULL) {
+      for (int col = 0; col < NUM_XYZ; col++)
+        jacobians[0][col] = f * m_along[col];
+    }
+    if (jacobians[1] != NULL)
+      jacobians[1][0] = -f;
+    if (jacobians[2] != NULL)
+      jacobians[2][0] = -f * 1e-6 * m_init_along;
+
+    return true;
+  }
+
+private:
+  vw::Vector3 m_along, m_init_ecef;
+  double m_init_along, m_uncertainty, m_power;
+};
+
+// A prior keeping a camera's along-track offset near zero, so that a camera
+// cannot slide along the orbit as a unit at no cost.
+class OrbitOffsetPrior: public ceres::SizedCostFunction<1, 1> {
+public:
+  explicit OrbitOffsetPrior(double uncertainty): m_uncertainty(uncertainty) {}
+
+  bool Evaluate(double const* const* parameters, double* residuals,
+                double** jacobians) const override {
+    residuals[0] = parameters[0][0] / m_uncertainty;
+    if (jacobians != NULL && jacobians[0] != NULL)
+      jacobians[0][0] = 1.0 / m_uncertainty;
+    return true;
+  }
+
+private:
+  double m_uncertainty;
+};
+
+ceres::CostFunction * createOrbitAlongError(OrbitGroup const& group,
+                                            vw::Vector3 const& init_ecef,
+                                            double uncertainty, double power) {
+  return new OrbitAlongError(group, init_ecef, uncertainty, power);
+}
+
+void addOrbitAlongConstraint(std::vector<asp::CsmModel*> const& csm_models,
+                             vw::Vector2 const& along_uncertainty, double power,
+                             // Outputs
+                             std::vector<OrbitGroup> & groups,
+                             std::vector<double> & weight_per_residual,
+                             ceres::Problem & problem) {
+
+  if (along_uncertainty[0] <= 0 || along_uncertainty[1] <= 0)
+    vw::vw_throw(vw::ArgumentErr()
+                 << "The along-track orbit uncertainties must be positive.\n");
+
+  for (size_t g = 0; g < groups.size(); g++) {
+    OrbitGroup & group = groups[g];
+    // Size these before adding any residual, as Ceres keeps pointers into them
+    group.along_offsets.assign(group.cams.size(), 0.0);
+    group.along_rate = 0.0;
+    group.init_along.assign(group.cams.size(), std::vector<double>());
+    for (size_t ci = 0; ci < group.cams.size(); ci++) {
+      UsgsAstroLsSensorModel * ls = orbitLsModel(csm_models[group.cams[ci]]);
+      int num = ls->m_positions.size() / NUM_XYZ;
+      for (int s = 0; s < num; s++) {
+        double * pos = &ls->m_positions[NUM_XYZ * s];
+        vw::Vector3 init_ecef(pos[0], pos[1], pos[2]);
+        group.init_along[ci].push_back(orbitFrameCoords(group, init_ecef)[0]);
+        ceres::CostFunction * cost
+          = createOrbitAlongError(group, init_ecef, along_uncertainty[0], power);
+        ceres::LossFunction * loss = new ceres::TrivialLoss();
+        problem.AddResidualBlock(cost, loss, pos, &group.along_offsets[ci],
+                                 &group.along_rate);
+        weight_per_residual.push_back(1.0);
+      }
+      ceres::CostFunction * prior = new OrbitOffsetPrior(along_uncertainty[1]);
+      ceres::LossFunction * loss = new ceres::TrivialLoss();
+      problem.AddResidualBlock(prior, loss, &group.along_offsets[ci]);
+      weight_per_residual.push_back(1.0);
+    }
+  }
+}
+
 void orbitDeviations(std::vector<OrbitGroup> const& groups,
                      std::vector<asp::CsmModel*> const& csm_models,
                      // Outputs
@@ -353,7 +468,9 @@ void orbitDeviations(std::vector<OrbitGroup> const& groups,
   devs.resize(groups.size());
   for (size_t g = 0; g < groups.size(); g++) {
     OrbitGroup const& group = groups[g];
-    for (int icam: group.cams) {
+    bool have_along = !group.init_along.empty();
+    for (size_t ci = 0; ci < group.cams.size(); ci++) {
+      int icam = group.cams[ci];
       UsgsAstroLsSensorModel * ls = orbitLsModel(csm_models[icam]);
       int num = ls->m_positions.size() / NUM_XYZ;
       for (int s = 0; s < num; s++) {
@@ -366,6 +483,12 @@ void orbitDeviations(std::vector<OrbitGroup> const& groups,
         dev.along = frame[0];
         dev.across_dev = frame[1] - curve[0];
         dev.vert_dev = frame[2] - curve[1];
+        if (have_along) {
+          double a0 = group.init_along[ci][s];
+          dev.along_shift = frame[0] - a0;
+          dev.along_dev = frame[0] - (a0 * (1.0 + 1e-6 * group.along_rate)
+                                      + group.along_offsets[ci]);
+        }
         devs[g].push_back(dev);
       }
     }
@@ -404,6 +527,31 @@ void printOrbitDeviations(std::string const& tag,
   }
 }
 
+void printOrbitAlongTrack(std::vector<OrbitGroup> const& groups,
+                          std::vector<std::vector<OrbitSampleDev>> const& devs) {
+  for (size_t g = 0; g < groups.size(); g++) {
+    if (groups[g].init_along.empty())
+      continue;
+    std::vector<double> shift, dev;
+    for (auto const& d: devs[g]) {
+      shift.push_back(d.along_shift);
+      dev.push_back(d.along_dev);
+    }
+    double o_rms = 0.0, o_max = 0.0, s_rms = 0.0, s_max = 0.0, d_rms = 0.0, d_max = 0.0;
+    orbitRmsMax(groups[g].along_offsets, o_rms, o_max);
+    orbitRmsMax(shift, s_rms, s_max);
+    orbitRmsMax(dev, d_rms, d_max);
+    std::ostringstream os;
+    os << std::fixed << std::setprecision(2)
+       << "Along-track, group " << g << ": rate " << groups[g].along_rate
+       << " ppm, camera offsets rms " << o_rms << ", max " << o_max
+       << " m, sample shifts rms " << s_rms << ", max " << s_max
+       << " m, deviation from the model rms " << d_rms << ", max " << d_max
+       << " m.\n";
+    vw::vw_out() << os.str();
+  }
+}
+
 void saveOrbitDeviations(std::string const& out_prefix,
                          std::vector<std::string> const& image_files,
                          std::vector<OrbitGroup> const& groups,
@@ -415,19 +563,34 @@ void saveOrbitDeviations(std::string const& out_prefix,
   vw::vw_out() << "Writing: " << sample_file << "\n";
   vw::vw_out() << "Writing: " << stats_file << "\n";
 
+  // The along-track columns are written only when that term is on
+  bool have_along = false;
+  for (auto const& group: groups)
+    have_along = have_along || !group.init_along.empty();
+
   std::ofstream ofs(sample_file.c_str());
   ofs << "# Deviation of each position sample from the orbit curve of its group, in "
       << "meters, before and after the solve. The along-track coordinate is after "
-      << "the solve.\n";
+      << "the solve.";
+  if (have_along)
+    ofs << " The along-track shift is from the initial value, and the along-track "
+        << "deviation is from the shift modeled by the camera offset and group rate.";
+  ofs << "\n";
   ofs << "# group, image, sample, along_track, init_across_track, init_vertical, "
-      << "final_across_track, final_vertical\n";
+      << "final_across_track, final_vertical";
+  if (have_along)
+    ofs << ", final_along_shift, final_along_dev";
+  ofs << "\n";
   ofs << std::fixed << std::setprecision(3);
 
   std::ofstream sfs(stats_file.c_str());
   sfs << "# Per camera deviation of the position samples from the orbit curve, in "
       << "meters. rms and max absolute value, before and after the solve.\n";
   sfs << "# group, image, num_samples, init_across_rms, init_vert_rms, "
-      << "final_across_rms, final_across_max, final_vert_rms, final_vert_max\n";
+      << "final_across_rms, final_across_max, final_vert_rms, final_vert_max";
+  if (have_along)
+    sfs << ", along_offset, final_along_dev_rms";
+  sfs << "\n";
   sfs << std::fixed << std::setprecision(3);
 
   for (size_t g = 0; g < groups.size(); g++) {
@@ -441,17 +604,23 @@ void saveOrbitDeviations(std::string const& out_prefix,
       OrbitSampleDev const& id = init_devs[g][i];
       ofs << g << ", " << image_files[fd.cam] << ", " << fd.sample << ", "
           << fd.along << ", " << id.across_dev << ", " << id.vert_dev << ", "
-          << fd.across_dev << ", " << fd.vert_dev << "\n";
+          << fd.across_dev << ", " << fd.vert_dev;
+      if (have_along)
+        ofs << ", " << fd.along_shift << ", " << fd.along_dev;
+      ofs << "\n";
       cam2rows[fd.cam].push_back(i);
     }
 
-    for (int icam: groups[g].cams) {
-      std::vector<double> ia, ih, fa, fh;
+    bool group_along = !groups[g].init_along.empty();
+    for (size_t ci = 0; ci < groups[g].cams.size(); ci++) {
+      int icam = groups[g].cams[ci];
+      std::vector<double> ia, ih, fa, fh, fd;
       for (int i: cam2rows[icam]) {
         ia.push_back(init_devs[g][i].across_dev);
         ih.push_back(init_devs[g][i].vert_dev);
         fa.push_back(final_devs[g][i].across_dev);
         fh.push_back(final_devs[g][i].vert_dev);
+        fd.push_back(final_devs[g][i].along_dev);
       }
       double ia_rms = 0, ia_max = 0, ih_rms = 0, ih_max = 0;
       double fa_rms = 0, fa_max = 0, fh_rms = 0, fh_max = 0;
@@ -461,7 +630,14 @@ void saveOrbitDeviations(std::string const& out_prefix,
       orbitRmsMax(fh, fh_rms, fh_max);
       sfs << g << ", " << image_files[icam] << ", " << fa.size() << ", "
           << ia_rms << ", " << ih_rms << ", " << fa_rms << ", " << fa_max << ", "
-          << fh_rms << ", " << fh_max << "\n";
+          << fh_rms << ", " << fh_max;
+      if (have_along) {
+        double offset = group_along ? groups[g].along_offsets[ci] : 0.0;
+        double fd_rms = 0, fd_max = 0;
+        orbitRmsMax(fd, fd_rms, fd_max);
+        sfs << ", " << offset << ", " << fd_rms;
+      }
+      sfs << "\n";
     }
   }
 }

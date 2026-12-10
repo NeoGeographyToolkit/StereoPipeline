@@ -147,6 +147,9 @@ jitter_solve (:numref:`jitter_solve`):
     (:numref:`ba_gcp_report`).
   * Added the option ``--fixed-image-list``.
   * Added orbital constraints for linescan cameras (:numref:`jitter_orbit`).
+  * Added ``--orbit-along-track-uncertainty``, to also constrain the camera
+    positions along the orbit, with one offset per camera and one stretch rate
+    per orbital group (:numref:`jitter_orbit`).
   * Added ``--heights-from-dem-list``, to constrain the triangulated points
     against several sites.
   * The ``--anchor-weight`` option is deprecated in favor of

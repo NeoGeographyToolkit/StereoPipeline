@@ -114,3 +114,79 @@ TEST(JitterSolveOrbit, Jacobian) {
     }
   }
 }
+
+TEST(JitterSolveOrbit, AlongJacobian) {
+  for (double power: {2.0, 4.0}) {
+    asp::OrbitGroup group = makeGroup(2);
+    vw::Vector3 init = frameToEcef(group, vw::Vector3(-70000.0, 60.0, -40.0));
+    ceres::CostFunction * cost = asp::createOrbitAlongError(group, init, 5.0, power);
+
+    // Zero residual at the initial state
+    std::vector<double> pos = {init[0], init[1], init[2]};
+    double offset = 0.0, rate = 0.0;
+    std::vector<double const*> params = {&pos[0], &offset, &rate};
+    double res = 1.0;
+    ASSERT_TRUE(cost->Evaluate(&params[0], &res, NULL));
+    EXPECT_NEAR(res, 0.0, 1e-8);
+
+    // Away from it, as the solver would
+    pos[0] += 25.0; pos[1] -= 40.0; pos[2] += 15.0;
+    offset = 3.0;
+    rate = 7.0;
+    double jpos[3], joff[1], jrate[1];
+    double * jac[3] = {jpos, joff, jrate};
+    ASSERT_TRUE(cost->Evaluate(&params[0], &res, jac));
+
+    std::vector<double*> blocks = {&pos[0], &offset, &rate};
+    std::vector<int> sizes = {3, 1, 1};
+    std::vector<double> steps = {1e-2, 1e-3, 1e-3};
+    for (int b = 0; b < 3; b++) {
+      for (int k = 0; k < sizes[b]; k++) {
+        double orig = blocks[b][k], rp, rm;
+        blocks[b][k] = orig + steps[b];
+        cost->Evaluate(&params[0], &rp, NULL);
+        blocks[b][k] = orig - steps[b];
+        cost->Evaluate(&params[0], &rm, NULL);
+        blocks[b][k] = orig;
+        double num = (rp - rm) / (2.0 * steps[b]);
+        EXPECT_NEAR(num, jac[b][k], 1e-6 + 1e-5 * std::abs(num));
+      }
+    }
+    delete cost;
+  }
+}
+
+// Two cameras, positions held fixed at known along-track shifts: one camera moved
+// as a unit by an offset, and the whole group stretched by a rate. The solve must
+// recover both.
+TEST(JitterSolveOrbit, AlongRecoverOffsetRate) {
+  asp::OrbitGroup group = makeGroup(2);
+  double true_offset = 40.0, true_rate = 3.0; // meters, ppm
+  std::vector<double> along0 = {-100000.0, -60000.0, -20000.0, // camera 0
+                                20000.0, 60000.0, 100000.0};   // camera 1
+  std::vector<std::vector<double>> positions(along0.size());
+  double offsets[2] = {0.0, 0.0};
+  double rate = 0.0;
+  ceres::Problem problem;
+  for (size_t s = 0; s < along0.size(); s++) {
+    int cam = (s < 3) ? 0 : 1;
+    vw::Vector3 init = frameToEcef(group, vw::Vector3(along0[s], 10.0, -5.0));
+    double a = along0[s] * (1.0 + 1e-6 * true_rate) + (cam == 0 ? true_offset : 0.0);
+    vw::Vector3 moved = frameToEcef(group, vw::Vector3(a, 10.0, -5.0));
+    positions[s] = {moved[0], moved[1], moved[2]};
+    problem.AddResidualBlock(asp::createOrbitAlongError(group, init, 1.0, 2.0), NULL,
+                             &positions[s][0], &offsets[cam], &rate);
+    problem.SetParameterBlockConstant(&positions[s][0]);
+  }
+  // Camera 1 is the reference, its offset fixed at zero
+  problem.SetParameterBlockConstant(&offsets[1]);
+  ceres::Solver::Options options;
+  options.linear_solver_type = ceres::DENSE_QR;
+  options.function_tolerance = 1e-16;
+  options.gradient_tolerance = 1e-16;
+  options.parameter_tolerance = 1e-16;
+  ceres::Solver::Summary summary;
+  ceres::Solve(options, &problem, &summary);
+  EXPECT_NEAR(offsets[0], true_offset, 1e-4);
+  EXPECT_NEAR(rate, true_rate, 1e-6);
+}
