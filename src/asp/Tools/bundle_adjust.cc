@@ -25,6 +25,7 @@
 #include <asp/Camera/BundleAdjustGcp.h>
 #include <asp/Camera/BundleAdjustResiduals.h>
 #include <asp/Camera/BundleAdjustOutliers.h>
+#include <asp/asp_config.h> // defines ASP_HAVE_PKG_ISIS
 #include <asp/IsisIO/BundleAdjustIsis.h>
 #include <asp/Camera/BundleAdjustEigen.h>
 #include <asp/Camera/BaseCostFuns.h>
@@ -488,8 +489,13 @@ void do_ba_ceres(asp::BaOptions & opt, std::vector<Vector3> const& estimated_cam
     // TODO(oalexan1): This whole block must be a function
     if (opt.isis_cnet != "") {
       vw::vw_out() << "Reading ISIS control network: " << opt.isis_cnet << "\n";
+#if defined(ASP_HAVE_PKG_ISIS) && ASP_HAVE_PKG_ISIS == 1
       asp::loadIsisCnet(opt.isis_cnet, opt.image_files,
                         cnet, isisCnetData); // outputs
+#else
+      vw::vw_throw(vw::ArgumentErr() << "ISIS control networks are not supported "
+                   << "in this build (ASP was built without ISIS).\n");
+#endif // ASP_HAVE_PKG_ISIS
     } else if (opt.nvm != "") {
       // Assume the features are stored shifted relative to optical center
       bool nvm_no_shift = false;
@@ -808,11 +814,17 @@ void do_ba_ceres(asp::BaOptions & opt, std::vector<Vector3> const& estimated_cam
   // Save the updated cnet to ISIS or nvm format. Note that ba_state has
   // the latest triangulated points and outlier info, while the cnet has the
   // initially triangulated points and the interest point matches.
-  if (opt.isis_cnet != "" && opt.output_cnet_type == "isis-cnet")
-    asp::saveUpdatedIsisCnet(opt.out_prefix, cnet, ba_state, isisCnetData);
-  else if (opt.output_cnet_type == "isis-cnet")
-    asp::saveIsisCnet(opt.out_prefix, opt.datum, cnet, ba_state);
-  else if (opt.output_cnet_type == "nvm") {
+  if (opt.output_cnet_type == "isis-cnet") {
+#if defined(ASP_HAVE_PKG_ISIS) && ASP_HAVE_PKG_ISIS == 1
+    if (opt.isis_cnet != "")
+      asp::saveUpdatedIsisCnet(opt.out_prefix, cnet, ba_state, isisCnetData);
+    else
+      asp::saveIsisCnet(opt.out_prefix, opt.datum, cnet, ba_state);
+#else
+    vw::vw_throw(vw::ArgumentErr() << "ISIS control networks are not supported "
+                 << "in this build (ASP was built without ISIS).\n");
+#endif // ASP_HAVE_PKG_ISIS
+  } else if (opt.output_cnet_type == "nvm") {
     asp::saveNvm(opt, opt.no_poses_from_nvm, cnet, ba_state,
                   world_to_cam, optical_offsets);
   }

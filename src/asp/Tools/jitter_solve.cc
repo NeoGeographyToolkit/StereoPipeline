@@ -32,6 +32,7 @@
 #include <asp/Camera/BundleAdjustCamera.h>
 #include <asp/Camera/BundleAdjustGcp.h>
 #include <asp/Camera/BundleAdjustOutliers.h>
+#include <asp/asp_config.h> // defines ASP_HAVE_PKG_ISIS
 #include <asp/IsisIO/BundleAdjustIsis.h>
 #include <asp/Camera/JitterSolveCostFuns.h>
 #include <asp/Camera/JitterSolveUtils.h>
@@ -1660,8 +1661,13 @@ void run_jitter_solve(int argc, char* argv[]) {
   if (opt.isis_cnet != "") {
     asp::IsisCnetData isisCnetData; // isis cnet (if loaded)
     vw::vw_out() << "Reading ISIS control network: " << opt.isis_cnet << "\n";
+#if defined(ASP_HAVE_PKG_ISIS) && ASP_HAVE_PKG_ISIS == 1
     asp::loadIsisCnet(opt.isis_cnet, opt.image_files,
                       cnet, isisCnetData); // outputs
+#else
+    vw::vw_throw(vw::ArgumentErr() << "ISIS control networks are not supported "
+                 << "in this build (ASP was built without ISIS).\n");
+#endif // ASP_HAVE_PKG_ISIS
   } else if (opt.nvm != "") {
       // Assume the features are stored shifted relative to optical center
       bool nvm_no_shift = false;
