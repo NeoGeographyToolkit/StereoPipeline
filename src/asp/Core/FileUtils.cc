@@ -270,9 +270,9 @@ void separate_images_from_cameras(std::vector<std::string> const& inputs,
   std::vector<std::string> inputs2;
   readImagesCamsOrLists(inputs, inputs2);
 
-  // Check that all files exist
+  // Check that all files exist (fileExists also accepts GDAL /vsi paths)
   for (size_t i = 0; i < inputs2.size(); i++) {
-    if (!fs::exists(inputs2[i])) {
+    if (!fileExists(inputs2[i])) {
       vw::vw_throw(vw::ArgumentErr() << "Cannot find the file: " << inputs2[i] << ".\n");
       return;
     }
