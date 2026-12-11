@@ -692,12 +692,12 @@ namespace asp {
         = create_mask(right_unaligned_image, right_unaligned_nodata_value);
     }
 
-    // By now the stats should be cached, but need to respect the API
+    // The stats are cached with the input prefix by now, but need to respect the API
     Vector6f left_stats  = gather_stats(left_masked_image,
-                                        opt.out_prefix, left_unaligned_file,
+                                        opt.in_prefix, left_unaligned_file,
                                         asp::stereo_settings().force_reuse_match_files);
     Vector6f right_stats = gather_stats(right_masked_image,
-                                        opt.out_prefix, right_unaligned_file,
+                                        opt.in_prefix, right_unaligned_file,
                                         asp::stereo_settings().force_reuse_match_files);
 
     PixelMask<float> nodata_mask = PixelMask<float>(); // invalid value for a PixelMask
