@@ -453,6 +453,13 @@ std::string genTmpDir(std::string const &output_prefix) {
   return tmp_dir;
 }
 
+// Convert an ASTER L1A ObservationTime record to seconds since 2000-01-01 12:00:00.
+// That epoch is 15340.5 days after the CCSDS epoch of 1958-01-01.
+double asterObsTimeToJ2000(double day, double ms_high, double ms_low, double usec) {
+  double ms_of_day = ms_high * 65536.0 + ms_low;
+  return (day - 15340.5) * 86400.0 + ms_of_day * 1e-3 + usec * 1e-6;
+}
+
 // Extract data from HDF file to temporary directory.
 void extractHdfData(std::string const& hdf_file, std::string const& hdfOutDir) {
   // Open HDF file with GDAL
@@ -489,6 +496,12 @@ void extractHdfData(std::string const& hdf_file, std::string const& hdfOutDir) {
   // Extract radiometric correction table for both bands
   extractMetadataArray(subdatasets, "VNIR_Band3N", "RadiometricCorrTable", hdfOutDir);
   extractMetadataArray(subdatasets, "VNIR_Band3B", "RadiometricCorrTable", hdfOutDir);
+
+  // Extract the observation time of each lattice row, if present
+  for (std::string band: {"VNIR_Band3N", "VNIR_Band3B"}) {
+    if (!findSubdataset(subdatasets, band + ":ObservationTime").empty())
+      extractMetadataArray(subdatasets, band, "ObservationTime", hdfOutDir);
+  }
 
   // Compute latitude/longitude from orbital geometry
   // V004 HDF does not include these as subdatasets - they must be computed from

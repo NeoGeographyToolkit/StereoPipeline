@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -52,6 +52,7 @@ void fitCsmLinescan(
        int min_col, int min_row,
        int d_col, int d_row, 
        bool fit_distortion,
+       std::vector<double> const& pose_times,
        // This model will be modified
        asp::CsmModel & csm_model);
   

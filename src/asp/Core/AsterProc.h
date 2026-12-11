@@ -38,6 +38,11 @@ std::string genTmpDir(std::string const& output_prefix);
 // Extract data from HDF file to temporary directory
 void extractHdfData(std::string const& hdf_file, std::string const& hdfOutDir);
 
+// Convert an ASTER L1A ObservationTime record (CCSDS day-segmented time: days since
+// 1958-01-01, the milliseconds of the day as two 16-bit words, and the microseconds of
+// the millisecond) to seconds since 2000-01-01 12:00:00, ignoring leap seconds.
+double asterObsTimeToJ2000(double day, double ms_high, double ms_low, double usec);
+
 // Apply radiometric corrections to ASTER imagery
 void applyRadiometricCorrections(std::string const& input_image,
                                  std::string const& corr_table,

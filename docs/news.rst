@@ -195,6 +195,10 @@ image_align (:numref:`image_align`):
     disparity difference, used to populate the GeoPackage ``sigma`` column with a
     per-match uncertainty (:numref:`correlation_uncertainty`).
 
+aster2asp (:numref:`aster2asp`):
+  * Record the observation time of each satellite position, so the CSM model
+    uses the true acquisition time of each image line.
+
 cam_gen (:numref:`cam_gen`):
   * Added ``--csm-refit-distortion`` to refit the lens distortion of a frame
     camera, stored as a CSM camera or an ISIS cube, to a chosen type

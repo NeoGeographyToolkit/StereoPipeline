@@ -26,6 +26,7 @@ ASTERCameraModel::ASTERCameraModel(
     std::vector<std::vector<vw::Vector3>> const& sight_mat,
     std::vector<std::vector<vw::Vector3>> const& world_sight_mat,
     std::vector<vw::Vector3>              const& sat_pos,
+    std::vector<double>                   const& obs_times,
     vw::Vector2i                          const& image_size) {
 
   if (lattice_mat.empty() || lattice_mat[0].empty())
@@ -78,7 +79,7 @@ ASTERCameraModel::ASTERCameraModel(
   // Fit a CSM sensor with distortion to given tabulated sight directions
   bool fit_distortion = true;
   fitCsmLinescan(sensor_id, datum, image_size, sat_pos, world_sight_mat,
-                 min_col, min_row, d_col, d_row, fit_distortion, *this);
+                 min_col, min_row, d_col, d_row, fit_distortion, obs_times, *this);
 }
 
 boost::shared_ptr<ASTERCameraModel>
@@ -100,6 +101,7 @@ load_ASTER_camera_model_from_xml(std::string const& path) {
                           xml_reader.m_sight_mat,
                           xml_reader.m_world_sight_mat,
                           xml_reader.m_sat_pos,
+                          xml_reader.m_obs_times,
                           xml_reader.m_image_size));
 }
 

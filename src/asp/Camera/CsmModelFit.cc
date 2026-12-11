@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -479,6 +479,7 @@ void fitCsmLinescan(std::string const& sensor_id,
                     int min_col, int min_row,
                     int d_col, int d_row, 
                     bool fit_distortion,
+                    std::vector<double> const& pose_times,
                     // This model will be modified
                     asp::CsmModel & csm_model) {
 
@@ -505,16 +506,34 @@ void fitCsmLinescan(std::string const& sensor_id,
   fitBestRotationsIntrinsics(world_sight_mat, image_size, min_col, d_col,
                              focal_length, optical_center, cam2world_vec);
   
-  // Assume it takes one unit of time to scan one image line
-  double first_line_time = 0; // time of the first scanned line
-  double last_line_time = image_size[1] - 1;
-  double dt_line = (last_line_time - first_line_time) / (image_size[1] - 1.0);
-  
-  // The image line for the first pose determines its time. The spacing
-  // between poses determines dt_ephem. Note that min_row is negative,
-  // because the first pose is measured before data starts being recorded.
+  // Without pose times, assume it takes one unit of time to scan one image line.
+  // The image line for the first pose determines its time. The spacing between
+  // poses determines dt_ephem. Note that min_row is negative, because the first
+  // pose is measured before data starts being recorded.
+  double dt_line = 1.0;
   double t0_ephem = min_row * dt_line;
   double dt_ephem = d_row * dt_line;
+  if (!pose_times.empty()) {
+    // Use the measured time of each pose. The poses are d_row lines apart and
+    // must be equally spaced in time.
+    if (pose_times.size() != sat_pos.size())
+      vw::vw_throw(vw::ArgumentErr() << "fitCsmLinescan: The number of pose times "
+                   << "does not agree with the number of satellite positions.\n");
+    int n = pose_times.size();
+    t0_ephem = pose_times[0];
+    dt_ephem = (pose_times[n - 1] - pose_times[0]) / (n - 1.0);
+    if (dt_ephem <= 0.0)
+      vw::vw_throw(vw::ArgumentErr() << "fitCsmLinescan: The pose times must "
+                   << "be increasing.\n");
+    for (int i = 0; i < n; i++) {
+      double err = std::abs(pose_times[i] - (t0_ephem + i * dt_ephem));
+      if (err > 1e-3 * dt_ephem)
+        vw::vw_throw(vw::ArgumentErr() << "fitCsmLinescan: The pose times are not "
+                     << "equally spaced.\n");
+    }
+    dt_line = dt_ephem / d_row;
+  }
+  double first_line_time = t0_ephem - min_row * dt_line; // time of image line 0
   double t0_quat = t0_ephem;
   double dt_quat = dt_ephem;
   
@@ -931,9 +950,10 @@ void fitCsmLinescanToOpticalBar(std::string const& camFile,
   // Fit the CSM model
   std::string sensor_id = "OpticalBar"; 
   bool fit_distortion = false;
+  std::vector<double> pose_times; // not known, line index is used as time
   fitCsmLinescan(sensor_id, datum, vw::Vector2(num_csm_cols, num_csm_rows),
                  sat_pos, world_sight_mat, min_col, min_row, d_col, d_row, 
-                 fit_distortion, csm);
+                 fit_distortion, pose_times, csm);
     
 }
 

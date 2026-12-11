@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -58,6 +58,9 @@ namespace asp {
     std::vector< std::vector<vw::Vector3>> m_sight_mat;
     std::vector< std::vector<vw::Vector3>> m_world_sight_mat;
     std::vector<vw::Vector3>               m_sat_pos;
+    // Time of each satellite position, seconds since 2000-01-01 12:00:00. Empty if
+    // the file does not have it.
+    std::vector<double>                    m_obs_times;
     vw::Vector2i                           m_image_size;
     
     /// Parse an XML file to populate the data

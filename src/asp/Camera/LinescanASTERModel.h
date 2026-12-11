@@ -52,6 +52,7 @@ namespace asp {
                      std::vector<std::vector<vw::Vector3>> const& sight_mat,
                      std::vector<std::vector<vw::Vector3>> const& world_sight_mat,
                      std::vector<vw::Vector3>               const& sat_pos,
+                     std::vector<double>                     const& obs_times,
                      vw::Vector2i                            const& image_size);
 
     virtual ~ASTERCameraModel() {}

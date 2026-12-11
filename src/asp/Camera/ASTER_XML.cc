@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2024, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -38,6 +38,7 @@
 #include <boost/filesystem.hpp>
 #include <boost/lexical_cast.hpp>
 #include <iomanip>
+#include <sstream>
 
 using namespace vw;
 using namespace xercesc;
@@ -137,6 +138,24 @@ void ASTERXML::parse_xml(xercesc::DOMElement* node) {
 
   if (m_sat_pos.size() != m_sight_mat.size())
     vw_throw(ArgumentErr() << "Inconsistent satellite position and sight vector information.\n");
+
+  // The observation times are optional, as older files do not have them
+  m_obs_times.clear();
+  XMLCh* obs_tag = XMLString::transcode("OBSERVATION_TIME");
+  XMLCh* star = XMLString::transcode("*");
+  DOMNodeList* obs_list = node->getElementsByTagNameNS(star, obs_tag);
+  XMLString::release(&obs_tag);
+  XMLString::release(&star);
+  if (obs_list->getLength() > 0) {
+    std::string obs_txt(XMLString::transcode(obs_list->item(0)->getTextContent()));
+    std::istringstream is(obs_txt);
+    double t = 0.0;
+    while (is >> t)
+      m_obs_times.push_back(t);
+    if (m_obs_times.size() != m_sat_pos.size())
+      vw_throw(ArgumentErr() << "Inconsistent observation time and satellite "
+               << "position information.\n");
+  }
   if (m_sat_pos.size() != m_world_sight_mat.size())
     vw_throw(ArgumentErr() << "Inconsistent satellite position and world "
 	      << "sight vector information.\n");

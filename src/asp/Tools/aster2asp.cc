@@ -56,6 +56,10 @@
 #include <boost/filesystem.hpp>
 #include <boost/program_options.hpp>
 
+#include <fstream>
+#include <iomanip>
+#include <vector>
+
 namespace fs = boost::filesystem;
 namespace po = boost::program_options;
 
@@ -442,6 +446,7 @@ void save_xml(std::int64_t image_cols, std::int64_t image_rows,
               asp::RPCModel::CoeffVec const &line_den,
               asp::RPCModel::CoeffVec const &samp_num,
               asp::RPCModel::CoeffVec const &samp_den,
+              std::vector<double> const &obs_times,
               std::string const &out_cam_file) {
 
   std::string lineoffset = vw::num_to_str(pixel_offset.y());
@@ -504,6 +509,16 @@ void save_xml(std::int64_t image_cols, std::int64_t image_rows,
     ofs << vw::vec_to_str(sat_pos[row]) << std::endl;
   }
   ofs << "    </SAT_POS>\n";
+
+  // The observation time of each satellite position, in seconds since
+  // 2000-01-01 12:00:00, if known
+  if (!obs_times.empty()) {
+    ofs << "    <OBSERVATION_TIME>\n";
+    ofs << std::setprecision(17);
+    for (size_t row = 0; row < obs_times.size(); row++)
+      ofs << obs_times[row] << "\n";
+    ofs << "    </OBSERVATION_TIME>\n";
+  }
 
   // Image size
   ofs << "    <IMAGE_COLS>" << image_cols << "</IMAGE_COLS>\n";
@@ -594,9 +609,29 @@ void gen_xml(double min_height, double max_height, std::int64_t num_samples,
   std::int64_t image_cols = input_img.cols();
   std::int64_t image_rows = input_img.rows();
 
+  // The observation time of each satellite position, if extracted. Each row has
+  // the days since 1958-01-01, the milliseconds of the day as two 16-bit words,
+  // and the microseconds.
+  std::vector<double> obs_times;
+  std::string obs_time_file = sat_pos_file;
+  boost::replace_last(obs_time_file, "SatellitePosition.txt", "ObservationTime.txt");
+  if (obs_time_file != sat_pos_file && fs::exists(obs_time_file)) {
+    std::ifstream ifs(obs_time_file.c_str());
+    double day = 0, ms_high = 0, ms_low = 0, usec = 0;
+    while (ifs >> day >> ms_high >> ms_low >> usec)
+      obs_times.push_back(asp::asterObsTimeToJ2000(day, ms_high, ms_low, usec));
+    if (obs_times.size() != sat_pos.size())
+      vw_throw(ArgumentErr() << "The number of observation times does not agree "
+               << "with the number of satellite positions.\n");
+    for (size_t row = 1; row < obs_times.size(); row++) {
+      if (obs_times[row] <= obs_times[row - 1])
+        vw_throw(ArgumentErr() << "The observation times must be increasing.\n");
+    }
+  }
+
   save_xml(image_cols, image_rows, lattice_mat, sight_mat, world_sight_mat,
            sat_pos, llh_scale, llh_offset, pixel_scale, pixel_offset, line_num,
-           line_den, samp_num, samp_den, out_cam_file);
+           line_den, samp_num, samp_den, obs_times, out_cam_file);
 }
 
 int main(int argc, char *argv[]) {

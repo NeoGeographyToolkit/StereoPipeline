@@ -57,6 +57,14 @@ two images with Float32 pixels with names like ``out-Band3N.tif`` and
 :cite:`girod2015improvement`, with names of the form ``out-Band3N.xml`` and
 ``out-Band3B.xml``.
 
+As of build 2026/12 (:numref:`release`), the XML files also record the
+observation time of each satellite position, in seconds since 2000-01-01
+12:00:00, when the input has it (as V004 data does). The CSM linescan model
+built from these files (with ``-t aster``) then uses the true acquisition time
+of each image line, so that cameras from different bands and consecutive scenes
+share one clock. This is needed with a rig (:numref:`jitter_rig`). Files without
+these times use the image line index as time.
+
 See :numref:`aster` for how to run :ref:`parallel_stereo` with these files.
 
 RPC height range
