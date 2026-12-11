@@ -71,7 +71,7 @@ namespace asp {
     m_right_image_file  = right_image_file;
     m_left_camera_file  = left_camera_file;
     m_right_camera_file = right_camera_file;
-    m_in_prefix        = in_prefix;
+    m_in_prefix         = in_prefix;
     m_out_prefix        = out_prefix;
     m_input_dem         = input_dem;
 

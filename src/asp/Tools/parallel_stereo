@@ -105,7 +105,6 @@ def sym_link_prev_run(prev_run_prefix, out_prefix):
       
     curr_dir = os.path.dirname(out_prefix)
     mkdir_p(curr_dir)
-    #TODO avoid making these!
     for ext in ['L.tif', 'R.tif', 'L-cropped.tif', 'R-cropped.tif', 'L.tsai', 'R.tsai',
                 'L_cropped.tif', 'R_cropped.tif', 
                 'L_sub.tif', 'R_sub.tif', 'Mask_sub.tif', 'D_sub.tif', 'D_sub_spread.tif',
@@ -941,15 +940,16 @@ if __name__ == '__main__':
         if opt.stop_point <= Step.tri:
             raise Exception('Cannot resume at triangulation if --stop-point ' + \
                             'is set to stop before that.')
-        
+
         sym_link_prev_run(opt.prev_run_prefix, out_prefix)
 
         # Now that we have data, update the settings value
         settings = run_and_parse_output("stereo_parse", args, sep, opt.verbose)
 
         # Create the directory tree for this run
-        subdirs = create_subdirs_symlink(opt, args, settings)
-    
+        subdirs = create_subdirs(opt, args, settings)
+
+    # Specify to subprocesses that the non-tile-specific input files are here
     args.append('--input-prefix-override')
     args.append(out_prefix)
 
@@ -990,15 +990,13 @@ if __name__ == '__main__':
             calc_lowres_disp(args, opt, sep,
                              resume = (opt.resume_at_corr or compute_low_res_only))
 
-            # symlink D_sub, D_sub_spread, etc.
-            subdirs = create_subdirs_symlink(opt, args, settings)
+            subdirs = create_subdirs(opt, args, settings)
 
             # Stop here if only the low-resolution disparity was requested.
             if compute_low_res_only:
                 print("Computed the low-resolution disparity. Stopping, as " + \
                       "--compute-low-res-disparity-only is set.")
                 sys.exit(0)
-            
 
             # Run full-res stereo using multiple processes.
             check_system_memory(opt, args, settings)
@@ -1017,7 +1015,7 @@ if __name__ == '__main__':
             build_vrt('stereo_corr', opt, args, settings, georef, 
                       "-D.tif", "-Dnosym.tif", 
                       contract_tiles = using_padded_tiles)
-            subdirs = create_subdirs_symlink(opt, args, settings) # symlink D.tif
+            subdirs = create_subdirs(opt, args, settings)
 
         skip_refine_step = (int(settings['subpixel_mode'][0]) > 6)
 
@@ -1027,16 +1025,11 @@ if __name__ == '__main__':
             if (opt.stop_point <= step):
                 sys.exit()
             
-            print('blend')
             if not using_padded_tiles:
                 print("No work to do at the blending step.")
             else:
-                subdirs = create_subdirs_symlink(opt, args, settings)
-                print(opt)
-                print(subdirs)
+                subdirs = create_subdirs(opt, args, settings)
                 if not opt.skip_spawn:
-                    print(opt)
-                    print(subdirs)
                     spawn_to_nodes(step, opt, settings, parallel_args, subdirs)
 
                 if not skip_refine_step:
@@ -1045,7 +1038,7 @@ if __name__ == '__main__':
                     build_vrt('stereo_blend', opt, args, settings, georef, 
                               "-B.tif", "-Bnosym.tif", 
                               contract_tiles = False)
-                    create_subdirs_symlink(opt, args, settings) # symlink B.tif
+                    create_subdirs(opt, args, settings)
 
             # At the blending step, make a vrt from the per-tile lr-disp differences.
             if settings['save_lr_disp_diff'][0] != '0':
@@ -1066,7 +1059,7 @@ if __name__ == '__main__':
             if using_padded_tiles:
                 parallel_args.extend(['--subpix-from-blend'])
             if not skip_refine_step:
-                subdirs = create_subdirs_symlink(opt, args, settings)
+                subdirs = create_subdirs(opt, args, settings)
                 if not opt.skip_spawn:
                     spawn_to_nodes(step, opt, settings, parallel_args, subdirs)
 
@@ -1083,7 +1076,7 @@ if __name__ == '__main__':
                 sys.exit()
                 
             normal_run('stereo_fltr', opt, args, out_prefix, msg='%d: Filtering' % step)
-            create_subdirs_symlink(opt, args, settings) # symlink F.tif
+            create_subdirs(opt, args, settings)
 
         # Triangulation
         # TODO(oalexan1): For stereo we do not need to pad the tiles, which should
@@ -1116,8 +1109,8 @@ if __name__ == '__main__':
                 asp_cmd_utils.wipe_option(parallel_args, '--num-matches-from-disparity', 1)
                 asp_cmd_utils.wipe_option(parallel_args, '--num-matches-from-disp-triplets', 1)
                 
-                # Create subdirs and symlink the files just created
-                subdirs = create_subdirs_symlink(opt, args, settings)
+                # Create subdirs
+                subdirs = create_subdirs(opt, args, settings)
                 # Run triangulation on multiple machines
                 if not opt.skip_spawn:
                     spawn_to_nodes(step, opt, settings, parallel_args, subdirs)
@@ -1139,7 +1132,7 @@ if __name__ == '__main__':
             subdirs = [tile_dir(out_prefix, tile) for tile in readTiles(out_prefix)]
           else:
             # If this was not created by now, do it now
-            subdirs = create_subdirs_symlink(opt, args, settings)
+            subdirs = create_subdirs(opt, args, settings)
           keepOnlySpecified(opt.keep_only, out_prefix, subdirs, settings)
 
         # Optionally make a DEM from the point cloud. Gated by --point2dem-options

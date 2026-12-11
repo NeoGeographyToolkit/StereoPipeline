@@ -360,7 +360,6 @@ def produce_tiles(opt, args, settings, tile_w, tile_h):
     Generate a list of bounding boxes for each output tile. Use stereo_parse for
     that. Skip the tiles that have no valid low-res disparity (D_sub.tif).
     '''
-    print('produce_tiles')
     # This cannot happen before we know trans_left_image_size
     key = 'trans_left_image_size'
     if key not in settings:
@@ -378,7 +377,6 @@ def produce_tiles(opt, args, settings, tile_w, tile_h):
               "Will not be able to exclude tiles with no data.")
     
     # Create the tiles with stereo_parse This can handle D_sub.
-    
     run_and_parse_output("stereo_parse", args + tile_opt, sep, verbose)
     tiles = readTiles(settings['out_prefix'][0])
     return tiles
@@ -548,14 +546,10 @@ def build_vrt(prog, opt, args, settings, georef, postfix, tile_postfix, contract
     f.write("</VRTDataset>\n")
     f.close()
 
-# We will not symlink PC.tif and RD.tif which will be VRT files,
-# and neither the log files. We will symlink L.txt and R.txt.
-skip_symlink_expr = r'^.*?-(PC\.tif|RD\.tif|log.*?\.txt)$'
 
-def create_subdirs_symlink(opt, args, settings):
-    '''Create tile subdirectories and symlink files from parent run directory.
-       Return the created subdirectories.'''
-    print('create_subdirs_symlink')
+def create_subdirs(opt, args, settings):
+    '''Create tile subdirectories and return the created subdirectories.'''
+
     out_prefix = settings['out_prefix'][0]
     tiles = produce_tiles(opt, args, settings, opt.job_size_w, opt.job_size_h)
     subdirs = readDirList(out_prefix)
@@ -565,32 +559,6 @@ def create_subdirs_symlink(opt, args, settings):
         mkdir_p(parentDir)
     except Exception:
         pass
-
-    return subdirs
-
-    for tile_id in range(len(subdirs)):
-        tile = tiles[tile_id]
-        subdir = subdirs[tile_id]
-        tile_prefix = subdir + "/" + tile.name_str()
-
-        if opt.dryrun:
-            print("mkdir -p %s" % subdir)
-            print("Soft linking via %s %s" % (tile_prefix, out_prefix))
-            continue
-
-        mkdir_p(subdir)
-        files = glob.glob(out_prefix + '*')
-        for f in files:
-            if os.path.isdir(f):
-                continue
-            rel_src = os.path.relpath(f, subdir)
-            m = re.match(skip_symlink_expr, rel_src)
-            if m:
-                continue
-            dst_f = f.replace(out_prefix, tile_prefix)
-            if os.path.lexists(dst_f):
-                continue
-            os.symlink(rel_src, dst_f)
 
     return subdirs
 
