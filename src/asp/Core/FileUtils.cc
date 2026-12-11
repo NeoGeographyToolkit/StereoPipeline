@@ -86,7 +86,7 @@ namespace asp {
                       std::string const& f3, std::string const& f4) {
     std::vector<std::string> vec(4);
     vec[0] = f1;  vec[1] = f2;
-    vec[2] = f2;  vec[3] = f4;
+    vec[2] = f3;  vec[3] = f4;
     return first_is_newer(test_file, vec);
   }
 
