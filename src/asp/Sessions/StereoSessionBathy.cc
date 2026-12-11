@@ -93,7 +93,7 @@ std::string StereoSession::left_cropped_bathy_mask() const {
   if (!crop_left)
     return stereo_settings().left_bathy_mask;
 
-  return this->m_out_prefix + "-L_cropped_bathy_mask.tif";
+  return this->m_in_prefix + "-L_cropped_bathy_mask.tif";
 }
 
 std::string StereoSession::right_cropped_bathy_mask() const {
@@ -105,15 +105,15 @@ std::string StereoSession::right_cropped_bathy_mask() const {
   if (!crop_right)
     return stereo_settings().right_bathy_mask;
 
-  return this->m_out_prefix + "-R_cropped_bathy_mask.tif";
+  return this->m_in_prefix + "-R_cropped_bathy_mask.tif";
 }
 
 std::string StereoSession::left_aligned_bathy_mask() const {
-  return m_out_prefix + "-L_aligned_bathy_mask.tif";
+  return m_in_prefix + "-L_aligned_bathy_mask.tif";
 }
 
 std::string StereoSession::right_aligned_bathy_mask() const {
-  return m_out_prefix + "-R_aligned_bathy_mask.tif";
+  return m_in_prefix + "-R_aligned_bathy_mask.tif";
 }
 
 // Align the bathy masks. This will be called in stereo_pprc and, if

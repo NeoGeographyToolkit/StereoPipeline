@@ -194,7 +194,7 @@ namespace asp {
     std::string match_filename
       = asp::matchFileMultiPrefix(stereo_settings().clean_match_files_prefix,
                                   stereo_settings().match_files_prefix,
-                                  opt.out_prefix,
+                                  opt.in_prefix,
                                   left_unaligned_file,
                                   right_unaligned_file,
                                   matches_as_txt);
@@ -220,8 +220,8 @@ namespace asp {
       if (stereo_settings().seed_mode > 0) {
         vw::ImageView<vw::PixelMask<vw::Vector2f>> sub_disp;
         vw::Vector2 upsample_scale;
-        std::string d_sub_file = opt.out_prefix + "-D_sub.tif";
-        asp::load_D_sub_and_scale(opt.out_prefix, d_sub_file, sub_disp, upsample_scale);
+        std::string d_sub_file = opt.in_prefix + "-D_sub.tif";
+        asp::load_D_sub_and_scale(opt.in_prefix, d_sub_file, sub_disp, upsample_scale);
         asp::aligned_ip_from_D_sub(sub_disp, upsample_scale,
                                    left_ip_from_dsub, right_ip_from_dsub);
       }
@@ -462,14 +462,14 @@ namespace asp {
     bool crop_left  = (stereo_settings().left_image_crop_win  != BBox2i(0, 0, 0, 0));
     bool crop_right = (stereo_settings().right_image_crop_win != BBox2i(0, 0, 0, 0));
     if (crop_left)
-      left_unaligned_file = opt.out_prefix + "-L-cropped.tif";
+      left_unaligned_file = opt.in_prefix + "-L-cropped.tif";
     if (crop_right)
-      right_unaligned_file = opt.out_prefix + "-R-cropped.tif";
+      right_unaligned_file = opt.in_prefix + "-R-cropped.tif";
 
     // Read the globally aligned images and alignment transforms
 
-    std::string left_globally_aligned_file = opt.out_prefix + "-L.tif";
-    std::string right_globally_aligned_file = opt.out_prefix + "-R.tif";
+    std::string left_globally_aligned_file = opt.in_prefix + "-L.tif";
+    std::string right_globally_aligned_file = opt.in_prefix + "-R.tif";
     boost::shared_ptr<DiskImageResource>
       left_rsrc (vw::DiskImageResourcePtr(left_globally_aligned_file)),
       right_rsrc(vw::DiskImageResourcePtr(right_globally_aligned_file));
@@ -503,10 +503,10 @@ namespace asp {
        vw::bounding_box(left_globally_aligned_image), 3 * max_tile_size);
 
     vw::Matrix<double> left_global_mat
-       = asp::alignmentMatrix(opt.out_prefix, asp::stereo_settings().alignment_method,
+       = asp::alignmentMatrix(opt.in_prefix, asp::stereo_settings().alignment_method,
                               "left");
     vw::Matrix<double> right_global_mat
-       = asp::alignmentMatrix(opt.out_prefix, asp::stereo_settings().alignment_method,
+       = asp::alignmentMatrix(opt.in_prefix, asp::stereo_settings().alignment_method,
                               "right");
     vw::HomographyTransform left_global_trans(left_global_mat);
     vw::HomographyTransform right_global_trans(right_global_mat);
