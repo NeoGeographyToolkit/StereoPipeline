@@ -692,7 +692,7 @@ namespace asp {
         = create_mask(right_unaligned_image, right_unaligned_nodata_value);
     }
 
-    // The stats are cached with the input prefix by now, but need to respect the API
+    // Read the stats cached in preprocessing with the input prefix
     Vector6f left_stats  = gather_stats(left_masked_image,
                                         opt.in_prefix, left_unaligned_file,
                                         asp::stereo_settings().force_reuse_match_files);
