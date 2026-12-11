@@ -140,8 +140,8 @@ void produce_lowres_disparity(ASPGlobalOptions & opt) {
   vw::CorrelationAlgorithm stereo_alg
     = asp::stereo_alg_to_num(stereo_settings().stereo_algorithm);
 
-  std::string d_sub_file = opt.out_prefix + "-D_sub.tif";
-  std::string spread_file = opt.out_prefix + "-D_sub_spread.tif";
+  std::string d_sub_file = opt.in_prefix + "-D_sub.tif";
+  std::string spread_file = opt.in_prefix + "-D_sub_spread.tif";
 
   if (stereo_settings().seed_mode != 3 && fs::exists(spread_file)) {
     // Wipe any potentially old spread file, unless seed_mode is 3, when 
@@ -605,10 +605,8 @@ void lowres_correlation(ASPGlobalOptions & opt) {
     bool inputs_changed = (!first_is_newer(sub_disp_file, opt.in_file1,  opt.in_file2,
                                            opt.cam_file1, opt.cam_file2));
 
-    // We can't rebuild if called from parallel_stereo
-    bool rebuild = (crop_left || crop_right || inputs_changed || 
-                   (asp::stereo_settings().max_disp_spread > 0.0)) &&
-                   asp::stereo_settings().input_prefix_override.empty();
+    bool rebuild = crop_left || crop_right || inputs_changed || 
+                   (asp::stereo_settings().max_disp_spread > 0.0);
 
     try {
       vw_log().console_log().rule_set().add_rule(-1,"fileio");
@@ -627,6 +625,10 @@ void lowres_correlation(ASPGlobalOptions & opt) {
     }
 
     if (rebuild) {
+      // D_sub is a pair-level product, so it must not be made in a tile run
+      if (opt.in_prefix != opt.out_prefix)
+        vw_throw(ArgumentErr() << "Cannot compute the low-resolution disparity "
+                 << "when the input and output prefixes differ.\n");
       // It will be rebuilt except for seed-mode 3 when sparse_disp takes care of it.
       produce_lowres_disparity(opt);
     } else {

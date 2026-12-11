@@ -66,6 +66,7 @@ enum TilePosition {TILE_M = -1,
 
 /// Given "out-2048_0_1487_2048" return "2048_0_1487_2048"
 std::string extract_process_folder_bbox_string(std::string s, std::string const& in_file) {
+
   // If the filename was included, throw it out first.
   if (s.find("-" + in_file) != std::string::npos) {
     std::size_t pt = s.rfind("/");
@@ -196,18 +197,18 @@ void check_size(BBox2i const& bbox, std::string const& image_file) {
              << " is expected to fit in box: " << bbox);
 }
 
-void fill_blend_options(ASPGlobalOptions const& opt, std::string const& in_file_prefix,
-                        std::string const& in_file, BlendOptions & blend_opt) {
+void fill_blend_options(ASPGlobalOptions const& opt, std::string const& in_file,
+                        BlendOptions & blend_opt) {
 
   std::string left_image = opt.in_prefix + "-L.tif";
   Vector2i full_image_size = file_image_size(left_image);
   blend_opt.full_box = BBox2i(0, 0, full_image_size.x(), full_image_size.y());
   blend_opt.pad_size = stereo_settings().sgm_collar_size;
   
-  blend_opt.main_path = in_file_prefix + "-" + in_file;
+  blend_opt.main_path = opt.out_prefix + "-" + in_file;
 
   // Get the top level output folder for parallel_stereo
-  boost::filesystem::path parallel_stereo_folder(opt.in_prefix);
+  boost::filesystem::path parallel_stereo_folder(opt.out_prefix);
 
   // This wrong, as it assumes that out_prefix always looks like path1/path2.
   // What if it is path1/path2/path3. 
@@ -229,7 +230,8 @@ void fill_blend_options(ASPGlobalOptions const& opt, std::string const& in_file_
   // Get the main tile bbox from the subfolder name
   boost::filesystem::path mpath(blend_opt.main_path);
   std::string mbb = mpath.parent_path().filename().string();
-  blend_opt.main_roi    = bbox_from_folder(opt.out_prefix, in_file);
+
+  blend_opt.main_roi    = bbox_from_folder(mbb, in_file);
   blend_opt.padded_main = blend_opt.add_padding(blend_opt.main_roi);
   check_size(blend_opt.padded_main, blend_opt.main_path);
   
@@ -240,7 +242,7 @@ void fill_blend_options(ASPGlobalOptions const& opt, std::string const& in_file_
     BBox2i bbox = bbox_from_folder(folder_list[i], in_file);
 
     std::string bbox_string = extract_process_folder_bbox_string(folder_list[i], in_file);
-
+    
     // Note that folder_list[i] already has the output prefix relative to the
     // directory parallel_stereo runs in.
     const std::string abs_path =
@@ -449,11 +451,11 @@ ImageView<MaskedPixType> tile_blend(ASPGlobalOptions const& opt,
   return output_image;
 }
 
-void stereo_blending(ASPGlobalOptions const& opt, std::string const& in_file_prefix,
-		     std::string const& in_file, std::string const& out_file) {
+void stereo_blending(ASPGlobalOptions const& opt, std::string const& in_file,
+                     std::string const& out_file) {
 
   BlendOptions blend_opt;
-  fill_blend_options(opt, in_file_prefix, in_file, blend_opt);
+  fill_blend_options(opt, in_file, blend_opt);
 
   // Since this tool is only for follow-up processing of SGM results
   // in parallel_stereo, it can be safely assumed that the input
@@ -521,28 +523,22 @@ int main(int argc, char* argv[]) {
     int ts = asp::ASPGlobalOptions::rfne_tile_size();
     opt.raster_tile_size = Vector2i(ts, ts);
 
-    // parallel_stereo usually wraps all the Dnosym.tif files into
-    // a D.tif file using VRT but not in the local alignment case
-    std::string in_file = "D.tif";
-    std::string in_file_prefix = opt.in_prefix;
-    if (asp::stereo_settings().alignment_method == "local_epipolar") {
-      in_file =  "Dnosym.tif";
-      in_file_prefix = opt.out_prefix;
-    }
+    // This tool is only intended to run as part of parallel_stereo, which
+    //  renames the normal -D.tif file to -Dnosym.tif.
+    std::string in_file =  "Dnosym.tif";
 
     std::string out_file = "B.tif";
     if (asp::stereo_settings().subpixel_mode > 6){
       // No further subpixel refinement, skip to the -RD output.
       out_file = "RD.tif";
     }
-    asp::stereo_blending(opt, in_file_prefix, in_file, out_file);
+    asp::stereo_blending(opt, in_file, out_file);
 
     // See if to also blend L-R disp differences
     if (asp::stereo_settings().save_lr_disp_diff) {
       in_file  = "L-R-disp-diff.tif";
       out_file = "L-R-disp-diff-blend.tif";
-      in_file_prefix = opt.out_prefix;
-      asp::stereo_blending(opt, in_file_prefix, in_file, out_file);
+      asp::stereo_blending(opt, in_file, out_file);
     }
     
     vw_out() << "\n[ " << asp::current_posix_time_string() << " ]: BLENDING FINISHED\n";

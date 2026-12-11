@@ -348,6 +348,9 @@ def tile_run(prog, args, opt, settings, tile, **kw):
         # better equipped for that.
         cmd += ['--output-prefix-override', tile_dir_prefix]
 
+        # The tile reads the pair-level inputs from the parent prefix
+        cmd += ['--input-prefix-override', out_prefix]
+
         if opt.dryrun:
             print(" ".join(cmd))
             return
@@ -361,16 +364,15 @@ def tile_run(prog, args, opt, settings, tile, **kw):
 
             D = tile_dir_prefix + '-D.tif'
             if (not os.path.islink(D)) and asp_system_utils.is_valid_image(D):
-                # The disparity D.tif is valid and not a symlink. No need
-                # to recreate it.
+                # The disparity D.tif is valid. No need to recreate it. A run
+                # by an older build may have left D.tif as a symlink.
                 updateNumDoneTiles(out_prefix, prog, resetStatus)
                 return
 
             Dnosym = tile_dir_prefix + '-Dnosym.tif'
             if (not os.path.islink(Dnosym)) and asp_system_utils.is_valid_image(Dnosym):
-                # In a previous run D.tif was renamed to Dnosym.tif
-                # and D.tif was made into a symlink. Still good.
-                # Just undo the rename.
+                # In a previous run D.tif was renamed to Dnosym.tif. An older
+                # build also made D.tif a symlink. Just undo the rename.
                 if os.path.exists(D):
                     os.remove(D)
                 os.rename(Dnosym, D)
@@ -948,10 +950,6 @@ if __name__ == '__main__':
 
         # Create the directory tree for this run
         subdirs = create_subdirs(opt, args, settings)
-
-    # Specify to subprocesses that the non-tile-specific input files are here
-    args.append('--input-prefix-override')
-    args.append(out_prefix)
 
     # TODO(oalexan1): The giant block below needs to be broken up into two
     # functions, called main_run() and and tile_run(). Careful testing will be

@@ -42,7 +42,6 @@ typedef boost::shared_ptr<StereoSession> SessionPtr;
 // Load cameras from given image and camera files
 void load_cameras(std::vector<std::string> const& image_files,
                   std::vector<std::string> const& camera_files,
-                  std::string const& in_prefix,
                   std::string const& out_prefix, 
                   vw::GdalWriteOptions const& opt,
                   bool approximate_pinhole_intrinsics,

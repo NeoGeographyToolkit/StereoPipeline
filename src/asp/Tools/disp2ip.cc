@@ -203,7 +203,6 @@ void disp2ip(int argc, char *argv[], DispToIpOptions& opt) {
                                                 left_filtered_image_files[i], 
                                                 right_filtered_image_files[i],
                                                 "", "", // No cameras
-                                                stereo_prefix,
                                                 stereo_prefix, input_dem,
                                                 allow_map_promote, quiet));
     left_trans[i] = session->tx_left();

@@ -532,7 +532,7 @@ int run_dem2gcp(int argc, char * argv[]) {
   std::string stereo_session, out_prefix;
   std::vector<vw::CamPtr> camera_models;
   bool approximate_pinhole_intrinsics = false, single_threaded_cameras = false;
-  asp::load_cameras(image_files, camera_files, out_prefix, out_prefix, opt,
+  asp::load_cameras(image_files, camera_files, out_prefix, opt,
                       approximate_pinhole_intrinsics,
                       // Outputs
                       stereo_session, single_threaded_cameras, camera_models);

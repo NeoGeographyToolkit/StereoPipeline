@@ -65,9 +65,9 @@ public:
                   std::string const& right_image_file,
                   std::string const& left_camera_file,
                   std::string const& right_camera_file,
-                  std::string const& in_prefix,
                   std::string const& out_prefix,
-                  std::string const& input_dem);
+                  std::string const& input_dem,
+                  std::string const& in_prefix = "");
 
   // The next set of functions describe characteristics of the derived session class.
   // - These could be made in to some sort of static constant if needed.
