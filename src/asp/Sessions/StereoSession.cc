@@ -72,6 +72,7 @@ namespace asp {
     m_left_camera_file  = left_camera_file;
     m_right_camera_file = right_camera_file;
     m_out_prefix        = out_prefix;
+    // The input prefix is optional. If not set, use the output prefix.
     m_in_prefix         = in_prefix.empty() ? out_prefix : in_prefix;
     m_input_dem         = input_dem;
 
