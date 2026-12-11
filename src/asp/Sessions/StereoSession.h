@@ -67,6 +67,7 @@ public:
                   std::string const& right_camera_file,
                   std::string const& out_prefix,
                   std::string const& input_dem,
+                  // Prefix for reading pair-level inputs. If empty, use out_prefix.
                   std::string const& in_prefix = "");
 
   // The next set of functions describe characteristics of the derived session class.
