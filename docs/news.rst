@@ -244,6 +244,8 @@ dem_mosaic (:numref:`dem_mosaic`):
   * Improved ``dem_mosaic`` priority blending in tricky situations with holes
     and clip boundaries (:numref:`dem_mosaic`). The ``--no-border-blend`` option
     was removed, as no longer needed.
+  * With ``--gdal-tap``, the output bounds equal the ``--t_projwin`` extent.
+    Before, a row and a column were added at the upper left.
 
 hiedr2mosaic (:numref:`hiedr2mosaic`):
   * Fixed a crash in the mosaic step when a HiRISE observation is missing a CCD.
@@ -286,6 +288,11 @@ mapproject (:numref:`mapproject`):
     (:numref:`mapproj_multiband`).
 
 Misc:
+  * Rasters with ``AREA_OR_POINT=Point`` in the GeoTIFF header, such as the
+    Copernicus DEM, are now read and written where GDAL places them. Before,
+    ASP put them half a pixel up and to the left of that. The same holds for
+    the outputs of ``dem_mosaic``, ``mapproject``, and ``point2dem`` with
+    ``--gdal-tap``, when their input has this tag.
   * The ``hillshade`` tool, and the hillshaded and colorized-hillshaded views in
     ``stereo_gui``, now compute the surface normal with Horn's method, as in
     ``gdaldem`` (:numref:`hillshade_algorithm`). This replaces a one-sided
