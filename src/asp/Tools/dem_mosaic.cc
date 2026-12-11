@@ -1402,6 +1402,13 @@ void setupMosaicGeom(asp::DemMosaicOptions& opt,
     T(0, 2) = mosaic_bbox.min().x();
     T(1, 2) = mosaic_bbox.max().y();
     mosaic_georef.set_transform(T);
+
+    // The corners of mosaic_bbox are the output pixel edges, so the size
+    // follows from the extent. The pixel box logic below is for pixel centers.
+    cols = (int)round(mosaic_bbox.width() / spacing);
+    rows = (int)round(mosaic_bbox.height() / spacing);
+    vw::vw_out() << "Mosaic size: " << cols << " x " << rows << " pixels.\n";
+    return;
   }
 
   // First-guess pixel box
