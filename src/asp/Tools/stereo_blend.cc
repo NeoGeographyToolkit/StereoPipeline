@@ -66,13 +66,11 @@ enum TilePosition {TILE_M = -1,
 
 /// Given "out-2048_0_1487_2048" return "2048_0_1487_2048"
 std::string extract_process_folder_bbox_string(std::string s, std::string const& in_file) {
-  std::cout << "s0 = " << s << std::endl;
   // If the filename was included, throw it out first.
   if (s.find("-" + in_file) != std::string::npos) {
     std::size_t pt = s.rfind("/");
     s = s.substr(0, pt);
   }
-  std::cout << "s = " << s << std::endl;
 
   std::size_t num_start = s.rfind("-");
   if (num_start == std::string::npos)
@@ -211,15 +209,9 @@ void fill_blend_options(ASPGlobalOptions const& opt, std::string const& in_file_
   // Get the top level output folder for parallel_stereo
   boost::filesystem::path parallel_stereo_folder(opt.in_prefix);
 
-  std::cout << "blend_opt.main_path = " << blend_opt.main_path << std::endl;
-
-  std::cout << "parallel_stereo_folder 1 = " << parallel_stereo_folder << std::endl;
-
   // This wrong, as it assumes that out_prefix always looks like path1/path2.
   // What if it is path1/path2/path3. 
   parallel_stereo_folder = parallel_stereo_folder.parent_path().parent_path();
-
-  std::cout << "parallel_stereo_folder 2 = " << parallel_stereo_folder << std::endl;
 
   // This must be sync-ed up with parallel_stereo. Read the list of
   // dirs that parallel_stereo made.
@@ -237,22 +229,17 @@ void fill_blend_options(ASPGlobalOptions const& opt, std::string const& in_file_
   // Get the main tile bbox from the subfolder name
   boost::filesystem::path mpath(blend_opt.main_path);
   std::string mbb = mpath.parent_path().filename().string();
-  std::cout << "mpath = " << mpath << std::endl;
-  std::cout << "mbb = " << mbb << std::endl;
   blend_opt.main_roi    = bbox_from_folder(opt.out_prefix, in_file);
   blend_opt.padded_main = blend_opt.add_padding(blend_opt.main_roi);
   check_size(blend_opt.padded_main, blend_opt.main_path);
   
   BBox2i main_bbox = blend_opt.main_roi;
 
-  std::cout << "in_file = " << in_file << std::endl;
   // Figure out where each folder goes
   for (std::size_t i = 0; i < folder_list.size(); i++) {
-    std::cout << "folder_list[i] = " << folder_list[i] << std::endl;
     BBox2i bbox = bbox_from_folder(folder_list[i], in_file);
 
     std::string bbox_string = extract_process_folder_bbox_string(folder_list[i], in_file);
-    std::cout << "bbox_string = " << bbox_string << std::endl;
 
     // Note that folder_list[i] already has the output prefix relative to the
     // directory parallel_stereo runs in.
