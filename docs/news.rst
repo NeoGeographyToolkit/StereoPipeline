@@ -150,6 +150,8 @@ jitter_solve (:numref:`jitter_solve`):
   * Added ``--orbit-along-track-uncertainty``, to also constrain the camera
     positions along the orbit, with one offset per camera and one stretch rate
     per orbital group (:numref:`jitter_orbit`).
+  * Added ``--orbit-curve-uncertainty``, to keep the orbit curve of each orbital
+    group near its initial fit (:numref:`jitter_orbit`).
   * Added ``--heights-from-dem-list``, to constrain the triangulated points
     against several sites.
   * The ``--anchor-weight`` option is deprecated in favor of

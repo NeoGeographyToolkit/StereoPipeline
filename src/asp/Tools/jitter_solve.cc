@@ -116,6 +116,8 @@ struct Options: public asp::BaBaseOptions {
   int orbit_polynomial_degree;
   std::string orbit_along_track_uncertainty_str;
   vw::Vector2 orbit_along_track_uncertainty;
+  std::string orbit_curve_uncertainty_str;
+  vw::Vector2 orbit_curve_uncertainty;
 };
 
 void handle_arguments(int argc, char *argv[], Options& opt, rig::RigSet & rig) {
@@ -330,6 +332,12 @@ void handle_arguments(int argc, char *argv[], Options& opt, rig::RigSet & rig) {
      "to its initial along-track position, allowing for one offset per camera and "
      "one stretch rate per orbital group, and the uncertainty of each camera offset. "
      "Needs --orbital-group-list.")
+    ("orbit-curve-uncertainty",
+     po::value(&opt.orbit_curve_uncertainty_str)->default_value(""),
+     "Keep the orbit curve of each orbital group near its initial fit. Two values, "
+     "the across-track and vertical uncertainty in meters (1 sigma), applied at the "
+     "ends and the middle of the group, separated by a comma. Needs "
+     "--orbital-group-list.")
     ("camera-position-weight", po::value(&opt.camera_position_weight)->default_value(0.0),
      "A soft constraint to keep the camera positions close to the original values. "
      "It is meant to prevent a wholesale shift of the cameras. It can impede "
@@ -867,6 +875,18 @@ void handle_arguments(int argc, char *argv[], Options& opt, rig::RigSet & rig) {
                << "values separated by a comma.\n");
     opt.orbit_along_track_uncertainty = vw::Vector2(vals[0], vals[1]);
   }
+  opt.orbit_curve_uncertainty = vw::Vector2(0, 0);
+  if (!opt.orbit_curve_uncertainty_str.empty()) {
+    if (opt.orbital_group_list.empty())
+      vw_throw(ArgumentErr() << "The option --orbit-curve-uncertainty needs "
+               << "--orbital-group-list.\n");
+    std::vector<double> vals
+      = vw::str_to_std_vec(opt.orbit_curve_uncertainty_str, ",");
+    if (vals.size() != 2 || vals[0] <= 0 || vals[1] <= 0)
+      vw_throw(ArgumentErr() << "Set --orbit-curve-uncertainty to two positive "
+               << "values separated by a comma.\n");
+    opt.orbit_curve_uncertainty = vw::Vector2(vals[0], vals[1]);
+  }
   if (have_rig) {
     bool have_rig_transforms = opt.use_initial_rig_transforms;
     rig::readRigConfig(opt.rig_config, have_rig_transforms, rig);
@@ -1049,6 +1069,7 @@ void jitterSolvePass(int                                 pass,
                      std::vector<double>               & orig_tri_points_vec,
                      std::vector<std::vector<double>>  & orig_curvatures,
                      std::vector<std::vector<asp::OrientationSampleRays>> & orig_orientation_rays,
+                     std::vector<asp::OrbitGroup>      & orig_orbit_groups,
                      rig::RigSet                       & rig,
                      std::vector<double>               & ref_to_curr_sensor_vec) {
 
@@ -1291,13 +1312,21 @@ void jitterSolvePass(int                                 pass,
                       cost_terms);
 
   // Pull the position samples of each orbital group to one orbit curve. The
-  // curve is fit to the current samples at the start of each pass.
+  // curve is fit to the current samples at the start of each pass. With the curve
+  // prior, later passes use the orbit frame of the first pass, so the curves can be
+  // compared with the first one.
+  bool have_curve_prior = (opt.orbit_curve_uncertainty[0] > 0);
   std::vector<asp::OrbitGroup> orbit_groups;
   std::vector<std::vector<asp::OrbitSampleDev>> init_orbit_devs;
   if (!opt.orbital_group_list.empty()) {
+    std::vector<asp::OrbitGroup> const* frame_groups = NULL;
+    if (have_curve_prior && pass > 0)
+      frame_groups = &orig_orbit_groups;
     asp::buildOrbitGroups(opt.orbital_group_list, opt.orbit_polynomial_degree,
-                          opt.image_files, csm_models,
+                          opt.image_files, csm_models, frame_groups,
                           orbit_groups); // output
+    if (pass == 0)
+      orig_orbit_groups = orbit_groups;
     asp::orbitDeviations(orbit_groups, csm_models, init_orbit_devs);
     asp::printOrbitDeviations("Initial", init_orbit_devs);
     asp::addOrbitConstraint(csm_models, opt.orbit_uncertainty,
@@ -1312,6 +1341,11 @@ void jitterSolvePass(int                                 pass,
                                  // Outputs
                                  orbit_groups, weight_per_residual, problem);
   asp::recordCostTerm("orbit along-track", problem.NumResidualBlocks(), cost_terms);
+  if (!orbit_groups.empty() && have_curve_prior)
+    asp::addOrbitCurvePrior(orig_orbit_groups, opt.orbit_curve_uncertainty,
+                            // Outputs
+                            orbit_groups, weight_per_residual, problem);
+  asp::recordCostTerm("orbit curve", problem.NumResidualBlocks(), cost_terms);
 
   // Add constraints to keep quat norm close to 1, and make rotations 
   // not change too much.
@@ -1508,6 +1542,8 @@ void jitterSolvePass(int                                 pass,
     asp::orbitDeviations(orbit_groups, csm_models, final_orbit_devs);
     asp::printOrbitDeviations("Final", final_orbit_devs);
     asp::printOrbitAlongTrack(orbit_groups, final_orbit_devs);
+    if (have_curve_prior)
+      asp::printOrbitCurveChange(orig_orbit_groups, orbit_groups);
     asp::saveOrbitDeviations(opt.out_prefix, opt.image_files, orbit_groups,
                              init_orbit_devs, final_orbit_devs);
   }
@@ -1731,6 +1767,7 @@ void run_jitter_solve(int argc, char* argv[]) {
   std::vector<double> orig_tri_points_vec;
   std::vector<std::vector<double>> orig_curvatures;
   std::vector<std::vector<asp::OrientationSampleRays>> orig_orientation_rays;
+  std::vector<asp::OrbitGroup> orig_orbit_groups;
 
   // Do this many passes
   for (int pass = 0; pass < opt.num_passes; pass++)
@@ -1740,7 +1777,7 @@ void run_jitter_solve(int argc, char* argv[]) {
                     cnet, outliers, csm_models,
                     orig_cam_positions,
                     orig_tri_points_vec, orig_curvatures,
-                    orig_orientation_rays,
+                    orig_orientation_rays, orig_orbit_groups,
                     rig, ref_to_curr_sensor_vec);
 
   return;

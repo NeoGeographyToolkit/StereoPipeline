@@ -65,11 +65,12 @@ vw::Vector2 orbitCurve(OrbitGroup const& group, double along);
 
 // Build the orbital groups from --orbital-group-list (comma-separated files, each
 // listing the images of one group), and fit the initial curve to the current
-// position samples.
+// position samples. If frame_groups is not NULL, use their orbit frames.
 void buildOrbitGroups(std::string const& orbital_group_list,
                       int degree,
                       std::vector<std::string> const& image_files,
                       std::vector<asp::CsmModel*> const& csm_models,
+                      std::vector<OrbitGroup> const* frame_groups,
                       // Outputs
                       std::vector<OrbitGroup> & groups);
 
@@ -105,6 +106,26 @@ void addOrbitAlongConstraint(std::vector<asp::CsmModel*> const& csm_models,
                              std::vector<OrbitGroup> & groups,
                              std::vector<double> & weight_per_residual,
                              ceres::Problem & problem);
+
+// The cost function keeping a group's orbit curve near its initial shape. Its one
+// parameter block is the curve coefficients.
+ceres::CostFunction * createOrbitCurvePrior(std::vector<double> const& init_coeffs,
+                                            int degree,
+                                            vw::Vector2 const& uncertainty);
+
+// Keep the curve of each group near the curve of the matching initial group, at the
+// ends and the middle of the group. The uncertainties are across-track and vertical,
+// in meters (1 sigma). The groups must use the frames of the initial groups.
+void addOrbitCurvePrior(std::vector<OrbitGroup> const& init_groups,
+                        vw::Vector2 const& uncertainty,
+                        // Outputs
+                        std::vector<OrbitGroup> & groups,
+                        std::vector<double> & weight_per_residual,
+                        ceres::Problem & problem);
+
+// Print how much the curve of each group moved from the initial one
+void printOrbitCurveChange(std::vector<OrbitGroup> const& init_groups,
+                           std::vector<OrbitGroup> const& groups);
 
 // Per position sample, the across-track and vertical deviation from the curve.
 // With the along-track term, also the along-track shift from the initial value and

@@ -190,3 +190,53 @@ TEST(JitterSolveOrbit, AlongRecoverOffsetRate) {
   EXPECT_NEAR(offsets[0], true_offset, 1e-4);
   EXPECT_NEAR(rate, true_rate, 1e-6);
 }
+
+// The curve prior is zero at the initial curve, equals the change in meters over
+// the uncertainty at the ends and the middle of the group, and has the right
+// Jacobian.
+TEST(JitterSolveOrbit, CurvePrior) {
+  for (int degree = 1; degree <= 3; degree++) {
+    asp::OrbitGroup group = makeGroup(degree == 3 ? 2 : degree);
+    group.degree = degree;
+    int n = degree + 1;
+    group.coeffs.resize(2 * n, 1.5);
+    std::vector<double> init = group.coeffs;
+    vw::Vector2 unc(10.0, 4.0);
+    ceres::CostFunction * cost = asp::createOrbitCurvePrior(init, degree, unc);
+    ASSERT_EQ(cost->num_residuals(), 6);
+
+    std::vector<double> c = init;
+    std::vector<double const*> params = {&c[0]};
+    double res[6];
+    ASSERT_TRUE(cost->Evaluate(&params[0], res, NULL));
+    for (int r = 0; r < 6; r++)
+      EXPECT_NEAR(res[r], 0.0, 1e-12);
+
+    // Shift the across-track offset by 5 m and the height by -2 m everywhere
+    c[0] += 5.0;
+    c[n] -= 2.0;
+    ASSERT_TRUE(cost->Evaluate(&params[0], res, NULL));
+    for (int p = 0; p < 3; p++) {
+      EXPECT_NEAR(res[2 * p + 0], 5.0 / unc[0], 1e-12);
+      EXPECT_NEAR(res[2 * p + 1], -2.0 / unc[1], 1e-12);
+    }
+
+    // Analytic vs numerical Jacobian, away from the initial curve
+    for (int k = 0; k < 2 * n; k++)
+      c[k] += 0.3 * (k + 1);
+    std::vector<double> jac(6 * 2 * n);
+    double * jp[1] = {&jac[0]};
+    ASSERT_TRUE(cost->Evaluate(&params[0], res, jp));
+    for (int k = 0; k < 2 * n; k++) {
+      double orig = c[k], rp[6], rm[6], h = 1e-3;
+      c[k] = orig + h;
+      cost->Evaluate(&params[0], rp, NULL);
+      c[k] = orig - h;
+      cost->Evaluate(&params[0], rm, NULL);
+      c[k] = orig;
+      for (int r = 0; r < 6; r++)
+        EXPECT_NEAR((rp[r] - rm[r]) / (2.0 * h), jac[r * 2 * n + k], 1e-8);
+    }
+    delete cost;
+  }
+}

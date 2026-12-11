@@ -109,6 +109,7 @@ void buildOrbitGroups(std::string const& orbital_group_list,
                       int degree,
                       std::vector<std::string> const& image_files,
                       std::vector<asp::CsmModel*> const& csm_models,
+                      std::vector<OrbitGroup> const* frame_groups,
                       // Outputs
                       std::vector<OrbitGroup> & groups) {
 
@@ -175,26 +176,36 @@ void buildOrbitGroups(std::string const& orbital_group_list,
       vw::vw_throw(vw::ArgumentErr() << "An orbital group needs at least two "
                    << "position samples.\n");
 
-    // The frame origin is the mean of the samples. The along-track direction is
-    // the main direction of the samples, up is the radial direction at the origin
-    // made perpendicular to it, and across-track is perpendicular to both.
-    group.origin = vw::Vector3();
-    for (auto const& s: samples)
-      group.origin += s;
-    group.origin /= double(samples.size());
-    Eigen::Matrix3d cov = Eigen::Matrix3d::Zero();
-    for (auto const& s: samples) {
-      Eigen::Vector3d d(s[0] - group.origin[0], s[1] - group.origin[1],
-                        s[2] - group.origin[2]);
-      cov += d * d.transpose();
+    bool reuse_frame = (frame_groups != NULL && frame_groups->size() == groups.size());
+    if (reuse_frame) {
+      // Use the frame of the given groups, so the curves are comparable
+      OrbitGroup const& fg = (*frame_groups)[g];
+      group.origin = fg.origin;
+      group.along = fg.along;
+      group.up = fg.up;
+      group.across = fg.across;
+    } else {
+      // The frame origin is the mean of the samples. The along-track direction is
+      // the main direction of the samples, up is the radial direction at the origin
+      // made perpendicular to it, and across-track is perpendicular to both.
+      group.origin = vw::Vector3();
+      for (auto const& s: samples)
+        group.origin += s;
+      group.origin /= double(samples.size());
+      Eigen::Matrix3d cov = Eigen::Matrix3d::Zero();
+      for (auto const& s: samples) {
+        Eigen::Vector3d d(s[0] - group.origin[0], s[1] - group.origin[1],
+                          s[2] - group.origin[2]);
+        cov += d * d.transpose();
+      }
+      Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> es(cov);
+      Eigen::Vector3d main_dir = es.eigenvectors().col(2); // largest eigenvalue
+      group.along = vw::Vector3(main_dir(0), main_dir(1), main_dir(2));
+      vw::Vector3 radial = vw::normalize(group.origin);
+      group.up = vw::normalize(radial
+                                     - vw::dot_prod(radial, group.along) * group.along);
+      group.across = vw::cross_prod(group.up, group.along);
     }
-    Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> es(cov);
-    Eigen::Vector3d main_dir = es.eigenvectors().col(2); // largest eigenvalue
-    group.along = vw::Vector3(main_dir(0), main_dir(1), main_dir(2));
-    vw::Vector3 radial = vw::normalize(group.origin);
-    group.up = vw::normalize(radial
-                                   - vw::dot_prod(radial, group.along) * group.along);
-    group.across = vw::cross_prod(group.up, group.along);
 
     // Initial curve, fit to the samples
     std::vector<double> t(samples.size()), a(samples.size()), h(samples.size());
@@ -204,6 +215,8 @@ void buildOrbitGroups(std::string const& orbital_group_list,
       frame[i] = orbitFrameCoords(group, samples[i]);
       group.half_len = std::max(group.half_len, std::abs(frame[i][0]));
     }
+    if (reuse_frame)
+      group.half_len = (*frame_groups)[g].half_len;
     if (group.half_len <= 0.0)
       vw::vw_throw(vw::ArgumentErr() << "The position samples of an orbital group "
                    << "do not extend along track.\n");
@@ -456,6 +469,111 @@ void addOrbitAlongConstraint(std::vector<asp::CsmModel*> const& csm_models,
       problem.AddResidualBlock(prior, loss, &group.along_offsets[ci]);
       weight_per_residual.push_back(1.0);
     }
+  }
+}
+
+// Keep the orbit curve of a group near its initial shape. At the along-track
+// positions t = -1, 0, 1 (the ends and the middle of the group), the change in the
+// across-track offset and the height of the curve, divided by the uncertainties.
+// The curve is linear in its coefficients, so this is linear too.
+class OrbitCurvePrior: public ceres::CostFunction {
+public:
+  OrbitCurvePrior(std::vector<double> const& init_coeffs, int degree,
+                  vw::Vector2 const& uncertainty):
+    m_init_coeffs(init_coeffs), m_degree(degree), m_uncertainty(uncertainty) {
+    set_num_residuals(2 * NUM_CURVE_PTS);
+    mutable_parameter_block_sizes()->push_back(2 * (degree + 1));
+  }
+
+  bool Evaluate(double const* const* parameters, double* residuals,
+                double** jacobians) const override {
+    double const* coeffs = parameters[0];
+    int n = m_degree + 1;
+    for (int p = 0; p < NUM_CURVE_PTS; p++) {
+      double t = p - 1.0; // -1, 0, 1
+      double da = orbitPoly(&coeffs[0], m_degree, t)
+                - orbitPoly(&m_init_coeffs[0], m_degree, t);
+      double dh = orbitPoly(&coeffs[n], m_degree, t)
+                - orbitPoly(&m_init_coeffs[n], m_degree, t);
+      residuals[2 * p + 0] = da / m_uncertainty[0];
+      residuals[2 * p + 1] = dh / m_uncertainty[1];
+    }
+    if (jacobians == NULL || jacobians[0] == NULL)
+      return true;
+    int len = 2 * n;
+    for (int r = 0; r < 2 * NUM_CURVE_PTS; r++) {
+      for (int k = 0; k < len; k++)
+        jacobians[0][r * len + k] = 0.0;
+    }
+    for (int p = 0; p < NUM_CURVE_PTS; p++) {
+      double t = p - 1.0;
+      double tk = 1.0;
+      for (int k = 0; k < n; k++) {
+        jacobians[0][(2 * p + 0) * len + k]     = tk / m_uncertainty[0];
+        jacobians[0][(2 * p + 1) * len + n + k] = tk / m_uncertainty[1];
+        tk *= t;
+      }
+    }
+    return true;
+  }
+
+private:
+  static const int NUM_CURVE_PTS = 3;
+  std::vector<double> m_init_coeffs;
+  int m_degree;
+  vw::Vector2 m_uncertainty;
+};
+
+ceres::CostFunction * createOrbitCurvePrior(std::vector<double> const& init_coeffs,
+                                            int degree,
+                                            vw::Vector2 const& uncertainty) {
+  return new OrbitCurvePrior(init_coeffs, degree, uncertainty);
+}
+
+void addOrbitCurvePrior(std::vector<OrbitGroup> const& init_groups,
+                        vw::Vector2 const& uncertainty,
+                        // Outputs
+                        std::vector<OrbitGroup> & groups,
+                        std::vector<double> & weight_per_residual,
+                        ceres::Problem & problem) {
+
+  if (uncertainty[0] <= 0 || uncertainty[1] <= 0)
+    vw::vw_throw(vw::ArgumentErr()
+                 << "The orbit curve uncertainties must be positive.\n");
+  if (init_groups.size() != groups.size())
+    vw::vw_throw(vw::ArgumentErr() << "Book-keeping failure in the orbit curve "
+                 << "prior.\n");
+
+  for (size_t g = 0; g < groups.size(); g++) {
+    ceres::CostFunction * cost
+      = createOrbitCurvePrior(init_groups[g].coeffs, groups[g].degree, uncertainty);
+    ceres::LossFunction * loss = new ceres::TrivialLoss();
+    problem.AddResidualBlock(cost, loss, &groups[g].coeffs[0]);
+    for (int r = 0; r < cost->num_residuals(); r++)
+      weight_per_residual.push_back(1.0);
+  }
+}
+
+void printOrbitCurveChange(std::vector<OrbitGroup> const& init_groups,
+                           std::vector<OrbitGroup> const& groups) {
+  if (init_groups.size() != groups.size())
+    return;
+  for (size_t g = 0; g < groups.size(); g++) {
+    int d = groups[g].degree;
+    int n = d + 1;
+    std::ostringstream os;
+    os << std::fixed << std::setprecision(2)
+       << "Orbit curve change from the start, group " << g
+       << " (meters, across-track and vertical, at the start, middle, end):";
+    for (int p = 0; p < 3; p++) {
+      double t = p - 1.0;
+      double da = orbitPoly(&groups[g].coeffs[0], d, t)
+                - orbitPoly(&init_groups[g].coeffs[0], d, t);
+      double dh = orbitPoly(&groups[g].coeffs[n], d, t)
+                - orbitPoly(&init_groups[g].coeffs[n], d, t);
+      os << " " << da << " " << dh << (p < 2 ? "," : ".\n");
+    }
+    vw::vw_out() << os.str();
   }
 }
 

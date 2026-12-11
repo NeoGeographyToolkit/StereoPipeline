@@ -272,6 +272,15 @@ printed at the end, and saved with the deviations (:numref:`jitter_orbit_dev`).
 Without this term, along-track motion of the cameras can trade off with changes
 in pitch.
 
+As of build 2026/12 (:numref:`release`), the option
+``--orbit-curve-uncertainty`` keeps the orbit curve of each group near its
+initial fit. The across-track offset and the height of the curve at the start,
+middle, and end of the group may change by about the given uncertainties, in
+meters. Otherwise the whole curve can tilt, with the camera positions moving
+with it across track, which trades off with changes in roll. With this option,
+the curve is fit in later passes in the orbit frame of the first pass, and
+compared with the first fit. The change of the curve is printed at the end.
+
 If the position samples are far from one curve, use a much looser
 ``--camera-position-uncertainty``.
 
@@ -2672,6 +2681,12 @@ Command-line options for jitter_solve
 --orbit-polynomial-degree <int (default: 2)>
     The degree of the polynomial in the along-track coordinate that models the
     orbit curve, in ECEF. Can be 1, 2, or 3. See :numref:`jitter_orbit`.
+
+--orbit-curve-uncertainty <string (default: "")>
+    Keep the orbit curve of each orbital group near its initial fit. Two values,
+    the across-track and vertical uncertainty in meters (1 sigma), applied at the
+    ends and the middle of the group, separated by a comma. Needs
+    ``--orbital-group-list``. See :numref:`jitter_orbit`.
 
 --orbit-along-track-uncertainty <string (default: "")>
     Also constrain the camera position samples along the orbit. Two values, in
