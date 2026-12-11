@@ -534,22 +534,28 @@ int main(int argc, char* argv[]) {
     int ts = asp::ASPGlobalOptions::rfne_tile_size();
     opt.raster_tile_size = Vector2i(ts, ts);
 
-    // This tool is only intended to run as part of parallel_stereo, which
-    //  renames the normal -D.tif file to -Dnosym.tif.
-    std::string in_file =  "D.tif";
+    // parallel_stereo usually wraps all the Dnosym.tif files into
+    // a D.tif file using VRT but not in the local alignment case
+    std::string in_file = "D.tif";
+    std::string in_file_prefix = opt.in_prefix;
+    if (asp::stereo_settings().alignment_method == "local_epipolar") {
+      in_file =  "Dnosym.tif";
+      in_file_prefix = opt.out_prefix;
+    }
 
     std::string out_file = "B.tif";
     if (asp::stereo_settings().subpixel_mode > 6){
       // No further subpixel refinement, skip to the -RD output.
       out_file = "RD.tif";
     }
-    asp::stereo_blending(opt, opt.in_prefix, in_file, out_file);
+    asp::stereo_blending(opt, in_file_prefix, in_file, out_file);
 
     // See if to also blend L-R disp differences
     if (asp::stereo_settings().save_lr_disp_diff) {
       in_file  = "L-R-disp-diff.tif";
       out_file = "L-R-disp-diff-blend.tif";
-      asp::stereo_blending(opt, opt.out_prefix, in_file, out_file);
+      in_file_prefix = opt.out_prefix;
+      asp::stereo_blending(opt, in_file_prefix, in_file, out_file);
     }
     
     vw_out() << "\n[ " << asp::current_posix_time_string() << " ]: BLENDING FINISHED\n";
