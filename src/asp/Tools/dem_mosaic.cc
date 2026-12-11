@@ -1293,7 +1293,8 @@ void setupMosaicGeom(asp::DemMosaicOptions& opt,
                      int& rows) {
 
   // By default the output georef is equal to the first input georef
-  mosaic_georef = asp::readGeorefOrThrow(opt.dem_files[0]);
+  vw::GeoReference dem0_georef = asp::readGeorefOrThrow(opt.dem_files[0]);
+  mosaic_georef = dem0_georef;
 
   spacing = opt.tr;
   if (opt.target_srs_string != "" && spacing <= 0)
@@ -1311,9 +1312,10 @@ void setupMosaicGeom(asp::DemMosaicOptions& opt,
 
   // Use desired spacing if user-specified
   if (spacing > 0.0) {
-    // Get lonlat bounding box of the first DEM.
+    // Get lonlat bounding box of the first DEM. Use its own georef, as
+    // mosaic_georef may have the output projection with the input transform.
     vw::DiskImageView<float> dem0(opt.dem_files[0]);
-    vw::BBox2 llbox = mosaic_georef.pixel_to_lonlat_bbox(bounding_box(dem0));
+    vw::BBox2 llbox = dem0_georef.pixel_to_lonlat_bbox(bounding_box(dem0));
 
     // Reset transform with user provided spacing.
     vw::Matrix<double,3,3> transform = mosaic_georef.transform();

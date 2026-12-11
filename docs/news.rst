@@ -246,6 +246,8 @@ dem_mosaic (:numref:`dem_mosaic`):
     was removed, as no longer needed.
   * With ``--gdal-tap``, the output bounds equal the ``--t_projwin`` extent.
     Before, a row and a column were added at the upper left.
+  * Fixed a failure when reprojecting with ``--t_srs`` and ``--tr`` from a
+    projected input, such as UTM, to longitude-latitude.
 
 hiedr2mosaic (:numref:`hiedr2mosaic`):
   * Fixed a crash in the mosaic step when a HiRISE observation is missing a CCD.
