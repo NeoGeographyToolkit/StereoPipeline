@@ -256,6 +256,9 @@ PreProcessingDescription::PreProcessingDescription():
     ("output-prefix-override",
      po::value(&global.output_prefix_override)->default_value(""),
       "Override the output prefix with this value. Needed during parallel stereo.")
+    ("skip-tile-logs",
+     po::bool_switch(&global.skip_tile_logs)->default_value(false)->implicit_value(true),
+      "Do not write log files for per-tile runs. Set by parallel_stereo.")
 
     // For bathymetry correction
     ("left-bathy-mask", po::value(&global.left_bathy_mask),

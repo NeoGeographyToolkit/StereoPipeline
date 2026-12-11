@@ -262,12 +262,14 @@ Other files created at all stages
     The tiles are deleted after a successful run, which makes the log files in
     subdirectories go away. See the ``--keep-only`` option
     (:numref:`ps_options`) for how to keep all data, including the log files.
+    The option ``--skip-tile-logs`` turns off the logs in subdirectories.
 
 \*-<program name>-resource-usage.txt - resource usage files
     For Linux, write such a file for each ``parallel_stereo`` subprocess. It
     contains the elapsed time and memory usage, as output by ``/usr/bin/time``.
     These are written to tile subdirectories, and are deleted after a successful
-    run. See the ``--keep-only`` option for how to keep all files.
+    run. See the ``--keep-only`` option for how to keep all files. These are not
+    written with ``--skip-tile-logs``.
 
 Inspection and properties of the output files
 ---------------------------------------------

@@ -347,6 +347,8 @@ def tile_run(prog, args, opt, settings, tile, **kw):
         # bundle-adjust-prefix. Let the stereo executables parse these as it is
         # better equipped for that.
         cmd += ['--output-prefix-override', tile_dir_prefix]
+        if opt.skip_tile_logs:
+            cmd += ['--skip-tile-logs']
 
         # The tile reads the pair-level inputs from the parent prefix
         cmd += ['--input-prefix-override', out_prefix]
@@ -393,9 +395,10 @@ def tile_run(prog, args, opt, settings, tile, **kw):
 
         if len(timeCmd) > 0:
             print(err)
-            usage_file = tile_dir_prefix + "-" + prog + "-resource-usage.txt"
-            with open(usage_file, 'w') as f:
-                f.write(err)
+            if not opt.skip_tile_logs:
+                usage_file = tile_dir_prefix + "-" + prog + "-resource-usage.txt"
+                with open(usage_file, 'w') as f:
+                    f.write(err)
 
         if status != 0:
             raise Exception('Stereo step ' + kw['msg'] + ' failed')
@@ -697,6 +700,10 @@ if __name__ == '__main__':
         'keep the run directory as it is. For fine-grained control, specify a ' + \
         'quoted list of suffixes of files to keep, such as "L.txt R.txt .exr ' + \
         '.match -L.tif -PC.tif".')
+    p.add_argument('--skip-tile-logs', dest='skip_tile_logs', default=False,
+        action='store_true',
+        help='Do not write the log and resource usage files for each tile. The ' + \
+        'logs for the stages that are not split into tiles are still written.')
     p.add_argument('--sparse-disp-options', dest='sparse_disp_options',
         help='Options to pass directly to sparse_disp. Use quotes around this ' + \
         'string.')

@@ -126,6 +126,9 @@ parallel_stereo (:numref:`parallel_stereo`):
     on disk when the job size or build differed from the original run
     (:numref:`entrypoints`).
   * Reduced the number of symlinks used to help with file count bloat.
+  * Added the option ``--skip-tile-logs``, to not write the per-tile log and
+    resource usage files (:numref:`ps_options`).
+
 
 jitter_solve (:numref:`jitter_solve`):
   * Added ``--gcp-robust-threshold``, to apply a robust cost function to the
