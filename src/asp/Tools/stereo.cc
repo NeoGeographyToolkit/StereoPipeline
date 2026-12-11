@@ -1021,9 +1021,9 @@ void parseStereoHelper(int argc, char *argv[], ASPGlobalOptions& opt,
                                                   opt,
                                                   opt.in_file1,   opt.in_file2,
                                                   opt.cam_file1,  opt.cam_file2,
-                                                  opt.in_prefix,
                                                   opt.out_prefix, opt.input_dem,
-                                                  allow_map_promote, total_quiet);
+                                                  allow_map_promote, total_quiet,
+                                                  opt.in_prefix);
 
   // Load the cameras. They will be cached in the session.
   boost::shared_ptr<vw::CameraModel> camera_model1, camera_model2;

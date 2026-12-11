@@ -132,7 +132,6 @@ int main(int argc, char *argv[]) {
                         opt.camera_file, opt.camera_file,
                         "",
                         "",
-                        "",
                         false)); // Do not allow promotion from normal to map projected session
 
     if (opt.camera_file.empty())

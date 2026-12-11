@@ -126,7 +126,7 @@ namespace asp {
     bool allow_different_mapproject_gsd;
     bool allow_different_gsd_in_correlator_mode;
     vw::Vector2 ortho_heights;
-    std::string input_prefix_override; // override the output prefix with this
+    std::string input_prefix_override; // read pair-level inputs from this prefix
     std::string output_prefix_override; // override the output prefix with this 
     std::string flann_method; // The method to use for FLANN matching
 

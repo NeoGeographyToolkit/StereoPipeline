@@ -503,7 +503,6 @@ void matchIpNoCams(std::string const& image1,
                         gdal_opt, 
                         image1, image2,
                         image1, image2,
-                        output_prefix,
                         output_prefix, input_dem, allow_map_promote, total_quiet);
 
   vw::CameraModel* cam1 = NULL, *cam2 = NULL;

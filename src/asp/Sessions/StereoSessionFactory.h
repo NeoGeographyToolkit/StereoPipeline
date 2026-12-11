@@ -37,11 +37,12 @@ class StereoSessionFactory {
                              std::string const& right_image_file  = "",
                              std::string const& left_camera_file  = "",
                              std::string const& right_camera_file = "",
-                             std::string const& in_prefix         = "",
                              std::string const& out_prefix        = "",
                              std::string const& input_dem         = "",
                              bool allow_map_promote=true, // If true, allow isis to become isismapisis based on dem availability
-                             bool total_quiet = false);
+                             bool total_quiet = false,
+                             // Prefix for reading pair-level inputs. If empty, use out_prefix.
+                             std::string const& in_prefix = "");
 
   private:
     StereoSessionFactory() {} // Prevent construction of static-only class

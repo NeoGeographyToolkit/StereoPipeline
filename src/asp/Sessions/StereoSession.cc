@@ -63,16 +63,16 @@ namespace asp {
                                  std::string const& right_image_file,
                                  std::string const& left_camera_file,
                                  std::string const& right_camera_file,
-                                 std::string const& in_prefix,
                                  std::string const& out_prefix,
-                                 std::string const& input_dem) {
+                                 std::string const& input_dem,
+                                 std::string const& in_prefix) {
     m_options           = options;
     m_left_image_file   = left_image_file;
     m_right_image_file  = right_image_file;
     m_left_camera_file  = left_camera_file;
     m_right_camera_file = right_camera_file;
-    m_in_prefix         = in_prefix;
     m_out_prefix        = out_prefix;
+    m_in_prefix         = in_prefix.empty() ? out_prefix : in_prefix;
     m_input_dem         = input_dem;
 
     // Read the cameras used in mapprojection
@@ -188,12 +188,12 @@ namespace asp {
       std::string msg = e.what();
       vw_out() << "Creating a new session to load the mapprojected camera model.\n";
       std::string session_type = cam_type;
-      std::string in_prefix, out_prefix;
+      std::string out_prefix;
       try {
         asp::SessionPtr session(asp::StereoSessionFactory::create
                             (session_type, // may change
                              m_options, image_file, image_file, cam_file, cam_file,
-                             in_prefix, out_prefix));
+                             out_prefix));
         map_proj_cam = session->load_camera_model(image_file, cam_file,
                                                   adj_prefix, zero_pixel_offset);
       } catch (std::exception const& e) {

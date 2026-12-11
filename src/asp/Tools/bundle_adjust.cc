@@ -838,7 +838,7 @@ int main(int argc, char* argv[]) {
     // Process the bundle_adjust options and sanity checks
     asp::handleBaArgs(argc, argv, opt);
 
-    asp::load_cameras(opt.image_files, opt.camera_files, opt.out_prefix, opt.out_prefix, opt,
+    asp::load_cameras(opt.image_files, opt.camera_files, opt.out_prefix, opt,
                       opt.approximate_pinhole_intrinsics,
                       // Outputs
                       opt.stereo_session,

@@ -46,7 +46,6 @@ namespace asp {
 
 void load_camera(std::string const& image_file,
                  std::string const& camera_file,
-                 std::string const& in_prefix,
                  std::string const& out_prefix,
                  vw::GdalWriteOptions const& opt,
                  bool approximate_pinhole_intrinsics,
@@ -67,7 +66,6 @@ void load_camera(std::string const& image_file,
                       (stereo_session, // may change
                       opt, image_file, image_file,
                       camera_file, camera_file,
-                      in_prefix,
                       out_prefix, input_dem,
                       allow_map_promote, quiet);
     
@@ -99,7 +97,6 @@ void load_camera(std::string const& image_file,
 // for ISIS which is not thread-safe.
 void load_cameras(std::vector<std::string> const& image_files,
                   std::vector<std::string> const& camera_files,
-                  std::string              const& in_prefix,
                   std::string              const& out_prefix, 
                   vw::GdalWriteOptions     const& opt,
                   bool approximate_pinhole_intrinsics,
@@ -127,7 +124,7 @@ void load_cameras(std::vector<std::string> const& image_files,
   single_threaded_camera = false; // may change
   bool quiet = false;
   int i = 0;
-  load_camera(image_files[i], camera_files[i], in_prefix, out_prefix, opt,
+  load_camera(image_files[i], camera_files[i], out_prefix, opt,
               approximate_pinhole_intrinsics, quiet,
               session, stereo_session, camera_models[i], single_threaded_camera);
 
@@ -136,7 +133,7 @@ void load_cameras(std::vector<std::string> const& image_files,
     // Use OpenMP to load the cameras in parallel
     #pragma omp parallel for
     for (size_t i = 0; i < image_files.size(); i++)
-      load_camera(image_files[i], camera_files[i], in_prefix, out_prefix, opt,
+      load_camera(image_files[i], camera_files[i], out_prefix, opt,
                   approximate_pinhole_intrinsics, quiet,
                   session, stereo_session, camera_models[i], single_threaded_camera);
       
@@ -148,7 +145,7 @@ void load_cameras(std::vector<std::string> const& image_files,
   } else {
     // Load the cameras one by one. This is needed for ISIS cameras.
     for (size_t i = 0; i < image_files.size(); i++)
-      load_camera(image_files[i], camera_files[i], in_prefix, out_prefix, opt,
+      load_camera(image_files[i], camera_files[i], out_prefix, opt,
                   approximate_pinhole_intrinsics, quiet,
                   session, stereo_session, camera_models[i], single_threaded_camera);
   }
@@ -208,7 +205,7 @@ bool datum_from_camera(std::string const& image_file,
                                                 vw::GdalWriteOptions(),
                                                 image_file, image_file,
                                                 camera_file, camera_file,
-                                                out_prefix, out_prefix, input_dem,
+                                                out_prefix, input_dem,
                                                 allow_map_promote, quiet);
   }
     
