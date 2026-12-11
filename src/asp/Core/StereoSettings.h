@@ -128,6 +128,7 @@ namespace asp {
     vw::Vector2 ortho_heights;
     std::string input_prefix_override; // read pair-level inputs from this prefix
     std::string output_prefix_override; // override the output prefix with this 
+    bool skip_tile_logs; // do not write log files for per-tile runs
     std::string flann_method; // The method to use for FLANN matching
 
     bool accept_provided_mapproj_dem;

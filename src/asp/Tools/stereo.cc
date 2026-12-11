@@ -712,9 +712,11 @@ void parseStereoHelper(int argc, char *argv[], ASPGlobalOptions& opt,
   vw::create_out_dir(opt.out_prefix);
 
   // Turn on logging to file, except for stereo_parse, as that one is called
-  // all the time.
+  // all the time, and for per-tile runs if asked to skip their logs.
   std::string prog_name = extract_prog_name(argv[0]);
-  if (prog_name.find("stereo_parse") == std::string::npos)
+  bool skip_log = (stereo_settings().skip_tile_logs &&
+                   !stereo_settings().output_prefix_override.empty());
+  if (prog_name.find("stereo_parse") == std::string::npos && !skip_log)
     asp::log_to_file(argc, argv, opt.stereo_default_filename, opt.out_prefix);
 
   // Handle crop wins and proj_win conversion
