@@ -252,7 +252,7 @@ PreProcessingDescription::PreProcessingDescription():
       "image geoheaders.")
     ("input-prefix-override",
      po::value(&global.input_prefix_override)->default_value(""),
-      "Override the input prefix with this value. Needed during parallel stereo.")
+      "Manually specify a different folder for input files. Needed during parallel stereo.")
     ("output-prefix-override",
      po::value(&global.output_prefix_override)->default_value(""),
       "Override the output prefix with this value. Needed during parallel stereo.")
