@@ -494,6 +494,15 @@ void rasterize_cloud(asp::OrthoRasterizerView& rasterizer,
     transform(1,2) -= 0.5 * transform(1,1);
     georef.set_transform(transform);
   }
+  // With --gdal-tap the rasterizer origin is the upper-left pixel edge, while a
+  // PixelAsPoint georef needs that pixel's center.
+  if (georef.pixel_interpretation() == vw::GeoReference::PixelAsPoint &&
+      rasterizer.m_gdal_tap) {
+    Matrix3x3 transform = georef.transform();
+    transform(0,2) += 0.5 * transform(0,0);
+    transform(1,2) += 0.5 * transform(1,1);
+    georef.set_transform(transform);
+  }
 
   // Do not round the DEM heights for small bodies
   if (georef.datum().semi_major_axis() <= asp::MIN_RADIUS_FOR_ROUNDING ||

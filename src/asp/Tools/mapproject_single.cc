@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2025, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -361,13 +361,15 @@ void calc_target_geom(// Inputs
   out_height = (int)round((cam_box.max().y() - cam_box.min().y()) / out_gsd)
                + endpointAdj;
 
-  // Set the geotransform. Pixel centers are at integer multiples of the grid
-  // size (PixelAsArea convention). The GDAL geotransform origin is the upper-left
-  // pixel edge, which is half a pixel before the first pixel center.
+  // Set the geotransform. Without --gdal-tap the box corners are pixel
+  // centers, and with it they are pixel edges. The VW origin is the upper-left
+  // pixel edge for PixelAsArea and that pixel's center for PixelAsPoint.
   double delta = 0.0;
-  if (target_georef.pixel_interpretation() == GeoReference::PixelAsArea &&
-      !opt.gdal_tap)
+  bool is_area = (target_georef.pixel_interpretation() == GeoReference::PixelAsArea);
+  if (is_area && !opt.gdal_tap)
     delta = 0.5 * out_gsd;
+  else if (!is_area && opt.gdal_tap)
+    delta = -0.5 * out_gsd;
 
   Matrix3x3 T = target_georef.transform();
   // Check polarity before overwriting T(0,0)

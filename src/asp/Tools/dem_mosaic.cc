@@ -1399,8 +1399,13 @@ void setupMosaicGeom(asp::DemMosaicOptions& opt,
     if (T(1, 1) >= 0)
       vw::vw_throw(vw::ArgumentErr()
                    << "The output grid size in y must be negative.\n");
-    T(0, 2) = mosaic_bbox.min().x();
-    T(1, 2) = mosaic_bbox.max().y();
+    // The VW origin is the upper-left pixel corner for a pixel-as-area georef
+    // and that pixel's center for a pixel-as-point one.
+    double h = 0.0;
+    if (mosaic_georef.pixel_interpretation() == vw::GeoReference::PixelAsPoint)
+      h = 0.5 * spacing;
+    T(0, 2) = mosaic_bbox.min().x() + h;
+    T(1, 2) = mosaic_bbox.max().y() - h;
     mosaic_georef.set_transform(T);
 
     // The corners of mosaic_bbox are the output pixel edges, so the size
