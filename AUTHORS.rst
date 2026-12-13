@@ -13,6 +13,9 @@ at the NASA Ames Research Center in Moffett Field, CA.
 
 **Contributors and Developers**
 
+This list names larger or ongoing contributions. Smaller fixes are credited
+in the release notes and the git history.
+
 - Zachary Moratto (NASA/Stinger-Ghaffarian Technologies, former ASP Lead Architect)
 - Michael J. Broxton (NASA/Carnegie Mellon University, former ASP Lead Architect
   and Project Lead, co-developer of the Vision Workbench)
@@ -37,15 +40,13 @@ at the NASA Ames Research Center in Moffett Field, CA.
 - Ian Saxton (UC San Diego)
 - Trey Smith (NASA, lead the Astrobee and ISAAC projects, that resulted in the rig calibrator,
   :numref:`rig_calibrator`)
-- `mstyer <https://github.com/mstyer>`_
-- `harguess <https://github.com/harguess>`_
+- Michael Styer (early bundle adjustment test tools)
+- Josh Harguess (early shape-from-shading work)
 - David Shean (University of Washington)
 - Ben Smith (University of Washington)
 - Andrew Annex (Johns Hopkins University)
-- Joachim Meyer (University of Washington)
 - Jay Laura (USGS)
 - Shashank Bhushan (University of Washington)
-- Garion Milazzo
 
 Acknowledgments
 ---------------
