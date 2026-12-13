@@ -683,16 +683,6 @@ namespace asp{
   OrthoRasterizerView::prerasterize_type
   OrthoRasterizerView::prerasterize(BBox2i const& bbox) const {
 
-    BBox2i outbox = bbox;
-
-    // bugfix, ensure we see enough beyond current tile
-    outbox.expand((int)ceil(std::max(m_search_radius_factor, 5.0)));
-
-    // Used to find which points to add are within range
-    BBox3 local_3d_bbox = pixel_to_point_bbox(outbox);
-
-    ImageView<double> d_buffer, weights;
-
     // Given a DEM grid point, search for cloud points within the
     // circular region of radius equal to grid size. As such, a
     // given cloud point may contribute to multiple DEM points, but
@@ -704,6 +694,15 @@ namespace asp{
       search_radius = std::max(m_spacing, m_default_spacing);
     else
       search_radius = m_spacing*m_search_radius_factor;
+    // Cover the effective search radius, including the default radius when
+    // the output DEM is finer than the estimated point spacing.
+    double radius_factor = m_search_radius_factor > 0.0 ?
+      m_search_radius_factor : search_radius / m_spacing;
+    BBox2i outbox = bbox;
+    outbox.expand((int)ceil(std::max(radius_factor, 5.0)));
+
+    BBox3 local_3d_bbox = pixel_to_point_bbox(outbox);
+    ImageView<double> d_buffer, weights;
     asp::Point2Grid point2grid(outbox.width(),
                                outbox.height(),
                                d_buffer, weights,
