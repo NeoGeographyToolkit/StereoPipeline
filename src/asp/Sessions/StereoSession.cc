@@ -27,6 +27,7 @@
 #include <asp/Sessions/CameraUtils.h>
 #include <asp/Sessions/StereoSessionFactory.h>
 #include <asp/Core/StereoSettings.h>
+#include <asp/Core/FileUtils.h>
 #include <asp/Camera/RPCModel.h>
 #include <asp/Camera/CsmModel.h>
 #include <asp/Core/AspStringUtils.h>
@@ -271,7 +272,7 @@ namespace asp {
     // Double check that we can read the DEM and that it has cartographic information.
     if (input_dem.empty() && !have_heights)
        vw_throw(ArgumentErr() << "StereoSession: An input DEM is required.");
-    if (!boost::filesystem::exists(input_dem) && !have_heights)
+    if (!asp::fileExists(input_dem) && !have_heights) // also accepts GDAL /vsi paths
       vw_throw(ArgumentErr() << "StereoSession: DEM '" << input_dem << "' does not exist.");
   }
 
