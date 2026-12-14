@@ -323,9 +323,11 @@ Misc:
   * The reader for DigitalGlobe/WorldView camera XML now handles the new
     namespaced Vantor/Maxar ISD metadata, with ``lv1b:`` and ``isdc:`` tag
     prefixes (:numref:`dg_tutorial`).
-  * ``pc_align``, ``n_align``, and ``point2dem`` now accept GDAL virtual file
-    system paths, such as ``/vsicurl/``, ``/vsizip/``, etc., so a cloud or DEM
-    can be read without fully fetching or extracting it (:numref:`pc_align`).
+  * ``pc_align``, ``n_align``, ``point2dem``, ``stereo``, and
+    ``parallel_stereo`` now accept GDAL virtual file system paths, such as
+    ``/vsicurl/``, ``/vsis3/``, ``/vsizip/``, etc., so an input image, cloud, or
+    DEM can be read without fully fetching or extracting it
+    (:numref:`vsi_paths`).
   * Removed the built-in multiview mode of ``stereo`` and ``parallel_stereo``
     (passing more than two images at once). Use ``multi_stereo`` instead
     (:numref:`multi_stereo`).
