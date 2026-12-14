@@ -184,6 +184,8 @@ sfs_blend (:numref:`sfs_blend`):
 point2dem (:numref:`point2dem`):
   * Fixed a bug that could produce an enormous output DEM extent (and a
     "size too large" error) when reading a projected TIF or PCD point cloud.
+  * Fixed inconsistent DEM values near tile boundaries when using the default
+    search radius on fine output grids (contributed by Johnny Kao).
 
 point2las (:numref:`point2las`):
   * Sped up by about 3x for large point clouds, via multithreading and other
