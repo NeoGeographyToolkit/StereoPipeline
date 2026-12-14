@@ -15,17 +15,16 @@
 //  limitations under the License.
 // __END_LICENSE__
 
-// Interface with PCL.
+// Write point clouds in the binary PCD and PLY formats PCL wrote.
 
 #include <vw/Image/ImageViewRef.h>
 #include <vw/FileIO/FileUtils.h>
 #include <asp/PclIO/PclIO.h>
+#include <asp/PclIO/PointCloudWriter.h>
 
 #include <boost/filesystem.hpp>
 #include <boost/algorithm/string.hpp>
 
-#include <pcl/io/pcd_io.h>
-#include <pcl/io/ply_io.h>
 
 namespace fs = boost::filesystem;
 
@@ -50,63 +49,51 @@ void writeCloud(vw::ImageViewRef<vw::Vector<double, 4>> cloud,
   bool write_ply = (ext == ".ply");
   if (write_ply) {
 
-    // Write ply 
-    pcl::PointCloud<pcl::PointXYZI> pc;
-      
-    pc.width = std::int64_t(cloud.cols()) * std::int64_t(cloud.rows());  // avoid int overflow
-    pc.height = 1;
-    pc.points.resize(size_t(cloud.cols()) * cloud.rows()); // 64-bit, avoid overflow
-      
-    std::int64_t count = 0;
+    // Write ply
+    std::vector<asp::PointXYZI> pc;
+    pc.reserve(size_t(cloud.cols()) * cloud.rows()); // 64-bit, avoid overflow
+
     for (std::int64_t col = 0; col < cloud.cols(); col++) {
       for (std::int64_t row = 0; row < cloud.rows(); row++) {
         vw::Vector<double, 4> const& Q = cloud(col, row); // alias
         if (subvector(Q, 0, 3) != vw::Vector3() && weight(col, row) > 0) {
-          pc.points[count].x         = Q[0];
-          pc.points[count].y         = Q[1];
-          pc.points[count].z         = Q[2];
-          pc.points[count].intensity = out_texture(col, row);  // intensity
-          count++;
+          asp::PointXYZI P;
+          P.x         = Q[0];
+          P.y         = Q[1];
+          P.z         = Q[2];
+          P.intensity = out_texture(col, row);  // intensity
+          pc.push_back(P);
         }
       }
     }
 
-    pc.width = count;
-    pc.points.resize(size_t(count));
-
-    pcl::io::savePLYFileBinary(cloud_file, pc);
+    asp::writePlyBinary(cloud_file, pc);
 
   } else {
         
     // Write pcd
-    pcl::PointCloud<pcl::PointNormal> pc;
+    std::vector<asp::PointNormalXYZ> pc;
+    pc.reserve(size_t(cloud.cols()) * cloud.rows()); // 64-bit, avoid overflow
 
-    pc.width = std::int64_t(cloud.cols()) * std::int64_t(cloud.rows());
-    pc.height = 1;
-    pc.points.resize(size_t(cloud.cols()) * cloud.rows()); // 64-bit, avoid overflow
-      
-    std::int64_t count = 0;
     for (std::int64_t col = 0; col < cloud.cols(); col++) {
       for (std::int64_t row = 0; row < cloud.rows(); row++) {
         vw::Vector<double, 4> const& Q = cloud(col, row); // alias
         if (subvector(Q, 0, 3) != vw::Vector3() && weight(col, row) > 0) {
-          pc.points[count].x         = Q[0];
-          pc.points[count].y         = Q[1];
-          pc.points[count].z         = Q[2];
+          asp::PointNormalXYZ P;
+          P.x         = Q[0];
+          P.y         = Q[1];
+          P.z         = Q[2];
           // As expected by VoxBlox
-          pc.points[count].normal_x  = out_texture(col, row);  // intensity
-          pc.points[count].normal_y  = weight(col, row); // weight
-          pc.points[count].normal_z  = Q[3]; // intersection error
-          pc.points[count].curvature = 0;  // ensure initialization
-          count++;
+          P.normal_x  = out_texture(col, row);  // intensity
+          P.normal_y  = weight(col, row); // weight
+          P.normal_z  = Q[3]; // intersection error
+          P.curvature = 0;  // ensure initialization
+          pc.push_back(P);
         }
       }
     }
 
-    pc.width = count;
-    pc.points.resize(size_t(count));
-
-    pcl::io::savePCDFileBinary(cloud_file, pc);
+    asp::writePcdBinary(cloud_file, pc.size(), 1, pc);
   }
   
   return;

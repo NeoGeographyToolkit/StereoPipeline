@@ -96,19 +96,12 @@ def get_num_cpus():
 def checkIfToolExists(toolName):
     """Returns true if the system knows about the utility with this name (it is on the PATH)."""
 
-    # Look for the tool using the 'which' command
-    cmd = ['which', toolName]
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                         universal_newlines=True)
-    translateOut, err = p.communicate()
-
-    # Check if that command failed to find the file
-    failString = 'no ' + toolName + ' in ('
-    if translateOut.find(failString) >= 0:
+    # Look for the tool on the PATH. (Do not shell out to 'which': minimal
+    # images, such as the AWS Lambda runtimes, do not have it.)
+    if shutil.which(toolName) is None:
         raise Exception('Missing required executable "' + toolName + \
                         '", please add it to your PATH.')
-    else:
-        return True
+    return True
 
 # Find if a program is in the path. Some ASP tools are in libexec, hence the
 # option lookInLibexec.

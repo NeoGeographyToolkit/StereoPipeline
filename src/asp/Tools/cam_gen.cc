@@ -1023,12 +1023,14 @@ void savePinhole(Options const& opt,
       // Keep the exact pose, focal length, and optical center, then replace the
       // distortion with the requested type (zero-initialized) and refit only it,
       // with the pose held fixed. 
-      IsisCameraModel const* isis_frame = NULL;
 #if defined(ASP_HAVE_PKG_ISIS) && ASP_HAVE_PKG_ISIS == 1
-      isis_frame = dynamic_cast<IsisCameraModel const*>
+      IsisCameraModel const* isis_frame = dynamic_cast<IsisCameraModel const*>
         (vw::unadjusted_model(input_camera_ptr.get()));
+#else
+      void const* isis_frame = NULL; // no ISIS in this build
 #endif
       if (isis_frame != NULL) {
+#if defined(ASP_HAVE_PKG_ISIS) && ASP_HAVE_PKG_ISIS == 1
         Vector2 ctr_pix(width / 2.0, height / 2.0);
         Vector2 oc = isis_frame->optical_center();
         csm.createFrameModel(width, height, oc[0], oc[1],
@@ -1039,6 +1041,7 @@ void savePinhole(Options const& opt,
                              input_camera_ptr->camera_pose(ctr_pix).rotation_matrix(),
                              "", std::vector<double>(),
                              ephem_time, sun_pos, serial_number, target_name);
+#endif // ASP_HAVE_PKG_ISIS
       } else {
         csm.load_model(opt.input_camera);
       }
