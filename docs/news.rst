@@ -328,6 +328,10 @@ Misc:
     ``/vsicurl/``, ``/vsis3/``, ``/vsizip/``, etc., so an input image, cloud, or
     DEM can be read without fully fetching or extracting it
     (:numref:`vsi_paths`).
+  * ASP no longer depends on PCL directly. It writes the ``.pcd`` and ``.ply``
+    files of ``pc_filter`` and ``rig_calibrator`` itself, with the same
+    output as before. A build with ``USE_ISIS=OFF`` works again, and the
+    ``ASP_STEREO_ONLY`` CMake option builds only the stereo tools.
   * Removed the built-in multiview mode of ``stereo`` and ``parallel_stereo``
     (passing more than two images at once). Use ``multi_stereo`` instead
     (:numref:`multi_stereo`).

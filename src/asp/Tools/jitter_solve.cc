@@ -32,7 +32,7 @@
 #include <asp/Camera/BundleAdjustCamera.h>
 #include <asp/Camera/BundleAdjustGcp.h>
 #include <asp/Camera/BundleAdjustOutliers.h>
-#include <asp/asp_config.h> // defines ASP_HAVE_PKG_ISIS
+#include <asp/asp_config.h>
 #include <asp/IsisIO/BundleAdjustIsis.h>
 #include <asp/Camera/JitterSolveCostFuns.h>
 #include <asp/Camera/JitterSolveUtils.h>

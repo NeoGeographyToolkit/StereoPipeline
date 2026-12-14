@@ -25,7 +25,7 @@
 #include <asp/Camera/BundleAdjustGcp.h>
 #include <asp/Camera/BundleAdjustResiduals.h>
 #include <asp/Camera/BundleAdjustOutliers.h>
-#include <asp/asp_config.h> // defines ASP_HAVE_PKG_ISIS
+#include <asp/asp_config.h>
 #include <asp/IsisIO/BundleAdjustIsis.h>
 #include <asp/Camera/BundleAdjustEigen.h>
 #include <asp/Camera/BaseCostFuns.h>

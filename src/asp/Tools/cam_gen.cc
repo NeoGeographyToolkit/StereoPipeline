@@ -36,7 +36,7 @@
 #include <asp/Core/PointUtils.h>
 #include <asp/Core/EigenUtils.h>
 
-#include <asp/asp_config.h> // defines ASP_HAVE_PKG_ISIS
+#include <asp/asp_config.h>
 #if defined(ASP_HAVE_PKG_ISIS) && ASP_HAVE_PKG_ISIS == 1
 #include <asp/IsisIO/IsisCameraModel.h>
 #endif // ASP_HAVE_PKG_ISIS
