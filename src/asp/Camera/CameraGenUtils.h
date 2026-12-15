@@ -35,6 +35,7 @@ namespace vw {
   class CameraModel;
   class GeoReference;
   class Datum;
+  class OpticalBarModel;
 }
 
 namespace asp {
@@ -105,7 +106,8 @@ void cornersToGroundXyz(std::vector<double> const& lon_lat_values,
 /// "pinhole", use the intrinsics passed in, or read them from a sample file
 /// (.tsai, or a CSM .json whose intrinsics are read back through the in-out
 /// parameters). For "opticalbar", read the sample optical bar camera and set its
-/// image size and optical center.
+/// image size and optical center. The optical center is in the units of the pixel
+/// pitch. If not set, use the image center.
 void manufactureCam(std::string const& camera_type,
                     std::string const& sample_file,
                     int wid, int hgt,
@@ -115,6 +117,17 @@ void manufactureCam(std::string const& camera_type,
                     std::vector<double> & distortion,
                     std::string & distortion_type,
                     boost::shared_ptr<vw::CameraModel> & out_cam);
+
+// Set the design motion of an optical bar camera of a known system (kh9, kh4b, kh4a),
+// given which camera it is (forward or aft). The focal length and motion
+// compensation factor come from the preset. The velocity has the length of the
+// sweep displacement, P * c * h / cos^2(tilt), with P the imaged pan angle and h the
+// height above the datum, and points along the ground track, found from the bar axis
+// and Earth rotation. The camera center, fitted without motion, becomes the center
+// at mid-scan.
+void applyOpticalBarPreset(std::string const& preset, std::string const& camera_side,
+                           vw::Datum const& datum,
+                           vw::OpticalBarModel & cam);
 
 } // end namespace asp
 

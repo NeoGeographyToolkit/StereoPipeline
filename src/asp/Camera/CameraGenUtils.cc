@@ -45,6 +45,7 @@
 
 #include <cmath>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <algorithm>
 
@@ -93,10 +94,13 @@ void manufactureCam(std::string const& camera_type,
   if (camera_type == "opticalbar") {
     boost::shared_ptr<vw::OpticalBarModel> opticalbar_cam =
       boost::make_shared<vw::OpticalBarModel>(sample_file);
-    // Make sure the image size matches the input image file.
-    // TODO(oalexan1): This looks fishy if the pitch is not 1.
+    // Make sure the image size matches the input image file. The model keeps the
+    // optical center in pixels, while the user sets it in pixel pitch units.
     opticalbar_cam->set_image_size(Vector2i(wid, hgt));
-    opticalbar_cam->set_optical_center(Vector2(wid/2.0, hgt/2.0));
+    Vector2 ctr(wid/2.0, hgt/2.0);
+    if (!std::isnan(optical_center[0]) && !std::isnan(optical_center[1]))
+      ctr = elem_quot(optical_center, opticalbar_cam->get_pixel_size());
+    opticalbar_cam->set_optical_center(ctr);
     out_cam = opticalbar_cam;
   } else if (camera_type == "pinhole") { // csm frame comes here too
 
@@ -481,6 +485,99 @@ void setupCsmDistortion(std::string const& camera_type,
                << "distortion, got: " << distortion.size() << ".\n");
   }
 
+}
+
+// Design values of an optical bar system
+struct OpticalBarPreset {
+  double focal_length; // meters
+  double mcf;          // magnitude of the motion compensation factor
+  double vel_const;    // constant in the sweep displacement, 0 if not known
+  double tilt_deg;     // tilt in the sweep displacement formula
+};
+
+void applyOpticalBarPreset(std::string const& preset, std::string const& camera_side,
+                           vw::Datum const& datum,
+                           vw::OpticalBarModel & cam) {
+
+  std::map<std::string, OpticalBarPreset> presets;
+  presets["kh9"]  = OpticalBarPreset{1.524,  0.0154, 0.0154,  10.0};
+  presets["kh4b"] = OpticalBarPreset{0.6096, 0.0,    0.01321, 15.23};
+  presets["kh4a"] = OpticalBarPreset{0.6096, 0.014,  0.0,     15.0};
+  auto it = presets.find(preset);
+  if (it == presets.end())
+    vw_throw(ArgumentErr() << "Unknown optical bar preset: " << preset
+             << ". Use kh9, kh4b, or kh4a.\n");
+  OpticalBarPreset const& p = it->second; // alias
+  if (camera_side != "forward" && camera_side != "aft")
+    vw_throw(ArgumentErr() << "The optical bar camera must be forward or aft.\n");
+  bool forward = (camera_side == "forward");
+
+  if (!cam.get_have_velocity_vec())
+    vw_throw(ArgumentErr() << "An optical bar preset needs a sample file with a "
+             << "velocity line, such as: velocity = 0 0 0.\n");
+  // The presets are Earth systems. Use the WGS84 rotation rate and gravity.
+  if (std::abs(datum.semi_major_axis() - 6378137.0) > 1000.0)
+    vw_throw(ArgumentErr() << "Optical bar presets need an Earth datum.\n");
+  double omega = 7.2921150e-5, gm = 3.986004418e14;
+
+  // The preset focal length, in the units of the sample file (meters or mm)
+  double f = cam.get_focal_length();
+  double scale = 0.0;
+  if (std::abs(f / p.focal_length - 1.0) < 0.05)
+    scale = 1.0;
+  else if (std::abs(f / (1000.0 * p.focal_length) - 1.0) < 0.05)
+    scale = 1000.0;
+  else
+    vw_throw(ArgumentErr() << "The focal length in the sample file, " << f
+             << ", is not that of the " << preset << " preset, " << p.focal_length
+             << " meters, in meters or millimeters.\n");
+  f = scale * p.focal_length;
+  cam.set_focal_length(f);
+
+  // Imaged pan angle and height above the datum
+  double pan = cam.get_image_size()[0] * cam.get_pixel_size()[0] / f;
+  Vector3 ctr = cam.camera_center();
+  double height = datum.cartesian_to_geodetic(ctr)[2];
+
+  // Along-track direction. The bar axis is the camera y axis. Its horizontal
+  // part, with the sign that makes a forward camera look ahead, is the direction
+  // of flight in inertial space. Removing Earth rotation gives the ground track.
+  Matrix3x3 rot = cam.camera_pose().rotation_matrix();
+  Vector3 up = normalize(ctr);
+  Vector3 y = select_col(rot, 1), z = select_col(rot, 2);
+  Vector3 yh = y - dot_prod(y, up) * up;
+  Vector3 zh = z - dot_prod(z, up) * up;
+  if (norm_2(yh) < 1e-6 || std::abs(dot_prod(normalize(yh), zh)) < 1e-6)
+    vw_throw(ArgumentErr() << "Cannot find the direction of flight from the "
+             << "camera orientation.\n");
+  yh = normalize(yh);
+  double sign = (dot_prod(yh, zh) > 0) ? 1.0 : -1.0;
+  if (!forward)
+    sign = -sign;
+  Vector3 orbit_vel = std::sqrt(gm / norm_2(ctr)) * sign * yh;
+  Vector3 earth_vel = cross_prod(Vector3(0, 0, omega), ctr);
+  Vector3 dir = normalize(orbit_vel - earth_vel);
+
+  // Sweep displacement, in meters per normalized scan
+  double cos_tilt = std::cos(p.tilt_deg * M_PI / 180.0);
+  double len = pan * p.vel_const * height / (cos_tilt * cos_tilt);
+  Vector3 vel = len * dir;
+  double mcf = forward ? -p.mcf : p.mcf;
+
+  cam.set_velocity(vel);
+  cam.set_motion_compensation(mcf);
+  cam.set_camera_center(ctr - 0.5 * vel); // the fitted center is at mid-scan
+  cam.set_speed(0.0);
+  cam.set_forward_tilt(0.0);
+
+  vw_out() << "Optical bar preset " << preset << ", " << camera_side
+           << " camera: focal length " << f << ", pan angle "
+           << pan * 180.0 / M_PI << " degrees, height " << height
+           << " m, velocity " << vel << " (length " << len
+           << "), motion compensation factor " << mcf << ".\n";
+  if (p.vel_const == 0.0)
+    vw_out() << "The " << preset << " preset has no design velocity. It is set "
+             << "to zero.\n";
 }
 
 } // end namespace asp

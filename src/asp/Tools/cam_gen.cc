@@ -80,7 +80,7 @@ struct Options : public vw::GdalWriteOptions {
     distortion_str, distortion_type, refine_intrinsics, extrinsics_file,
     camera_position_uncertainty_str,
     vendor, intrinsics_file, image_list, output_dir, proj_str,
-    linescan_intrinsics_from;
+    linescan_intrinsics_from, optical_bar_preset, optical_bar_camera;
   double focal_length, pixel_pitch, gcp_std, height_above_datum,
     cam_height, cam_weight, cam_ctr_weight;
   Vector2 optical_center, camera_position_uncertainty;
@@ -126,9 +126,16 @@ void handleArguments(int argc, char *argv[], Options& opt) {
     ("focal-length", po::value(&opt.focal_length)->default_value(0),
      "The camera focal length.")
     ("optical-center", po::value(&opt.optical_center)->default_value(Vector2(nan, nan),"NaN NaN"),
-     "The camera optical center (horizontal and vertical components). If not specified for "
-     "pinhole cameras, it will be set to image center (half of image dimensions) times the "
-     "pixel pitch. The optical bar camera always uses the image center.")
+     "The camera optical center (horizontal and vertical components). If not specified, "
+     "it will be set to image center (half of image dimensions) times the pixel pitch. "
+     "For an optical bar camera, this can be set together with --sample-file.")
+    ("optical-bar-preset", po::value(&opt.optical_bar_preset)->default_value(""),
+     "Write the design motion of an optical bar camera of this system: kh9, kh4b, or "
+     "kh4a. This sets the focal length, motion compensation factor, and velocity, "
+     "and makes the camera center the one at mid-scan. Needs "
+     "--optical-bar-camera.")
+    ("optical-bar-camera", po::value(&opt.optical_bar_camera)->default_value(""),
+     "With --optical-bar-preset, the camera of the system: forward or aft.")
     ("pixel-pitch", po::value(&opt.pixel_pitch)->default_value(0),
       "The camera pixel pitch, that is, the width of a pixel. It can be in millimeters, "
       "and then the focal length and optical center must be in millimeters as well. "
@@ -537,7 +544,8 @@ void handleArguments(int argc, char *argv[], Options& opt) {
   }
 
   if (opt.sample_file != "" &&
-      (!vm["focal-length"].defaulted() || !vm["optical-center"].defaulted() ||
+      (!vm["focal-length"].defaulted() ||
+       (!vm["optical-center"].defaulted() && opt.camera_type != "opticalbar") ||
         !vm["distortion"].defaulted()))
     vw::vw_throw(vw::ArgumentErr() << "Cannot specify both a sample file and "
               << "focal length, optical center, or distortion.\n");
@@ -549,6 +557,15 @@ void handleArguments(int argc, char *argv[], Options& opt) {
   if (opt.camera_type == "opticalbar" && !vm["pixel-pitch"].defaulted())
     vw_throw(ArgumentErr() << "The pixel pitch is read from the sample file for "
              << "optical bar cameras and cannot be set separately.\n");
+
+  if (opt.optical_bar_preset != "" || opt.optical_bar_camera != "") {
+    if (opt.camera_type != "opticalbar")
+      vw_throw(ArgumentErr() << "The options --optical-bar-preset and "
+               << "--optical-bar-camera need --camera-type opticalbar.\n");
+    if (opt.optical_bar_preset == "" || opt.optical_bar_camera == "")
+      vw_throw(ArgumentErr() << "Set both --optical-bar-preset and "
+               << "--optical-bar-camera.\n");
+  }
 
   if (opt.parse_ecef && opt.camera_type == "opticalbar")
     vw_throw(ArgumentErr() << "Cannot parse ECI/ECEF data for an optical bar camera.\n");
@@ -1210,6 +1227,9 @@ int main(int argc, char * argv[]) {
     }
 
     if (opt.camera_type == "opticalbar") {
+        if (opt.optical_bar_preset != "")
+          asp::applyOpticalBarPreset(opt.optical_bar_preset, opt.optical_bar_camera,
+                                     geo.datum(), *((vw::OpticalBarModel*)out_cam.get()));
         vw::Vector3 llh
          = geo.datum().cartesian_to_geodetic(out_cam->camera_center(Vector2()));
         vw_out() << "Output camera center lon, lat, and height above datum: "
