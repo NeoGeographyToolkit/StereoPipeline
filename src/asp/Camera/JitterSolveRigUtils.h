@@ -124,11 +124,47 @@ void updateRig(std::vector<double> const& ref_to_curr_sensor_vec,
 
 // The reference-sensor camera to use for camera icam at the given time: among
 // those in the same rig group whose pose time span contains the time, the one
-// whose middle time is closest. If there is none, the default ref_cam_index.
-// A non-reference camera may span the times of several reference cameras.
+// whose middle time is closest. If there is none, the one whose pose time span
+// is nearest. A non-reference camera may span the times of several reference
+// cameras.
 int refCamForTime(rig::RigSet const& rig,
                   std::vector<RigCamInfo> const& rig_cam_info,
                   int icam, double time);
+
+// The distance in time from the given time to the nearest pose time span of a
+// reference-sensor camera in the rig group of camera icam, or 0 if covered.
+double refCoverageGap(rig::RigSet const& rig,
+                      std::vector<RigCamInfo> const& rig_cam_info,
+                      int icam, double time);
+
+// A non-reference linescan image can be used if the reference-sensor cameras
+// cover the times of all its lines, and its first and last pose samples are
+// within bracket_len of the covered times. Return also the uncovered line times,
+// if any, and the largest extrapolation of the pose samples.
+bool rigTimesUsable(rig::RigSet const& rig,
+                    std::vector<RigCamInfo> const& rig_cam_info,
+                    int icam, double line_t0, double line_t1,
+                    double sample_t0, double sample_t1,
+                    double bracket_len, int num_samples,
+                    // Outputs
+                    double & beg_gap, double & end_gap, double & max_extrap);
+
+// First pass at collecting info about relationships between cameras and the rig
+void populateInitRigCamInfo(rig::RigSet const& rig,
+                            std::vector<std::string> const& image_files,
+                            std::vector<std::string> const& camera_files,
+                            std::vector<asp::CsmModel*> const& csm_models,
+                            // Outputs
+                            std::vector<RigCamInfo> & rig_cam_info);
+
+// Find the non-reference linescan images that cannot be used with the rig, per
+// rigTimesUsable(), and print a warning for each.
+void findRigImagesToDrop(rig::RigSet const& rig,
+                         std::vector<asp::CsmModel*> const& csm_models,
+                         std::vector<RigCamInfo> const& rig_cam_info,
+                         double bracket_len,
+                         // Outputs
+                         std::vector<int> & drop_indices);
 
 // Check num_samples times from t0 to t1 for camera icam. Return true if some are
 // not in the pose time span of any reference-sensor camera of its rig group, with

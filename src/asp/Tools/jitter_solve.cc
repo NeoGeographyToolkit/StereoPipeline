@@ -120,6 +120,7 @@ struct Options: public asp::BaBaseOptions {
   std::string orbit_curve_uncertainty_str;
   vw::Vector2 orbit_curve_uncertainty;
   double orbit_continuity_uncertainty;
+  double bracket_len;
 };
 
 void handle_arguments(int argc, char *argv[], Options& opt, rig::RigSet & rig) {
@@ -433,6 +434,11 @@ void handle_arguments(int argc, char *argv[], Options& opt, rig::RigSet & rig) {
       po::bool_switch(&opt.fix_rig_rotations)->default_value(false)->implicit_value(true),
      "Fix the rotation component of the transforms between the sensors on a "
      "rig.")
+    ("bracket-len", po::value(&opt.bracket_len)->default_value(0.6, "0.6"),
+     "With a rig, the pose samples of a non-reference linescan camera past its first "
+     "and last image lines may be linearly extrapolated from the reference-sensor "
+     "cameras up to this many seconds. Otherwise the image is not used. Lower this "
+     "for high-resolution sensors.")
     ("use-initial-rig-transforms",
      po::bool_switch(&opt.use_initial_rig_transforms)->default_value(false)->implicit_value(true),
      "Use the transforms between the sensors (ref_to_sensor_transform) of the rig "
@@ -912,6 +918,9 @@ void handle_arguments(int argc, char *argv[], Options& opt, rig::RigSet & rig) {
     if (opt.roll_weight > 0 || opt.yaw_weight > 0)
       vw::vw_throw(vw::ArgumentErr() << "Cannot use the roll/yaw constraint with a rig.\n");
   }
+
+  if (opt.bracket_len < 0)
+    vw_throw(ArgumentErr() << "The value of --bracket-len must be non-negative.\n");
 
   if (!have_rig &&
       (opt.use_initial_rig_transforms || opt.fix_rig_translations || opt.fix_rig_rotations))
@@ -1629,6 +1638,51 @@ void jitterSolvePass(int                                 pass,
 
 } // end jitterSolvePass
 
+// With a rig, remove the non-reference linescan images whose acquisition times are
+// not covered by the reference-sensor cameras, with a warning for each.
+void dropRigImagesNotCovered(rig::RigSet const& rig, Options & opt,
+                             std::vector<asp::CsmModel*> & csm_models) {
+
+  std::vector<RigCamInfo> rig_cam_info;
+  populateInitRigCamInfo(rig, opt.image_files, opt.camera_files, csm_models,
+                         rig_cam_info);
+  std::vector<int> drop_indices;
+  findRigImagesToDrop(rig, csm_models, rig_cam_info, opt.bracket_len, drop_indices);
+  if (drop_indices.empty())
+    return;
+
+  std::set<int> drop(drop_indices.begin(), drop_indices.end());
+  std::vector<std::string> image_files, camera_files;
+  std::vector<vw::CamPtr> camera_models;
+  std::vector<asp::CsmModel*> kept_csm_models;
+  std::map<int, int> cam2group;
+  int num_non_ref = 0;
+  for (size_t icam = 0; icam < opt.image_files.size(); icam++) {
+    if (drop.find(icam) != drop.end())
+      continue;
+    auto it = opt.cam2group.find(icam);
+    if (it != opt.cam2group.end())
+      cam2group[image_files.size()] = it->second;
+    if (!rig.isRefSensor(rig_cam_info[icam].sensor_id))
+      num_non_ref++;
+    image_files.push_back(opt.image_files[icam]);
+    camera_files.push_back(opt.camera_files[icam]);
+    camera_models.push_back(opt.camera_models[icam]);
+    kept_csm_models.push_back(csm_models[icam]);
+  }
+  if (num_non_ref == 0)
+    vw_throw(ArgumentErr() << "With --rig-config, no image of a non-reference "
+             << "sensor is covered in time by the reference-sensor cameras.\n");
+
+  vw_out() << "Using " << image_files.size() << " out of " << opt.image_files.size()
+           << " images.\n";
+  opt.image_files   = image_files;
+  opt.camera_files  = camera_files;
+  opt.camera_models = camera_models;
+  opt.cam2group     = cam2group;
+  csm_models        = kept_csm_models;
+}
+
 void run_jitter_solve(int argc, char* argv[]) {
 
   // Parse arguments and perform validation
@@ -1671,6 +1725,8 @@ void run_jitter_solve(int argc, char* argv[]) {
   // TODO(oalexan1): Must check that there exist images for all rig sensors, and
   // there are no images without a rig. Otherwise the results are quietly bad.
   bool have_rig = (opt.rig_config != "");
+  if (have_rig)
+    dropRigImagesNotCovered(rig, opt, csm_models);
   std::vector<RigCamInfo> rig_cam_info;
   std::vector<double> ref_to_curr_sensor_vec;
   TimestampMap timestamp_map;

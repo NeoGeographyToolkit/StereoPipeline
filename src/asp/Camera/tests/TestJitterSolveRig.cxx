@@ -61,7 +61,8 @@ TEST(JitterSolveRig, RefCamForTime) {
   EXPECT_EQ(asp::refCamForTime(rig, info, 2, 9.4), 0);  // both, nadir 1 is closer
   EXPECT_EQ(asp::refCamForTime(rig, info, 2, 9.6), 1);  // both, nadir 2 is closer
   EXPECT_EQ(asp::refCamForTime(rig, info, 2, 15.0), 1); // only nadir 2 covers it
-  EXPECT_EQ(asp::refCamForTime(rig, info, 2, 30.0), 0); // none, the default
+  EXPECT_EQ(asp::refCamForTime(rig, info, 2, 30.0), 1); // none, the nearest span
+  EXPECT_EQ(asp::refCamForTime(rig, info, 2, -1.0), 0); // none, the nearest span
   // A reference camera is its own reference, even where another one is closer
   EXPECT_EQ(asp::refCamForTime(rig, info, 0, 9.9), 0);
   EXPECT_EQ(asp::refCamForTime(rig, info, 1, 9.1), 1);
@@ -115,4 +116,55 @@ TEST(JitterSolveRig, UncoveredTimeSpan) {
   EXPECT_TRUE(asp::uncoveredTimeSpan(rig, info, 2, 6.0, 16.0, num, beg, end));
   EXPECT_NEAR(beg, 10.2, 1e-10);
   EXPECT_NEAR(end, 16.0, 1e-10);
+}
+
+// A back image is usable only if its lines are covered by the reference (nadir)
+// images, and its pose samples past the lines are within the bracket length.
+TEST(JitterSolveRig, RigTimesUsable) {
+  rig::RigSet rig;
+  rig.cam_set = {{"nadir", "back"}};
+  rig.cam_names = {"nadir", "back"};
+
+  std::vector<asp::RigCamInfo> info(3);
+  // Nadir 1, times 0 to 10, and nadir 2, times 9 to 19
+  info[0].sensor_id = 0;
+  info[0].rig_group = "strip";
+  info[0].beg_pose_time = 0.0;
+  info[0].end_pose_time = 10.0;
+  info[1].sensor_id = 0;
+  info[1].rig_group = "strip";
+  info[1].beg_pose_time = 9.0;
+  info[1].end_pose_time = 19.0;
+  // Back
+  info[2].sensor_id = 1;
+  info[2].rig_group = "strip";
+
+  double beg = 0.0, end = 0.0, extrap = 0.0;
+  int num = 51;
+  double bracket_len = 0.6;
+
+  // Lines and samples covered
+  EXPECT_TRUE(asp::rigTimesUsable(rig, info, 2, 6.0, 16.0, 5.5, 16.5, bracket_len,
+                                  num, beg, end, extrap));
+  EXPECT_NEAR(extrap, 0.0, 1e-10);
+
+  // Lines covered, samples 0.4 past the last nadir image, within the bracket
+  EXPECT_TRUE(asp::rigTimesUsable(rig, info, 2, 8.0, 18.5, 7.5, 19.4, bracket_len,
+                                  num, beg, end, extrap));
+  EXPECT_NEAR(extrap, 0.4, 1e-10);
+
+  // Lines covered, samples 1 past the last nadir image, beyond the bracket
+  EXPECT_FALSE(asp::rigTimesUsable(rig, info, 2, 8.0, 18.5, 7.5, 20.0, bracket_len,
+                                   num, beg, end, extrap));
+  EXPECT_NEAR(extrap, 1.0, 1e-10);
+
+  // Lines past the last nadir image. No allowance for lines.
+  EXPECT_FALSE(asp::rigTimesUsable(rig, info, 2, 9.0, 19.2, 8.5, 19.3, bracket_len,
+                                   num, beg, end, extrap));
+  EXPECT_GT(end, 19.0);
+
+  // The distance to the nearest nadir span
+  EXPECT_NEAR(asp::refCoverageGap(rig, info, 2, 12.0), 0.0, 1e-10);
+  EXPECT_NEAR(asp::refCoverageGap(rig, info, 2, 21.0), 2.0, 1e-10);
+  EXPECT_NEAR(asp::refCoverageGap(rig, info, 2, -0.5), 0.5, 1e-10);
 }
