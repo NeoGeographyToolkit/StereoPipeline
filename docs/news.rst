@@ -152,6 +152,13 @@ jitter_solve (:numref:`jitter_solve`):
     per orbital group (:numref:`jitter_orbit`).
   * Added ``--orbit-curve-uncertainty``, to keep the orbit curve of each orbital
     group near its initial fit (:numref:`jitter_orbit`).
+  * Added ``--orbit-continuity-uncertainty``, to keep consecutive cameras of an
+    orbital group in agreement where their times overlap (:numref:`jitter_orbit`).
+  * Orbital groups can be used with a rig, for the reference-sensor images
+    (:numref:`jitter_orbit`).
+  * With a rig, a linescan image may span the times of several consecutive
+    reference-sensor images. The one covering each time is used
+    (:numref:`jitter_rig`).
   * Added ``--heights-from-dem-list``, to constrain the triangulated points
     against several sites.
   * The ``--anchor-weight`` option is deprecated in favor of
@@ -217,6 +224,9 @@ cam_gen (:numref:`cam_gen`):
     (:numref:`cam_gen_linescan_crop`).
   * Added ``--linescan-intrinsics-from``, to give a linescan camera the intrinsics
     of another camera of the same sensor (:numref:`cam_gen_linescan_intrinsics`).
+  * Added ``--optical-bar-preset``, to write the design motion of a KH-9, KH-4B,
+    or KH-4A optical bar camera. The optical center of such a camera can be set
+    (:numref:`cam_gen_opticalbar`).
 
 sparse_disp (:numref:`sparse_disp`):
   * Added the ability to produce subpixel-level match files (parabola subpixel)
