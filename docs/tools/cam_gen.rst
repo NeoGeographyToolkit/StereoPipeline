@@ -420,6 +420,8 @@ A warning is printed when it is over half a pixel.
 This can be validated with ``cam_test`` (:numref:`cam_test`), comparing the input
 and produced cameras.
 
+An example of using this for ASTER cameras on a rig is in :numref:`aster_rig`.
+
 .. _opticalbar2csm:
 
 Fit CSM to Optical Bar

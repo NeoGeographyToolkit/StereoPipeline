@@ -159,6 +159,10 @@ jitter_solve (:numref:`jitter_solve`):
   * With a rig, a linescan image may span the times of several consecutive
     reference-sensor images. The one covering each time is used
     (:numref:`jitter_rig`).
+  * With a rig, a linescan image not covered in time by the reference sensor is
+    not used, with a warning. Added ``--bracket-len`` (:numref:`jitter_rig`).
+  * Added an example of modeling ASTER as a rig, for a strip of 20 scenes
+    (:numref:`aster_rig`).
   * Added ``--heights-from-dem-list``, to constrain the triangulated points
     against several sites.
   * The ``--anchor-weight`` option is deprecated in favor of

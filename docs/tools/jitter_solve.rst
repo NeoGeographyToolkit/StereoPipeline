@@ -1430,6 +1430,9 @@ of 4,000 - 5,000 pixels along each dimension.
 
 See :numref:`jitter_limitations` regarding limitations of this program.
 
+For a strip of consecutive scenes, with the nadir and backward cameras tied by a
+rig, see :numref:`aster_rig`.
+
 Setup
 ^^^^^
 
@@ -2018,6 +2021,13 @@ Assumptions
    use ``--orbit-continuity-uncertainty`` (:numref:`jitter_orbit`), so the
    reference cameras agree where one hands off to the next.
 
+ - As of build 2026/12 (:numref:`release`), a non-reference linescan image
+   whose lines are not all in the time range of the reference sensor is not
+   used, with a warning. The pose samples of a linescan camera extend a little
+   past its first and last lines. These may be linearly extrapolated from the
+   reference cameras up to ``--bracket-len`` seconds. An example is in
+   :numref:`aster_rig`.
+
  - The acquisition times are known very accurately.  
  
 It is not assumed that acquisition times are synchronized between sensors,
@@ -2051,6 +2061,9 @@ applies to the cameras. An example is below.
 Each linescan sensor image or camera name must be of the form::
 
   <path>/<group><sep><sensor name>.<extension>
+
+Text after the sensor name, such as a scene id, may be added to keep the names
+unique, as in ``strip-Band3N-185016.tif`` (:numref:`aster_rig`).
 
 Each contiguous acquisition with a rig must have a unique group name, that will
 be part of all filenames produced at that time. In other words, acquisitions
@@ -2722,6 +2735,12 @@ Command-line options for jitter_solve
     paired. The position difference, and the orientation difference as a ground
     displacement, have this uncertainty, in meters (1 sigma). Needs
     ``--orbital-group-list``. See :numref:`jitter_orbit`.
+
+--bracket-len <double (default: 0.6)>
+    With a rig, the pose samples of a non-reference linescan camera past its
+    first and last image lines may be linearly extrapolated from the
+    reference-sensor cameras up to this many seconds. Otherwise the image is
+    not used. Lower this for high-resolution sensors. See :numref:`jitter_rig`.
 
 --camera-position-weight <double (default: 0.0)>
     A soft constraint to keep the camera positions close to the original values.
