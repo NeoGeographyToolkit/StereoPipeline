@@ -123,6 +123,26 @@ void addOrbitCurvePrior(std::vector<OrbitGroup> const& init_groups,
                         std::vector<double> & weight_per_residual,
                         ceres::Problem & problem);
 
+// Keep consecutive cameras of each orbital group in agreement where their pose times
+// overlap. At a few times in each overlap, penalize the difference of the
+// interpolated positions, and of the orientations, the latter as a ground
+// displacement at the mean terrain radius. The uncertainty is in meters (1 sigma).
+void addOrbitContinuityConstraint(std::vector<asp::CsmModel*> const& csm_models,
+                                  std::vector<OrbitGroup> const& groups,
+                                  double uncertainty, double mean_radius,
+                                  // Outputs
+                                  std::vector<double> & weight_per_residual,
+                                  ceres::Problem & problem);
+
+// Print, for consecutive cameras of each orbital group, the position difference
+// (along-track, across-track, vertical) and the orientation difference as a ground
+// displacement, at the time halfway between the image centers.
+void printOrbitContinuity(std::string const& tag,
+                          std::vector<OrbitGroup> const& groups,
+                          std::vector<asp::CsmModel*> const& csm_models,
+                          std::vector<std::string> const& image_files,
+                          double mean_radius);
+
 // Print how much the curve of each group moved from the initial one
 void printOrbitCurveChange(std::vector<OrbitGroup> const& init_groups,
                            std::vector<OrbitGroup> const& groups);

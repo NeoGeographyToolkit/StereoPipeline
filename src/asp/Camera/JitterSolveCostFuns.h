@@ -31,6 +31,7 @@
 #include <asp/Core/BundleAdjustUtils.h>
 
 #include <vw/Cartography/GeoReference.h>
+#include <vw/FileIO/DiskImageView.h>
 #include <vw/Math/Transform.h>
 #include <vw/Image/ImageViewRef.h>
 #include <vw/Image/PixelMask.h>

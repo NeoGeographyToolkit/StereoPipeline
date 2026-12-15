@@ -20,6 +20,9 @@
 #include <asp/Camera/JitterSolveOrbit.h>
 #include <asp/Camera/BaseCostFuns.h>
 #include <asp/Camera/CsmModel.h>
+#include <asp/Camera/CsmUtils.h>
+#include <asp/Camera/JitterSolveCostFuns.h>
+#include <asp/Core/BundleAdjustUtils.h>
 #include <asp/Core/FileUtils.h>
 
 #include <vw/Core/Exception.h>
@@ -27,6 +30,7 @@
 #include <vw/Math/Statistics.h>
 
 #include <usgscsm/UsgsAstroLsSensorModel.h>
+#include <usgscsm/Utilities.h>
 #include <ceres/ceres.h>
 #include <Eigen/Dense>
 #include <boost/algorithm/string.hpp>
@@ -551,6 +555,268 @@ void addOrbitCurvePrior(std::vector<OrbitGroup> const& init_groups,
     problem.AddResidualBlock(cost, loss, &groups[g].coeffs[0]);
     for (int r = 0; r < cost->num_residuals(); r++)
       weight_per_residual.push_back(1.0);
+  }
+}
+
+// Defined further down
+void orbitRmsMax(std::vector<double> const& vals, double & rms, double & max_abs);
+
+// Interpolate a linescan pose at a given time from the given quaternion and position
+// arrays, with the same Lagrange orders as the usgscsm model.
+void orbitInterpPose(UsgsAstroLsSensorModel const* ls,
+                     std::vector<double> const& quats,
+                     std::vector<double> const& positions,
+                     double t,
+                     // Outputs
+                     double q[4], double p[3]) {
+  int nOrder = 8;
+  if (ls->m_platformFlag == 0)
+    nOrder = 4;
+  int numQuat = quats.size() / NUM_QUAT_PARAMS;
+  int nOrderQuat = nOrder;
+  if (numQuat < 6 && nOrder == 8)
+    nOrderQuat = 4;
+  lagrangeInterp(numQuat, &quats[0], ls->m_t0Quat, ls->m_dtQuat, t,
+                 NUM_QUAT_PARAMS, nOrderQuat, q);
+  asp::interpPositions(positions, ls->m_t0Ephem, ls->m_dtEphem, ls->m_platformFlag,
+                       t, p);
+}
+
+// The rotation from camera a to camera b, in the frame of camera a, as an
+// axis-angle vector. Quaternions are in the CSM order x, y, z, w.
+Eigen::Vector3d orbitRelRotation(double const qa[4], double const qb[4]) {
+  Eigen::Quaterniond a(qa[3], qa[0], qa[1], qa[2]);
+  Eigen::Quaterniond b(qb[3], qb[0], qb[1], qb[2]);
+  Eigen::AngleAxisd aa(a.normalized().conjugate() * b.normalized());
+  return aa.angle() * aa.axis();
+}
+
+// The time range over which both the positions and quaternions of a linescan
+// camera are defined
+void orbitPoseTimeRange(UsgsAstroLsSensorModel const* ls, double & beg, double & end) {
+  int numPos  = ls->m_positions.size() / NUM_XYZ;
+  int numQuat = ls->m_quaternions.size() / NUM_QUAT_PARAMS;
+  beg = std::max(ls->m_t0Ephem, ls->m_t0Quat);
+  end = std::min(ls->m_t0Ephem + (numPos - 1) * ls->m_dtEphem,
+                 ls->m_t0Quat + (numQuat - 1) * ls->m_dtQuat);
+}
+
+// The time at the image center
+double orbitCenterTime(UsgsAstroLsSensorModel const* ls) {
+  csm::ImageCoord pix(ls->m_nLines / 2.0, ls->m_nSamples / 2.0);
+  return ls->getImageTime(pix);
+}
+
+// Pairs of cameras of a group to keep in agreement. With the cameras sorted by
+// image center time, each is paired with the next one whose pose time range
+// overlaps its own and that points within a degree of it. A group may have
+// several sensors on one orbit, such as nadir and backward looking ones, and each
+// gets its own chain.
+std::vector<std::pair<int, int>>
+orbitContinuityPairs(OrbitGroup const& group,
+                     std::vector<asp::CsmModel*> const& csm_models) {
+
+  double max_angle = 1.0 * M_PI / 180.0;
+
+  std::vector<std::pair<double, int>> tc;
+  for (int icam: group.cams)
+    tc.push_back(std::make_pair(orbitCenterTime(orbitLsModel(csm_models[icam])), icam));
+  std::sort(tc.begin(), tc.end());
+
+  std::vector<std::pair<int, int>> pairs;
+  for (size_t i = 0; i < tc.size(); i++) {
+    UsgsAstroLsSensorModel * a = orbitLsModel(csm_models[tc[i].second]);
+    double begA = 0.0, endA = 0.0;
+    orbitPoseTimeRange(a, begA, endA);
+    for (size_t j = i + 1; j < tc.size(); j++) {
+      UsgsAstroLsSensorModel * b = orbitLsModel(csm_models[tc[j].second]);
+      double begB = 0.0, endB = 0.0;
+      orbitPoseTimeRange(b, begB, endB);
+      double beg = std::max(begA, begB), end = std::min(endA, endB);
+      if (beg >= end)
+        continue;
+      double q1[4], p1[3], q2[4], p2[3];
+      double t = 0.5 * (beg + end);
+      orbitInterpPose(a, a->m_quaternions, a->m_positions, t, q1, p1);
+      orbitInterpPose(b, b->m_quaternions, b->m_positions, t, q2, p2);
+      if (orbitRelRotation(q1, q2).norm() > max_angle)
+        continue;
+      pairs.push_back(std::make_pair(tc[i].second, tc[j].second));
+      break;
+    }
+  }
+  return pairs;
+}
+
+// The difference in pose of two linescan cameras at one time. The residuals are
+// the position difference, then the orientation difference times the height above
+// the terrain, both divided by the uncertainty. The parameter blocks are the
+// quaternions and positions of camera a that the interpolation at this time uses,
+// then those of camera b.
+struct OrbitContinuityErr {
+  OrbitContinuityErr(UsgsAstroLsSensorModel const* a, UsgsAstroLsSensorModel const* b,
+                     double time, double height, double uncertainty,
+                     int begQuatA, int endQuatA, int begPosA, int endPosA,
+                     int begQuatB, int endQuatB, int begPosB, int endPosB):
+    m_a(a), m_b(b), m_time(time), m_height(height), m_uncertainty(uncertainty),
+    m_begQuatA(begQuatA), m_endQuatA(endQuatA), m_begPosA(begPosA), m_endPosA(endPosA),
+    m_begQuatB(begQuatB), m_endQuatB(endQuatB), m_begPosB(begPosB), m_endPosB(endPosB) {}
+
+  bool operator()(double const* const* parameters, double* residuals) const {
+
+    // Current samples, with the ones this time depends on taken from the parameters
+    std::vector<double> qa = m_a->m_quaternions, pa = m_a->m_positions;
+    std::vector<double> qb = m_b->m_quaternions, pb = m_b->m_positions;
+    int k = 0;
+    for (int i = m_begQuatA; i < m_endQuatA; i++) {
+      std::copy(parameters[k], parameters[k] + NUM_QUAT_PARAMS, &qa[NUM_QUAT_PARAMS * i]);
+      k++;
+    }
+    for (int i = m_begPosA; i < m_endPosA; i++) {
+      std::copy(parameters[k], parameters[k] + NUM_XYZ, &pa[NUM_XYZ * i]);
+      k++;
+    }
+    for (int i = m_begQuatB; i < m_endQuatB; i++) {
+      std::copy(parameters[k], parameters[k] + NUM_QUAT_PARAMS, &qb[NUM_QUAT_PARAMS * i]);
+      k++;
+    }
+    for (int i = m_begPosB; i < m_endPosB; i++) {
+      std::copy(parameters[k], parameters[k] + NUM_XYZ, &pb[NUM_XYZ * i]);
+      k++;
+    }
+
+    double q1[4], p1[3], q2[4], p2[3];
+    orbitInterpPose(m_a, qa, pa, m_time, q1, p1);
+    orbitInterpPose(m_b, qb, pb, m_time, q2, p2);
+    Eigen::Vector3d r = orbitRelRotation(q1, q2);
+    for (int c = 0; c < NUM_XYZ; c++) {
+      residuals[c] = (p2[c] - p1[c]) / m_uncertainty;
+      residuals[NUM_XYZ + c] = r[c] * m_height / m_uncertainty;
+    }
+    return true;
+  }
+
+  UsgsAstroLsSensorModel const* m_a;
+  UsgsAstroLsSensorModel const* m_b;
+  double m_time, m_height, m_uncertainty;
+  int m_begQuatA, m_endQuatA, m_begPosA, m_endPosA;
+  int m_begQuatB, m_endQuatB, m_begPosB, m_endPosB;
+};
+
+void addOrbitContinuityConstraint(std::vector<asp::CsmModel*> const& csm_models,
+                                  std::vector<OrbitGroup> const& groups,
+                                  double uncertainty, double mean_radius,
+                                  // Outputs
+                                  std::vector<double> & weight_per_residual,
+                                  ceres::Problem & problem) {
+
+  if (uncertainty <= 0)
+    vw::vw_throw(vw::ArgumentErr()
+                 << "The orbit continuity uncertainty must be positive.\n");
+
+  // Samples per overlap. The overlap ends are included.
+  int num_times = 5;
+
+  for (size_t g = 0; g < groups.size(); g++) {
+    std::vector<std::pair<int, int>> pairs = orbitContinuityPairs(groups[g], csm_models);
+    for (auto const& pr: pairs) {
+      UsgsAstroLsSensorModel * a = orbitLsModel(csm_models[pr.first]);
+      UsgsAstroLsSensorModel * b = orbitLsModel(csm_models[pr.second]);
+      double begA = 0.0, endA = 0.0, begB = 0.0, endB = 0.0;
+      orbitPoseTimeRange(a, begA, endA);
+      orbitPoseTimeRange(b, begB, endB);
+      double beg = std::max(begA, begB), end = std::min(endA, endB);
+
+      // Height above the terrain, to turn an angle into a ground displacement
+      double p0[3];
+      asp::interpPositions(a, 0.5 * (beg + end), p0);
+      double height = Eigen::Vector3d(p0[0], p0[1], p0[2]).norm() - mean_radius;
+      if (height <= 0)
+        vw::vw_throw(vw::ArgumentErr() << "The orbit continuity constraint needs "
+                     << "the cameras above the terrain.\n");
+
+      int numPosA = a->m_positions.size() / NUM_XYZ;
+      int numQuatA = a->m_quaternions.size() / NUM_QUAT_PARAMS;
+      int numPosB = b->m_positions.size() / NUM_XYZ;
+      int numQuatB = b->m_quaternions.size() / NUM_QUAT_PARAMS;
+      for (int it = 0; it < num_times; it++) {
+        double t = beg + (end - beg) * it / (num_times - 1.0);
+        int bqa = -1, eqa = -1, bpa = -1, epa = -1;
+        int bqb = -1, eqb = -1, bpb = -1, epb = -1;
+        asp::calcIndexBounds(t, t, a->m_t0Quat, a->m_dtQuat, numQuatA, bqa, eqa);
+        asp::calcIndexBounds(t, t, a->m_t0Ephem, a->m_dtEphem, numPosA, bpa, epa);
+        asp::calcIndexBounds(t, t, b->m_t0Quat, b->m_dtQuat, numQuatB, bqb, eqb);
+        asp::calcIndexBounds(t, t, b->m_t0Ephem, b->m_dtEphem, numPosB, bpb, epb);
+
+        auto * cost = new ceres::DynamicNumericDiffCostFunction<OrbitContinuityErr>
+          (new OrbitContinuityErr(a, b, t, height, uncertainty,
+                                  bqa, eqa, bpa, epa, bqb, eqb, bpb, epb));
+        cost->SetNumResiduals(2 * NUM_XYZ);
+        std::vector<double*> vars;
+        for (int i = bqa; i < eqa; i++) {
+          cost->AddParameterBlock(NUM_QUAT_PARAMS);
+          vars.push_back(&a->m_quaternions[NUM_QUAT_PARAMS * i]);
+        }
+        for (int i = bpa; i < epa; i++) {
+          cost->AddParameterBlock(NUM_XYZ);
+          vars.push_back(&a->m_positions[NUM_XYZ * i]);
+        }
+        for (int i = bqb; i < eqb; i++) {
+          cost->AddParameterBlock(NUM_QUAT_PARAMS);
+          vars.push_back(&b->m_quaternions[NUM_QUAT_PARAMS * i]);
+        }
+        for (int i = bpb; i < epb; i++) {
+          cost->AddParameterBlock(NUM_XYZ);
+          vars.push_back(&b->m_positions[NUM_XYZ * i]);
+        }
+        problem.AddResidualBlock(cost, new ceres::TrivialLoss(), vars);
+        for (int c = 0; c < 2 * NUM_XYZ; c++)
+          weight_per_residual.push_back(1.0);
+      }
+    }
+  }
+}
+
+void printOrbitContinuity(std::string const& tag,
+                          std::vector<OrbitGroup> const& groups,
+                          std::vector<asp::CsmModel*> const& csm_models,
+                          std::vector<std::string> const& image_files,
+                          double mean_radius) {
+
+  for (size_t g = 0; g < groups.size(); g++) {
+    OrbitGroup const& group = groups[g];
+    std::vector<std::pair<int, int>> pairs = orbitContinuityPairs(group, csm_models);
+    std::vector<double> along, rot;
+    for (auto const& pr: pairs) {
+      UsgsAstroLsSensorModel * a = orbitLsModel(csm_models[pr.first]);
+      UsgsAstroLsSensorModel * b = orbitLsModel(csm_models[pr.second]);
+      double t = 0.5 * (orbitCenterTime(a) + orbitCenterTime(b));
+      double q1[4], p1[3], q2[4], p2[3];
+      orbitInterpPose(a, a->m_quaternions, a->m_positions, t, q1, p1);
+      orbitInterpPose(b, b->m_quaternions, b->m_positions, t, q2, p2);
+      vw::Vector3 d(p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]);
+      double height = Eigen::Vector3d(p1[0], p1[1], p1[2]).norm() - mean_radius;
+      double r = orbitRelRotation(q1, q2).norm() * height;
+      along.push_back(vw::dot_prod(d, group.along));
+      rot.push_back(r);
+      vw::vw_out() << std::fixed << std::setprecision(2) << tag
+                   << " orbit continuity, group " << g << ", "
+                   << image_files[pr.first] << " to " << image_files[pr.second]
+                   << ": position (along, across, vertical) "
+                   << vw::dot_prod(d, group.along) << " "
+                   << vw::dot_prod(d, group.across) << " "
+                   << vw::dot_prod(d, group.up)
+                   << " m, orientation " << r << " m on the ground.\n";
+    }
+    if (along.empty())
+      continue;
+    double rms = 0.0, max_abs = 0.0, rms_r = 0.0, max_r = 0.0;
+    orbitRmsMax(along, rms, max_abs);
+    orbitRmsMax(rot, rms_r, max_r);
+    vw::vw_out() << std::fixed << std::setprecision(2) << tag
+                 << " orbit continuity, group " << g << ": along-track difference rms "
+                 << rms << " m, max " << max_abs << " m. Orientation rms " << rms_r
+                 << " m, max " << max_r << " m on the ground.\n";
   }
 }
 
