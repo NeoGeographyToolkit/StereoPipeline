@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -224,9 +224,12 @@ void updateCameras(bool                                have_rig,
       if (ref_ls_model != NULL) {
 
         if (ls_model != NULL) {
-          // Update the ls model in place
-          asp::updateLinescanWithRig(*ref_ls_model, ref_to_curr_sensor_trans,
-                                    *ls_model); // output
+          // Update the ls model in place, finding the reference camera for each
+          // pose time, as this camera may span the times of several reference
+          // cameras. A reference camera is its own reference.
+          asp::updateLinescanWithRigByTime(rig, rig_cam_info, csm_models,
+                                           ref_to_curr_sensor_trans, icam,
+                                           *ls_model); // output
         } else if (frame_model != NULL) {
           // Update the frame camera params
           asp::linescanToCurrSensorTrans(*ref_ls_model, rig_info.beg_pose_time, 

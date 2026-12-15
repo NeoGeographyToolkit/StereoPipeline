@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -277,6 +277,63 @@ void findClosestRefCamera(rig::RigSet const& rig,
   
 }
 
+int refCamForTime(rig::RigSet const& rig,
+                  std::vector<RigCamInfo> const& rig_cam_info,
+                  int icam, double time) {
+
+  RigCamInfo const& info = rig_cam_info[icam]; // alias
+  // A reference camera is its own reference
+  if (rig.isRefSensor(info.sensor_id))
+    return icam;
+  int ref_sensor_id = rig.refSensorId(info.sensor_id);
+  int best = info.ref_cam_index;
+  double best_dt = std::numeric_limits<double>::max();
+  for (size_t j = 0; j < rig_cam_info.size(); j++) {
+    RigCamInfo const& ref = rig_cam_info[j]; // alias
+    if (ref.sensor_id != ref_sensor_id || ref.rig_group != info.rig_group)
+      continue;
+    if (time < ref.beg_pose_time || time > ref.end_pose_time)
+      continue;
+    double dt = std::abs(ref.mid_group_time - time);
+    if (dt < best_dt) {
+      best_dt = dt;
+      best = j;
+    }
+  }
+  return best;
+}
+
+void updateLinescanWithRigByTime(rig::RigSet const& rig,
+                                 std::vector<RigCamInfo> const& rig_cam_info,
+                                 std::vector<asp::CsmModel*> const& csm_models,
+                                 double const* ref_to_curr_trans,
+                                 int icam,
+                                 UsgsAstroLsSensorModel & curr_ls_cam) {
+
+  int numQuat = curr_ls_cam.m_quaternions.size() / NUM_QUAT_PARAMS;
+  int numPos  = curr_ls_cam.m_positions.size() / NUM_XYZ_PARAMS;
+  for (int qi = 0; qi < numQuat; qi++) {
+    double t = curr_ls_cam.m_t0Quat + qi * curr_ls_cam.m_dtQuat;
+    int ref_icam = refCamForTime(rig, rig_cam_info, icam, t);
+    UsgsAstroLsSensorModel * ref_ls
+      = dynamic_cast<UsgsAstroLsSensorModel*>(csm_models[ref_icam]->m_gm_model.get());
+    if (ref_ls == NULL)
+      vw::vw_throw(vw::ArgumentErr() << "Expecting a linescan reference camera.\n");
+    updateLinescanWithRig(*ref_ls, ref_to_curr_trans, curr_ls_cam,
+                          qi, qi + 1, 0, 0);
+  }
+  for (int pi = 0; pi < numPos; pi++) {
+    double t = curr_ls_cam.m_t0Ephem + pi * curr_ls_cam.m_dtEphem;
+    int ref_icam = refCamForTime(rig, rig_cam_info, icam, t);
+    UsgsAstroLsSensorModel * ref_ls
+      = dynamic_cast<UsgsAstroLsSensorModel*>(csm_models[ref_icam]->m_gm_model.get());
+    if (ref_ls == NULL)
+      vw::vw_throw(vw::ArgumentErr() << "Expecting a linescan reference camera.\n");
+    updateLinescanWithRig(*ref_ls, ref_to_curr_trans, curr_ls_cam,
+                          0, 0, pi, pi + 1);
+  }
+}
+
 // Find the times and indices bracketing a given time
 bool timestampBrackets(double time, 
                   std::map<double, int> const& timestamps,
@@ -518,13 +575,6 @@ void calcRigTransforms(rig::RigSet const& rig,
       = dynamic_cast<UsgsAstroLsSensorModel*>((csm_cam->m_gm_model).get());
     UsgsAstroFrameSensorModel * frame_model
       = dynamic_cast<UsgsAstroFrameSensorModel*>((csm_cam->m_gm_model).get());
-    // Find the ref camera
-    int ref_cam_index = rig_info.ref_cam_index;
-    UsgsAstroLsSensorModel * ref_ls_model
-      = dynamic_cast<UsgsAstroLsSensorModel*>(csm_models[ref_cam_index]->m_gm_model.get());
-    UsgsAstroFrameSensorModel * ref_frame_model
-      = dynamic_cast<UsgsAstroFrameSensorModel*>(csm_models[ref_cam_index]->m_gm_model.get());
-
     int sensor_id = rig_info.sensor_id;
     if (rig.isRefSensor(sensor_id)) {
       // The transform from a reference sensor to itself is the identity
@@ -533,8 +583,6 @@ void calcRigTransforms(rig::RigSet const& rig,
       continue;
     }
 
-    int ref_icam = rig_info.ref_cam_index;
-    
     // Assume the ref sensor is a linescan sensor
     if (ls_model != NULL) {
 
@@ -553,11 +601,17 @@ void calcRigTransforms(rig::RigSet const& rig,
         Eigen::Affine3d cam2world 
           = asp::calcTransform(pos[0], pos[1], pos[2], q[0], q[1], q[2], q[3]);
         
-        // Ref camera position and orientation
+        // Ref camera position and orientation. The ref camera is found for this
+        // time, as the current camera may span the times of several ref cameras.
+        int ref_icam_t = refCamForTime(rig, rig_cam_info, icam, time);
+        UsgsAstroLsSensorModel * ref_ls_t = dynamic_cast<UsgsAstroLsSensorModel*>
+          (csm_models[ref_icam_t]->m_gm_model.get());
+        UsgsAstroFrameSensorModel * ref_frame_t = dynamic_cast<UsgsAstroFrameSensorModel*>
+          (csm_models[ref_icam_t]->m_gm_model.get());
         Eigen::Affine3d ref_cam2world;
         bool success = calcInterpRefCamToWorld(csm_models, rig_cam_info, rig_info,
-                                               ref_frame_model, ref_ls_model,
-                                               cam2group, timestamp_map, ref_icam, time,
+                                               ref_frame_t, ref_ls_t,
+                                               cam2group, timestamp_map, ref_icam_t, time,
                                                // Output
                                                ref_cam2world);
         if (!success) 
@@ -578,11 +632,17 @@ void calcRigTransforms(rig::RigSet const& rig,
       csm_models[icam]->frame_quaternion(qx, qy, qz, qw);
       Eigen::Affine3d cam2world = asp::calcTransform(x, y, z, qx, qy, qz, qw);
       
-      // Find reference linescan cam position and orientation
+      // Find reference linescan cam position and orientation, with the ref camera
+      // found for this time
+      int ref_icam_t = refCamForTime(rig, rig_cam_info, icam, time);
+      UsgsAstroLsSensorModel * ref_ls_t = dynamic_cast<UsgsAstroLsSensorModel*>
+        (csm_models[ref_icam_t]->m_gm_model.get());
+      UsgsAstroFrameSensorModel * ref_frame_t = dynamic_cast<UsgsAstroFrameSensorModel*>
+        (csm_models[ref_icam_t]->m_gm_model.get());
       Eigen::Affine3d ref_cam2world;
       bool success = calcInterpRefCamToWorld(csm_models, rig_cam_info, rig_info,
-                                             ref_frame_model, ref_ls_model,
-                                             cam2group, timestamp_map, ref_icam, time,
+                                             ref_frame_t, ref_ls_t,
+                                             cam2group, timestamp_map, ref_icam_t, time,
                                              // Output
                                              ref_cam2world);
       if (!success) 

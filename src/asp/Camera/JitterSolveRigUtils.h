@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -121,6 +121,23 @@ void updateLinescanWithRig(UsgsAstroLsSensorModel const & ref_ls_cam,
 // Update the rig with the optimized transforms
 void updateRig(std::vector<double> const& ref_to_curr_sensor_vec,
                rig::RigSet & rig);
+
+// The reference-sensor camera to use for camera icam at the given time: among
+// those in the same rig group whose pose time span contains the time, the one
+// whose middle time is closest. If there is none, the default ref_cam_index.
+// A non-reference camera may span the times of several reference cameras.
+int refCamForTime(rig::RigSet const& rig,
+                  std::vector<RigCamInfo> const& rig_cam_info,
+                  int icam, double time);
+
+// Update all poses of a non-reference linescan camera from the reference cameras
+// and the rig transform, finding the reference camera for each pose time.
+void updateLinescanWithRigByTime(rig::RigSet const& rig,
+                                 std::vector<RigCamInfo> const& rig_cam_info,
+                                 std::vector<asp::CsmModel*> const& csm_models,
+                                 double const* ref_to_curr_trans,
+                                 int icam,
+                                 UsgsAstroLsSensorModel & curr_ls_cam); // update this
 
 // Find the times and indices bracketing a given time
 bool timestampBrackets(double time, 

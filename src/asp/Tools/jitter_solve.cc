@@ -857,9 +857,6 @@ void handle_arguments(int argc, char *argv[], Options& opt, rig::RigSet & rig) {
     if (opt.orbit_polynomial_degree < 1 || opt.orbit_polynomial_degree > 3)
       vw_throw(ArgumentErr() << "The value of --orbit-polynomial-degree must be 1, "
                << "2, or 3.\n");
-    if (have_rig)
-      vw_throw(ArgumentErr() << "The options --orbital-group-list and --rig-config "
-               << "cannot be used together.\n");
   } else if (!opt.orbit_uncertainty_str.empty()) {
     vw_throw(ArgumentErr() << "The option --orbit-uncertainty needs "
              << "--orbital-group-list.\n");
@@ -1328,6 +1325,18 @@ void jitterSolvePass(int                                 pass,
                           orbit_groups); // output
     if (pass == 0)
       orig_orbit_groups = orbit_groups;
+    // With a rig, only the reference-sensor cameras have their own poses, and the
+    // others follow them, so only those can be in an orbital group.
+    if (have_rig) {
+      for (auto const& group: orbit_groups) {
+        for (int icam: group.cams) {
+          if (!rig.isRefSensor(rig_cam_info[icam].sensor_id))
+            vw_throw(ArgumentErr() << "With --rig-config, an orbital group can "
+                     << "have only images acquired with a reference sensor. Found: "
+                     << opt.image_files[icam] << "\n");
+        }
+      }
+    }
     asp::orbitDeviations(orbit_groups, csm_models, init_orbit_devs);
     asp::printOrbitDeviations("Initial", init_orbit_devs);
     asp::addOrbitConstraint(csm_models, opt.orbit_uncertainty,
