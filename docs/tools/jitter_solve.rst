@@ -287,7 +287,22 @@ If the position samples are far from one curve, use a much looser
 The deviations before and after the solve are printed, and are saved per
 position sample and per camera (:numref:`jitter_orbit_dev`).
 
-This constraint is only for CSM linescan cameras, and cannot be used with a rig.
+As of build 2026/12 (:numref:`release`), the option
+``--orbit-continuity-uncertainty`` keeps consecutive cameras of each group in
+agreement where their pose times overlap, as for the scenes of one pass. Each
+camera is paired with the next one in time that overlaps it and points within a
+degree of it, so sensors with different look directions in one group, such as
+ASTER nadir and backward, form separate chains. At five times in each overlap,
+the difference of the camera positions, and the difference of the orientations
+as a displacement on the ground, are divided by this uncertainty, in meters. The
+differences at the time halfway between the image centers are printed before
+and after the solve. With a rig, this keeps the poses of the other sensors from
+jumping where the reference camera changes.
+
+This constraint is only for CSM linescan cameras. With a rig
+(:numref:`jitter_rig`), only the images acquired with the reference sensor can
+be in an orbital group, as the cameras of the other sensors follow them through
+the rig.
 
 Resampling the poses
 ~~~~~~~~~~~~~~~~~~~~
@@ -1994,9 +2009,15 @@ Assumptions
    period.
    
  - The acquisition times of all sensors on a rig during a contiguous observation
-   stretch must be within the time range of the reference sensor, to avoid 
-   extrapolation in time.
- 
+   stretch must be within the time range of the reference sensor, to avoid
+   extrapolation in time. That range can be covered by several consecutive
+   reference-sensor linescan cameras in the same group. For each time, the
+   reference camera whose pose time range contains it, with the closest middle
+   time, is used. This is the case when a sensor looks back along the orbit,
+   so that one of its images spans the times of two reference images. Then
+   use ``--orbit-continuity-uncertainty`` (:numref:`jitter_orbit`), so the
+   reference cameras agree where one hands off to the next.
+
  - The acquisition times are known very accurately.  
  
 It is not assumed that acquisition times are synchronized between sensors,
@@ -2694,6 +2715,13 @@ Command-line options for jitter_solve
     relative to its initial along-track position, allowing for one offset per
     camera and one stretch rate per orbital group, and the uncertainty of each
     camera offset. Needs ``--orbital-group-list``. See :numref:`jitter_orbit`.
+
+--orbit-continuity-uncertainty <double (default: 0.0)>
+    Keep consecutive cameras of each orbital group in agreement where their pose
+    times overlap. Only cameras pointing within a degree of each other are
+    paired. The position difference, and the orientation difference as a ground
+    displacement, have this uncertainty, in meters (1 sigma). Needs
+    ``--orbital-group-list``. See :numref:`jitter_orbit`.
 
 --camera-position-weight <double (default: 0.0)>
     A soft constraint to keep the camera positions close to the original values.
