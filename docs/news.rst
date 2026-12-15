@@ -215,6 +215,8 @@ cam_gen (:numref:`cam_gen`):
   * Added ``--linescan-crop`` to crop a linescan camera to a range of lines, and
     remove the positions and orientations not needed for these lines
     (:numref:`cam_gen_linescan_crop`).
+  * Added ``--linescan-intrinsics-from``, to give a linescan camera the intrinsics
+    of another camera of the same sensor (:numref:`cam_gen_linescan_intrinsics`).
 
 sparse_disp (:numref:`sparse_disp`):
   * Added the ability to produce subpixel-level match files (parabola subpixel)

@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -33,6 +33,11 @@
 #include <usgscsm/UsgsAstroLsSensorModel.h>
 #include <usgscsm/UsgsAstroFrameSensorModel.h>
 #include <usgscsm/Utilities.h>
+#include <usgscsm/Distortion.h>
+#include <Eigen/Dense>
+
+#include <cmath>
+#include <vector>
 
 namespace asp {
 
@@ -857,6 +862,104 @@ void cropLinescan(int start_line, int num_lines, int margin_lines,
   ls_model->m_flyingHeight = 1000.0; // Flag as needing recompute
   std::string modelState = ls_model->getModelState();
   ls_model->replaceModelState(modelState);
+}
+
+// The camera-frame look direction of a linescan pixel at the given sample. It
+// does not depend on the line, as the detector is a single row.
+Eigen::Vector3d linescanCameraRay(UsgsAstroLsSensorModel const& ls, double sample) {
+
+  double dist_x = 0.0, dist_y = 0.0, undist_x = 0.0, undist_y = 0.0;
+  double line = 0.0;
+  computeDistortedFocalPlaneCoordinates(line, sample, ls.m_detectorSampleOrigin,
+                                        ls.m_detectorLineOrigin,
+                                        ls.m_detectorSampleSumming,
+                                        ls.m_detectorLineSumming,
+                                        ls.m_startingDetectorSample,
+                                        ls.m_startingDetectorLine, ls.m_iTransS,
+                                        ls.m_iTransL, dist_x, dist_y);
+  // A tight tolerance, so the result reflects the geometry, not the solver
+  double tol = 1e-12;
+  removeDistortion(dist_x, dist_y, undist_x, undist_y, ls.m_opticalDistCoeffs,
+                   ls.m_focalLength, ls.m_distortionType, tol);
+  double look[3];
+  createCameraLookVector(undist_x, undist_y, ls.m_zDirection, ls.m_focalLength, look);
+  return Eigen::Vector3d(look[0], look[1], look[2]);
+}
+
+// Replace the intrinsics of a linescan camera with those of a reference camera of
+// the same sensor, and rotate all its orientations by the one camera-frame rotation
+// that best keeps the ray of each pixel, found with the Kabsch method. Positions
+// and times are kept. Return the largest change in a ray, in pixels.
+double transplantLinescanIntrinsics(UsgsAstroLsSensorModel const& ref,
+                                    UsgsAstroLsSensorModel & ls) {
+
+  if (ref.m_nSamples != ls.m_nSamples)
+    vw::vw_throw(vw::ArgumentErr() << "The reference camera has "
+                 << ref.m_nSamples << " samples per line, while the input camera has "
+                 << ls.m_nSamples << ". They must be the same sensor.\n");
+
+  // Rays of the input camera, and of the same camera with the reference intrinsics,
+  // at samples spread over the line
+  int num_samples = 400;
+  std::vector<Eigen::Vector3d> in_rays(num_samples), ref_rays(num_samples);
+  for (int i = 0; i < num_samples; i++) {
+    double sample = 0.5 + (ls.m_nSamples - 1.0) * i / (num_samples - 1.0);
+    in_rays[i] = linescanCameraRay(ls, sample);
+    ref_rays[i] = linescanCameraRay(ref, sample);
+  }
+
+  // The rotation Q minimizing the sum of |Q * ref_ray - in_ray|^2
+  Eigen::Matrix3d H = Eigen::Matrix3d::Zero();
+  for (int i = 0; i < num_samples; i++)
+    H += in_rays[i] * ref_rays[i].transpose();
+  Eigen::JacobiSVD<Eigen::Matrix3d> svd(H, Eigen::ComputeFullU | Eigen::ComputeFullV);
+  Eigen::Matrix3d D = Eigen::Matrix3d::Identity();
+  D(2, 2) = (svd.matrixU() * svd.matrixV().transpose()).determinant() < 0 ? -1.0 : 1.0;
+  Eigen::Matrix3d Q = svd.matrixU() * D * svd.matrixV().transpose();
+
+  // The largest change in a ray, in pixels of the input camera
+  double max_change = 0.0;
+  for (int i = 0; i < num_samples; i++) {
+    double cos_ang = std::max(-1.0, std::min(1.0, (Q * ref_rays[i]).dot(in_rays[i])));
+    max_change = std::max(max_change, std::acos(cos_ang) * ls.m_focalLength);
+  }
+
+  // Copy the intrinsics
+  ls.m_focalLength            = ref.m_focalLength;
+  ls.m_zDirection             = ref.m_zDirection;
+  ls.m_detectorSampleOrigin   = ref.m_detectorSampleOrigin;
+  ls.m_detectorLineOrigin     = ref.m_detectorLineOrigin;
+  ls.m_detectorSampleSumming  = ref.m_detectorSampleSumming;
+  ls.m_detectorLineSumming    = ref.m_detectorLineSumming;
+  ls.m_startingDetectorSample = ref.m_startingDetectorSample;
+  ls.m_startingDetectorLine   = ref.m_startingDetectorLine;
+  ls.m_distortionType         = ref.m_distortionType;
+  ls.m_opticalDistCoeffs      = ref.m_opticalDistCoeffs;
+  for (int k = 0; k < 3; k++) {
+    ls.m_iTransS[k] = ref.m_iTransS[k];
+    ls.m_iTransL[k] = ref.m_iTransL[k];
+  }
+
+  // Each orientation maps camera to world. Apply Q in the camera frame.
+  Eigen::Quaterniond q_cam(Q);
+  int num_quat = ls.m_quaternions.size() / NUM_QUAT_PARAMS;
+  for (int i = 0; i < num_quat; i++) {
+    double * q = &ls.m_quaternions[NUM_QUAT_PARAMS * i]; // x, y, z, w
+    Eigen::Quaterniond q_old(q[3], q[0], q[1], q[2]);
+    Eigen::Quaterniond q_new = q_old * q_cam;
+    q[0] = q_new.x();
+    q[1] = q_new.y();
+    q[2] = q_new.z();
+    q[3] = q_new.w();
+  }
+
+  // Recompute the reference point, ground sample distance, etc.
+  ls.m_gsd = 1.0; // Flag as needing recompute
+  ls.m_flyingHeight = 1000.0; // Flag as needing recompute
+  std::string modelState = ls.getModelState();
+  ls.replaceModelState(modelState);
+
+  return max_change;
 }
 
 // Get the time at a given line. 

@@ -364,6 +364,41 @@ This can be validated by mapprojecting (:numref:`mapproject`) the original
 image with the original camera, and the cropped image with the cropped camera,
 onto the same DEM and grid, and comparing the results (:numref:`geodiff`).
 
+.. _cam_gen_linescan_intrinsics:
+
+Shared intrinsics for linescan cameras
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Linescan cameras of the same sensor that were fit separately, such as ASTER
+cameras (:numref:`aster`), can end up with different intrinsics (focal length,
+detector origin, and lens distortion) whose differences are absorbed by the
+orientations. For example, a shift of the detector origin by some pixels is
+matched by a rotation about the flight direction. Such cameras then disagree in
+orientation at the same time, even if they image the ground equally well. This
+is an issue when they are tied together, as with a rig (:numref:`jitter_rig`).
+
+As of build 2026/12 (:numref:`release`), the intrinsics of a reference camera of
+the same sensor can be given to a linescan camera with::
+
+    cam_gen --camera-type linescan              \
+      input.tif --input-camera input.json       \
+      --linescan-intrinsics-from reference.json \
+      -o output.json
+
+The intrinsics of ``reference.json`` replace those of the input camera. The rays
+of the pixels of an image line, in the camera frame, are then compared before
+and after, and the rotation that best maps the new rays onto the old ones is
+applied to all orientations. The positions and times are kept. The produced
+camera is in the CSM model state format (:numref:`csm_state`).
+
+The largest change in the ray of a pixel is printed, in pixels. If the two
+cameras are of the same sensor, this is well below a pixel (0.06 pixels for the
+ASTER cameras of one pass), and the produced camera images the ground as before.
+A warning is printed when it is over half a pixel.
+
+This can be validated with ``cam_test`` (:numref:`cam_test`), comparing the input
+and produced cameras.
+
 .. _opticalbar2csm:
 
 Fit CSM to Optical Bar
@@ -759,6 +794,13 @@ Command-line options
     With ``--linescan-crop``, also keep the positions and orientations
     needed for this many lines before the first line and after the last line
     of the cropped image.
+
+--linescan-intrinsics-from <string (default: "")>
+    Replace the intrinsics of the input CSM linescan camera with those of
+    this CSM linescan camera of the same sensor, and rotate the
+    orientations so each pixel sees the same ground. Positions and times
+    are kept. Write a CSM camera. Requires ``--camera-type linescan`` and
+    ``--input-camera``. See :numref:`cam_gen_linescan_intrinsics`.
 
 --threads <integer (default: 0)>
     Select the number of threads to use for each process. If 0, use
