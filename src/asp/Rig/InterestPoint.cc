@@ -39,14 +39,6 @@
 #include <opencv2/highgui.hpp>
 #include <opencv2/calib3d/calib3d.hpp>
 
-// Get rid of warnings beyond our control
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-#pragma GCC diagnostic ignored "-Wunused-function"
-#pragma GCC diagnostic push
-#include <OpenMVG/projection.hpp>
-#include <OpenMVG/triangulation_nview.hpp>
-#pragma GCC diagnostic pop
-
 #include <boost/filesystem.hpp>
 
 #include <iostream>

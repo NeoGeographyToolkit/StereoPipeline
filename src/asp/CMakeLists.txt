@@ -404,11 +404,6 @@ get_all_source_files("PclIO" ASP_PCLIO_SRC_FILES)
 get_all_source_files( "PclIO/tests" ASP_PCLIO_TEST_FILES)
 set(ASP_PCLIO_LIB_DEPENDENCIES ${VISIONWORKBENCH_LIBRARIES} AspCore)
 
-# ASP OpenMVG
-get_all_source_files( "OpenMVG" ASP_OPENMVG_SRC_FILES)
-get_all_source_files( "OpenMVG/tests" ASP_OPENMVG_TEST_FILES)
-set(ASP_OPENMVG_LIB_DEPENDENCIES "")
-
 # ASP Rig
 get_all_source_files("Rig" ASP_RIG_SRC_FILES)
 get_all_source_files("Rig/tests" ASP_RIG_TEST_FILES)
@@ -417,7 +412,7 @@ if (CORE_ASP_ONLY OR ASP_STEREO_ONLY)
   # uses TextureProcessing and is needed only by rig_calibrator.
   list(FILTER ASP_RIG_SRC_FILES EXCLUDE REGEX "TextureProcessing|RigOptimizer")
 endif()
-set(ASP_RIG_LIB_DEPENDENCIES AspCore AspOpenMvg AspPclIO tbb ${OPENCV_LIBRARIES}
+set(ASP_RIG_LIB_DEPENDENCIES AspCore AspPclIO tbb ${OPENCV_LIBRARIES}
     ${SOLVER_LIBRARIES} ${MVE_LIBRARIES} ${RAYINT_LIBRARIES} ${TEXRECON_LIBRARIES})
 
 # ASP Camera
@@ -476,7 +471,6 @@ if (NOT CORE_ASP_ONLY AND NOT ASP_STEREO_ONLY)
 endif()
 
 add_subdirectory(Rig)
-add_subdirectory(OpenMVG)
 add_subdirectory(Camera)
 
 add_subdirectory(Sessions)

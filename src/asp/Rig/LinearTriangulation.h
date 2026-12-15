@@ -1,4 +1,3 @@
-
 // Copyright (c) 2010 libmv authors.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -25,31 +24,39 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-#include <asp/OpenMVG/projection.hpp>
-#include <asp/OpenMVG/triangulation.hpp>
+// Adapted from OpenMVG.
 
-namespace asp {
+#ifndef ASP_RIG_LINEAR_TRIANGULATION_H
+#define ASP_RIG_LINEAR_TRIANGULATION_H
 
-// HZ 12.2 pag.312
-void TriangulateDLT(const Mat34 &P1, const Vec2 &x1,
-                    const Mat34 &P2, const Vec2 &x2,
-                    Vec4 *X_homogeneous) {
-  Mat4 design;
-  for (int i = 0; i < 4; ++i) {
-    design(0,i) = x1[0] * P1(2,i) - P1(0,i);
-    design(1,i) = x1[1] * P1(2,i) - P1(1,i);
-    design(2,i) = x2[0] * P2(2,i) - P2(0,i);
-    design(3,i) = x2[1] * P2(2,i) - P2(1,i);
-  }
-  Nullspace(&design, X_homogeneous);
-}
+#include <Eigen/Core>
 
-void TriangulateDLT(const Mat34 &P1, const Vec2 &x1,
-                    const Mat34 &P2, const Vec2 &x2,
-                    Vec3 *X_euclidean) {
-  Vec4 X_homogeneous;
-  TriangulateDLT(P1, x1, P2, x2, &X_homogeneous);
-  HomogeneousToEuclidean(X_homogeneous, X_euclidean);
-}
+#include <utility>
+#include <vector>
 
-}  // namespace asp
+namespace rig {
+
+// Form the 3x4 projection matrix P = K * [R | t]
+void projectionMatrix(Eigen::Matrix3d const& K, Eigen::Matrix3d const& R,
+                      Eigen::Vector3d const& t, Eigen::Matrix<double, 3, 4> * P);
+
+// Triangulate a point seen in several images with the iterated linear method
+class LinearTriangulation {
+public:
+  // Add a camera projection matrix and the pixel observed in that camera
+  void add(Eigen::Matrix<double, 3, 4> const& P, Eigen::Vector2d const& pix);
+
+  // Compute the 3D point
+  Eigen::Vector3d compute(int iter = 3) const;
+
+  // Minimum depth of the point among the cameras. Set by compute().
+  double minDepth() const { return m_zmin; }
+
+private:
+  mutable double m_zmin = 0.0;
+  std::vector<std::pair<Eigen::Matrix<double, 3, 4>, Eigen::Vector2d>> m_views;
+};
+
+} // end namespace rig
+
+#endif // ASP_RIG_LINEAR_TRIANGULATION_H
