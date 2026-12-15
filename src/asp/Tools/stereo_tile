@@ -251,10 +251,8 @@ if __name__ == '__main__':
         # Compute low-res disparity (uses sparse_disp for seed mode 3)
         tile_args = args + ['--output-prefix-override', tilePrefix]
         asp_stereo_utils.calc_lowres_disp(tile_args, opt, sep)
-        # SGM/MGM must correlate the whole padded tile as one block;
-        # stereo_corr refuses a smaller --corr-tile-size. Set it to the padded
-        # tile size, as parallel_stereo does in tile_run. The collar is clipped
-        # at the image edges, so this is an upper bound on the correlation image.
+        # SGM/MGM needs the correlation block to cover the whole padded tile,
+        # as in parallel_stereo. The tile itself does not change.
         corr_args = list(args)
         if asp_stereo_utils.use_padded_tiles(settings):
             padded_size = max(tile.width, tile.height) + 2 * padding
