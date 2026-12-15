@@ -130,6 +130,21 @@ int refCamForTime(rig::RigSet const& rig,
                   std::vector<RigCamInfo> const& rig_cam_info,
                   int icam, double time);
 
+// Check num_samples times from t0 to t1 for camera icam. Return true if some are
+// not in the pose time span of any reference-sensor camera of its rig group, with
+// the first and last such times.
+bool uncoveredTimeSpan(rig::RigSet const& rig,
+                       std::vector<RigCamInfo> const& rig_cam_info,
+                       int icam, double t0, double t1, int num_samples,
+                       // Outputs
+                       double & beg_gap, double & end_gap);
+
+// Throw if a non-reference linescan image has lines whose times no
+// reference-sensor camera covers.
+void checkRefCoverage(rig::RigSet const& rig,
+                      std::vector<asp::CsmModel*> const& csm_models,
+                      std::vector<RigCamInfo> const& rig_cam_info);
+
 // Update all poses of a non-reference linescan camera from the reference cameras
 // and the rig transform, finding the reference camera for each pose time.
 void updateLinescanWithRigByTime(rig::RigSet const& rig,

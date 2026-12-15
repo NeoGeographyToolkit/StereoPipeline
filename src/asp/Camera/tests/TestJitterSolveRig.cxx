@@ -70,3 +70,49 @@ TEST(JitterSolveRig, RefCamForTime) {
   info[1].rig_group = "other";
   EXPECT_EQ(asp::refCamForTime(rig, info, 2, 15.0), 0);
 }
+
+// The back image times must be covered by the reference (nadir) images: fully
+// covered, a tail past the last nadir image, and a gap between two nadir images.
+TEST(JitterSolveRig, UncoveredTimeSpan) {
+  rig::RigSet rig;
+  rig.cam_set = {{"nadir", "back"}};
+  rig.cam_names = {"nadir", "back"};
+
+  std::vector<asp::RigCamInfo> info(3);
+  // Nadir 1, times 0 to 10, and nadir 2, times 9 to 19
+  info[0].sensor_id = 0;
+  info[0].rig_group = "strip";
+  info[0].beg_pose_time = 0.0;
+  info[0].end_pose_time = 10.0;
+  info[1].sensor_id = 0;
+  info[1].rig_group = "strip";
+  info[1].beg_pose_time = 9.0;
+  info[1].end_pose_time = 19.0;
+  // Back
+  info[2].sensor_id = 1;
+  info[2].rig_group = "strip";
+
+  double beg = 0.0, end = 0.0;
+  int num = 51;
+
+  // Times 6 to 16, all covered
+  EXPECT_FALSE(asp::uncoveredTimeSpan(rig, info, 2, 6.0, 16.0, num, beg, end));
+
+  // Times 12 to 22, the part after 19 is not covered. Samples are 0.2 apart.
+  EXPECT_TRUE(asp::uncoveredTimeSpan(rig, info, 2, 12.0, 22.0, num, beg, end));
+  EXPECT_NEAR(beg, 19.2, 1e-10);
+  EXPECT_NEAR(end, 22.0, 1e-10);
+
+  // A gap between the nadir images, from 10 to 12
+  info[1].beg_pose_time = 12.0;
+  EXPECT_TRUE(asp::uncoveredTimeSpan(rig, info, 2, 6.0, 16.0, num, beg, end));
+  EXPECT_NEAR(beg, 10.2, 1e-10);
+  EXPECT_NEAR(end, 11.8, 1e-10);
+
+  // A nadir image of another group does not count
+  info[1].beg_pose_time = 9.0;
+  info[1].rig_group = "other";
+  EXPECT_TRUE(asp::uncoveredTimeSpan(rig, info, 2, 6.0, 16.0, num, beg, end));
+  EXPECT_NEAR(beg, 10.2, 1e-10);
+  EXPECT_NEAR(end, 16.0, 1e-10);
+}
