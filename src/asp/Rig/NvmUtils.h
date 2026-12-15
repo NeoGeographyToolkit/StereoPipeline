@@ -31,8 +31,6 @@
 #include <vector>
 #include <string>
 
-#include <OpenMVG/tracks.hpp>
-
 namespace rig {
 
 // Helper function to find a keypoint for given iterator and update cid in the merged

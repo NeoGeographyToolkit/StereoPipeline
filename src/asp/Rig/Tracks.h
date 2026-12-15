@@ -24,19 +24,17 @@
 #include <map>
 
 #include <asp/Rig/RigTypeDefs.h>
+#include <vw/BundleAdjustment/Tracks.h>
 
 // TODO(oalexan1): Move here all tracks logic from interest_point.cc.
-
-namespace asp {
-  struct PairWiseMatches;
-}
 
 namespace rig {
 
 class cameraImage;
 
-void buildTracks(asp::PairWiseMatches const& match_map,
-                 rig::PidCidFid                             & pid_to_cid_fid);
+// Build tracks from pairwise matches. See vw::buildTracks() for the logic.
+void buildTracks(vw::PairWiseMatches const& match_map,
+                 rig::PidCidFid           & pid_to_cid_fid);
 
 // Remove duplicate tracks. There can still be two tracks with one contained
 // in the other or otherwise having shared elements. 

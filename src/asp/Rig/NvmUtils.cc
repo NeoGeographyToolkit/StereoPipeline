@@ -20,7 +20,6 @@
 #include <asp/Rig/BasicAlgs.h>
 #include <asp/Rig/Triangulation.h>
 #include <asp/Rig/RigTypeDefs.h>
-#include <asp/OpenMVG/tracks.hpp>
 
 #include <glog/logging.h>
 

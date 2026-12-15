@@ -24,6 +24,7 @@
 #include <asp/Rig/Detector.h>
 
 #include <vw/InterestPoint/InterestPoint.h>
+#include <vw/BundleAdjustment/Tracks.h>
 
 #include <opencv2/imgproc.hpp>
 #include <glog/logging.h>
@@ -43,7 +44,6 @@ namespace rig {
 
 namespace asp {
   class nvmData;
-  struct PairWiseMatches;
 }
 
 namespace rig {
@@ -110,7 +110,7 @@ void addMatchPairs(// Append from these
                    std::vector<Eigen::Vector2d>          const& keypoint_offsets,
                    KeyPointMap                           const& merged_keypoint_map,
                    int cid_shift, size_t num_out_cams,
-                   asp::PairWiseMatches                       & match_map);  // append here
+                   vw::PairWiseMatches                        & match_map);  // append here
 
 // Given some tracks read from nvm from disk, append the ones from
 // nvm. Some remapping is needed.  given that 'fid' values already

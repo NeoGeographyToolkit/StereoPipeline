@@ -22,18 +22,11 @@
 #include <asp/Rig/Tracks.h>
 #include <asp/Rig/RigTypeDefs.h>
 
-// Get rid of warning beyond our control
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-#pragma GCC diagnostic ignored "-Wunused-function"
-#pragma GCC diagnostic push
-#include <OpenMVG/numeric.h>
-#include <OpenMVG/projection.hpp>
-#include <OpenMVG/triangulation_nview.hpp>
-#include <asp/OpenMVG/tracks.hpp>
-#pragma GCC diagnostic pop
+#include <vw/BundleAdjustment/Tracks.h>
 
 #include <glog/logging.h>
 
+#include <iostream>
 #include <set>
 #include <vector>
 #include <map>
@@ -103,36 +96,24 @@ void splitTracksOneToOne(// Inputs
   return;
 }
 
-// Build tracks from pairs  
-void buildTracks(asp::PairWiseMatches const& match_map,
-                 rig::PidCidFid             & pid_to_cid_fid) { // output
+// Build tracks from pairwise matches. The same logic is used for the control
+// network in bundle_adjust and jitter_solve.
+void buildTracks(vw::PairWiseMatches const& match_map,
+                 rig::PidCidFid           & pid_to_cid_fid) { // output
 
   pid_to_cid_fid.clear(); // wipe the output
-  
-  asp::TracksBuilder trackBuilder;
-  trackBuilder.Build(match_map);  // Build:  Efficient fusion of correspondences
-  trackBuilder.Filter();          // Filter: Remove tracks that have conflict
-  // trackBuilder.ExportToStream(std::cout);
-  // Export tracks as a map (each entry is a sequence of imageId and featureIndex):
-  //  {TrackIndex => {(imageIndex, featureIndex), ... ,(imageIndex, featureIndex)}
-  asp::STLMAPTracks map_tracks;
-  trackBuilder.ExportToSTL(map_tracks);
-  trackBuilder = asp::TracksBuilder();   // wipe it
 
-  if (map_tracks.empty())
-    LOG(FATAL) << "No tracks left after filtering. Perhaps images "
-               << "are too dis-similar?\n";
-  
-  // Populate the filtered tracks
-  size_t num_elems = map_tracks.size();
-  pid_to_cid_fid.clear();
-  pid_to_cid_fid.resize(num_elems);
-  size_t curr_id = 0;
-  for (auto itr = map_tracks.begin(); itr != map_tracks.end(); itr++) {
-    for (auto itr2 = (itr->second).begin(); itr2 != (itr->second).end(); itr2++) {
-      pid_to_cid_fid[curr_id][itr2->first] = itr2->second;
-    }
-    curr_id++;
+  vw::TrackMap tracks;
+  vw::buildTracks(match_map, tracks);
+
+  if (tracks.empty())
+    LOG(FATAL) << "No tracks found. Perhaps images are too dis-similar?\n";
+
+  pid_to_cid_fid.resize(tracks.size());
+  size_t pid = 0;
+  for (auto it = tracks.begin(); it != tracks.end(); it++) {
+    pid_to_cid_fid[pid] = it->second;
+    pid++;
   }
 
   return;

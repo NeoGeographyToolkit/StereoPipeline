@@ -302,6 +302,13 @@ mapproject (:numref:`mapproject`):
   * Multi-band images (such as 4-band multispectral) are mapprojected correctly
     (:numref:`mapproj_multiband`).
 
+rig_calibrator (:numref:`rig_calibrator`):
+  * Build the tracks of feature matches with the same logic as the control
+    network of ``bundle_adjust``. Also for ``sfm_merge``. This finds more
+    observations and a better transform between merged maps.
+  * Keep only one-to-one matches for each image pair. A feature matched to
+    several others is ambiguous.
+
 Misc:
   * Rasters with ``AREA_OR_POINT=Point`` in the GeoTIFF header, such as the
     Copernicus DEM, are now read and written where GDAL places them. Before,

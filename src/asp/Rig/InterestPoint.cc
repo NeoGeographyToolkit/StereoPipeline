@@ -45,7 +45,6 @@
 #pragma GCC diagnostic push
 #include <OpenMVG/projection.hpp>
 #include <OpenMVG/triangulation_nview.hpp>
-#include <OpenMVG/tracks.hpp>
 #pragma GCC diagnostic pop
 
 #include <boost/filesystem.hpp>
@@ -271,6 +270,23 @@ void matchFeatures(std::mutex* match_mutex,
   match_mutex->unlock();
 }
 
+// Keep only the matches whose left and right features are each in no other
+// match. A feature matched to several others is ambiguous, and would put two
+// features from the same image in one track.
+void keepOneToOneMatches(std::vector<cv::DMatch> & matches) {
+  std::map<int, int> left_count, right_count;
+  for (auto const& m: matches) {
+    left_count[m.queryIdx]++;
+    right_count[m.trainIdx]++;
+  }
+  std::vector<cv::DMatch> out;
+  for (auto const& m: matches) {
+    if (left_count[m.queryIdx] == 1 && right_count[m.trainIdx] == 1)
+      out.push_back(m);
+  }
+  matches.swap(out);
+}
+
 // Match features while assuming that the input cameras can be used to filter out
 // outliers by reprojection error.
 // TODO(oalexan1): This can be fragile. What if input cameras have poor pointing info?
@@ -369,12 +385,17 @@ void matchFeaturesWithCams(std::mutex* match_mutex,
   cv::Mat H = cv::estimateAffine2D(left_vec, right_vec, inlier_mask, cv::RANSAC,
                                    ransacReprojThreshold, maxIters, confidence);
 
-  std::vector<vw::InterestPoint> left_ip, right_ip;
+  std::vector<cv::DMatch> inlier_matches;
   for (size_t j = 0; j < filtered_cv_matches.size(); j++) {
-    int left_ip_index = filtered_cv_matches.at(j).queryIdx;
-    int right_ip_index = filtered_cv_matches.at(j).trainIdx;
+    if (inlier_mask.at<uchar>(j, 0) != 0)
+      inlier_matches.push_back(filtered_cv_matches[j]);
+  }
+  keepOneToOneMatches(inlier_matches);
 
-    if (inlier_mask.at<uchar>(j, 0) == 0) continue;
+  std::vector<vw::InterestPoint> left_ip, right_ip;
+  for (size_t j = 0; j < inlier_matches.size(); j++) {
+    int left_ip_index = inlier_matches[j].queryIdx;
+    int right_ip_index = inlier_matches[j].trainIdx;
 
     cv::Mat left_desc = left_descriptors.row(left_ip_index);
     cv::Mat right_desc = right_descriptors.row(right_ip_index);
@@ -479,7 +500,7 @@ void addMatchPairs(// Append from these
                    std::vector<Eigen::Vector2d>          const& keypoint_offsets,
                    KeyPointMap                           const& merged_keypoint_map,
                    int cid_shift, size_t num_out_cams,
-                   asp::PairWiseMatches                       & match_map) {  // append here
+                   vw::PairWiseMatches                        & match_map) {  // append here
 
   // Sanity checks
   if (num_out_cams != merged_keypoint_map.size())
@@ -534,9 +555,9 @@ void addMatchPairs(// Append from these
       int fid2 = it2->second;
 
       // Append the pair
-      std::vector<asp::IndMatch> & mvg_matches
+      std::vector<vw::IndMatch> & pair_matches
         = match_map[std::make_pair(cid1, cid2)];  // alias
-      mvg_matches.push_back(asp::IndMatch(fid1, fid2));
+      pair_matches.push_back(vw::IndMatch(fid1, fid2));
     }  // end iterating over the track
   }
   return;
@@ -705,7 +726,7 @@ void detectMatchFeatures(// Inputs
 
   // Collect all keypoints in keypoint_map, and put the fid (indices of keypoints) in
   // match_map. It will be used to find the tracks.
-  asp::PairWiseMatches match_map;
+  vw::PairWiseMatches match_map;
   for (auto it = matches.begin(); it != matches.end(); it++) {
     std::pair<int, int> const& cid_pair = it->first;      // alias
 
@@ -727,7 +748,7 @@ void detectMatchFeatures(// Inputs
       findFid(right_ip, right_cid,
               keypoint_map, fid_count, right_fid);  // may change
 
-      match_map[cid_pair].push_back(asp::IndMatch(left_fid, right_fid));
+      match_map[cid_pair].push_back(vw::IndMatch(left_fid, right_fid));
     }
   }
   matches.clear(); matches = MATCH_MAP();  // mo longer needed
@@ -737,7 +758,7 @@ void detectMatchFeatures(// Inputs
   // a track, and will have a single triangulated xyz. Build such a track.
   buildTracks(match_map, pid_to_cid_fid);
   std::cout << "Tracks obtained after matching: " << pid_to_cid_fid.size() << std::endl;
-  match_map = asp::PairWiseMatches();  // wipe this, no longer needed
+  match_map = vw::PairWiseMatches();  // wipe this, no longer needed
 }
 
 void detectAddFeatures(// Inputs

@@ -42,7 +42,6 @@
 #include <OpenMVG/projection.hpp>
 #include <OpenMVG/triangulation_nview.hpp>
 #include <OpenMVG/numeric.h>
-#include <OpenMVG/tracks.hpp>
 #pragma GCC diagnostic pop
 
 #include <Eigen/Core>
