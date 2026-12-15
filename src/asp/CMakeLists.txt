@@ -359,8 +359,10 @@ if (NOT CORE_ASP_ONLY AND NOT ASP_STEREO_ONLY)
   find_external_library(TEXRECON ${ASP_DEPS_DIR} "" "texture_reconstruction" REQUIRED)
 endif()
 
-# Prioratize including files from the local code base and VW
+# Prioritize the local code base, then the generated config headers, then VW.
+# VW may be installed where ASP installs, with older copies of these headers.
 include_directories(BEFORE ${VISIONWORKBENCH_INCLUDE_DIR})
+include_directories(BEFORE ${CMAKE_BINARY_DIR}/src)
 include_directories(BEFORE ../)
 
 # Now that we have found all our external dependencies, generate a config.h file
@@ -462,6 +464,7 @@ set(ASP_SESSIONS_LIB_DEPENDENCIES AspCore AspCamera)
 # Add all of the library subdirectories
 
 add_subdirectory(Core)
+add_dependencies(AspCore asp_date_config)
 if (USE_ISIS)
     add_subdirectory(IsisIO)
 endif()

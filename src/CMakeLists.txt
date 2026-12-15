@@ -27,20 +27,6 @@ set(PACKAGE_NAME "NASA Ames Stereo Pipeline")
 set(PACKAGE_STRING "${PACKAGE_NAME} ${PACKAGE_VERSION}")
 set(PACKAGE_BUGREPORT "oleg.alexandrov@nasa.gov, scott.t.mcmichael@nasa.gov")
 
-# Fetch the Git hash and store in ASP_COMMIT_ID
-execute_process(
-  COMMAND git log -1 --format=%h
-  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-  OUTPUT_VARIABLE ASP_COMMIT_ID
-  OUTPUT_STRIP_TRAILING_WHITESPACE
-)
-
-# Find the build date in UTC. Will agree with the daily build date.
-# That because the build is started late at night in PST, which is
-# next morning in UTC, and by the time it is published it is next day
-# in PST, but midday or early evening in UTC.
-string(TIMESTAMP ASP_BUILD_DATE "%Y-%m-%d" UTC)
-
 #===============================================================================
 
 # Set the install path if not specified by the user.

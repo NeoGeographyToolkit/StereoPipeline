@@ -78,6 +78,15 @@ set(ASP_HAVE_PKG_TOOLS 1)
 message("Generating config file: ${CMAKE_BINARY_DIR}/src/asp/asp_config.h")
 configure_file(${CMAKE_SOURCE_DIR}/src/asp/asp_config.h.in ${CMAKE_BINARY_DIR}/src/asp/asp_config.h)
 
-# This file's data changes often so keep it separate to avoid recompilation.
-message("Generating config file: ${CMAKE_BINARY_DIR}/src/asp/asp_date_config.h")
-configure_file(${CMAKE_SOURCE_DIR}/src/asp/asp_date_config.h.in ${CMAKE_BINARY_DIR}/src/asp/asp_date_config.h)
+# The commit and build date change often, so they are in a separate file,
+# regenerated on every build, so they are current after a pull or commit.
+set(ASP_SOURCE_DIR ${CMAKE_SOURCE_DIR})
+set(ASP_DATE_CONFIG_FILE ${CMAKE_BINARY_DIR}/src/asp/asp_date_config.h)
+message("Generating config file: ${ASP_DATE_CONFIG_FILE}")
+include(${CMAKE_SOURCE_DIR}/src/asp/GenerateDateConfig.cmake)
+add_custom_target(asp_date_config ALL
+                  COMMAND ${CMAKE_COMMAND}
+                          -DASP_SOURCE_DIR=${ASP_SOURCE_DIR}
+                          -DASP_DATE_CONFIG_FILE=${ASP_DATE_CONFIG_FILE}
+                          -P ${CMAKE_SOURCE_DIR}/src/asp/GenerateDateConfig.cmake
+                  BYPRODUCTS ${ASP_DATE_CONFIG_FILE})
