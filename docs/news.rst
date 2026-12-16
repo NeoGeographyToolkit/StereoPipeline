@@ -84,6 +84,10 @@ bundle_adjust (:numref:`bundle_adjust`):
   * Bug fix: GCP no longer inherit the ``--heights-from-dem-robust-threshold``
     robust loss when ``--heights-from-dem`` is set and
     ``--gcp-robust-threshold`` is not.
+  * The log has the cost per constraint type before and after optimization
+    (:numref:`ba_cost_per_type`).
+  * For optical bar cameras, the solved motion of each camera is saved
+    (:numref:`ba_optical_bar_motion`).
 
 parallel_stereo (:numref:`parallel_stereo`):
   * Added the ``--mapproject`` option, to mapproject the raw input images onto a

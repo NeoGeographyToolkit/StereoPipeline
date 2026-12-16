@@ -201,6 +201,9 @@ int baOnePass(asp::BaOptions                & opt,
                              cnet, ba_state, dist_opts, problem, cam_residual_counts,
                              num_pixels_per_cam, pixels_per_cam, tri_points_per_cam,
                              pixel_sigmas);
+  // The cost of each constraint type is reported before and after the solve
+  std::vector<asp::CostTerm> cost_terms;
+  asp::recordCostTerm("pixel reprojection", problem.NumResidualBlocks(), cost_terms);
 
   // Hold the shared velocity fixed unless the user asked to float it.
   if (ba_state.has_shared_velocity() && !opt.intrinsics_options.velocity_float &&
@@ -214,6 +217,8 @@ int baOnePass(asp::BaOptions                & opt,
                              // Outputs
                              cnet, num_gcp, num_gcp_or_dem_residuals,
                              ba_state, problem);
+  asp::recordCostTerm("GCP and heights from DEM", problem.NumResidualBlocks(),
+                      cost_terms);
 
   // Add camera constraints
   if (opt.camera_weight > 0) {
@@ -230,6 +235,7 @@ int baOnePass(asp::BaOptions                & opt,
       problem.AddResidualBlock(cost_function, loss_function, camera);
     } // End loop through cameras.
   }
+  asp::recordCostTerm("camera weight", problem.NumResidualBlocks(), cost_terms);
 
   // Finer level control of only rotation. See also --camera-position-weight.
   // Note: A strong constraint here can prevent convergence as the is no loss function.
@@ -245,6 +251,7 @@ int baOnePass(asp::BaOptions                & opt,
       problem.AddResidualBlock(cost_function, loss_function, camera);
     }
   }
+  asp::recordCostTerm("rotation weight", problem.NumResidualBlocks(), cost_terms);
 
   // For cameras in an orbital group, the position is derived from the shared group
   // pose, so fix the per-camera translation before the solve.
@@ -254,6 +261,8 @@ int baOnePass(asp::BaOptions                & opt,
   int num_uncertainty_residuals = 0;
   asp::addCamPositionUncertaintyCostFun(opt, orig_cams, orig_ba_state, orbital_groups,
                                         ba_state, problem, num_uncertainty_residuals);
+  asp::recordCostTerm("camera position uncertainty", problem.NumResidualBlocks(),
+                      cost_terms);
 
   // Add a soft constraint to keep the cameras near the original position. Add one
   // constraint per reprojection error.
@@ -262,6 +271,8 @@ int baOnePass(asp::BaOptions                & opt,
     asp::addCamPosCostFun(opt, orig_ba_state, pixels_per_cam,
                           tri_points_per_cam, pixel_sigmas, orig_cams,
                           ba_state, problem, num_cam_pos_residuals);
+  asp::recordCostTerm("camera position weight", problem.NumResidualBlocks(),
+                      cost_terms);
 
   // Add a cost function meant to tie up to known disparity
   // (option --reference-terrain).
@@ -270,6 +281,7 @@ int baOnePass(asp::BaOptions                & opt,
   if (opt.reference_terrain != "")
     asp::addRefTerrainCostFun(opt, ba_state, problem,
                               reference_vec, interp_disp);
+  asp::recordCostTerm("reference terrain", problem.NumResidualBlocks(), cost_terms);
 
   // Add a ground constraints to keep points close to their initial positions
   int num_tri_residuals = 0;
@@ -278,6 +290,8 @@ int baOnePass(asp::BaOptions                & opt,
                           opt.tri_weight, opt.cost_function, opt.tri_robust_threshold,
                           // Outputs
                           ba_state, problem, num_tri_residuals);
+  asp::recordCostTerm("triangulated points (tri-weight)", problem.NumResidualBlocks(),
+                      cost_terms);
 
   const size_t MIN_KML_POINTS = 50;
   size_t kmlPointSkip = 30;
@@ -343,11 +357,15 @@ int baOnePass(asp::BaOptions                & opt,
   //  options->minimizer_type = ceres::LINE_SEARCH;
   //}
 
+  asp::reportCostPerTerm(problem, cost_terms, "before optimization",
+                         options.num_threads);
   vw_out() << "Starting the Ceres optimizer." << "\n";
   ceres::Solver::Summary summary;
   ceres::Solve(options, &problem, &summary);
   final_cost = summary.final_cost;
   vw_out() << summary.FullReport() << "\n";
+  asp::reportCostPerTerm(problem, cost_terms, "after optimization",
+                         options.num_threads);
   if (summary.termination_type == ceres::NO_CONVERGENCE) {
     // Print a clarifying message, so the user does not think that the algorithm failed.
     vw_out() << "Found a valid solution, but did not reach the actual minimum. This is expected and likely the produced solution is good enough.\n";
@@ -762,6 +780,11 @@ void do_ba_ceres(asp::BaOptions & opt, std::vector<Vector3> const& estimated_cam
   // opt.camera_models, but make copies as needed.
   std::vector<vw::CamPtr> optimized_cams;
   asp::calcOptimizedCameras(opt, ba_state, optimized_cams);
+
+  // The solved motion of each optical bar camera
+  if (opt.camera_type == BaCameraType_OpticalBar)
+    asp::saveOpticalBarMotionReport(opt.image_files, optimized_cams,
+                                    opt.out_prefix + "-optical_bar_motion.csv");
 
   // Find the camera centers. For linescan, this will return all samples.
   std::vector<std::vector<vw::Vector3>> opt_cam_positions;

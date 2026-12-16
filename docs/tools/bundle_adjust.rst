@@ -1122,6 +1122,36 @@ these errors are measured on the ground in meters, and not in the cameras
 in pixels. This file can be displayed and colorized in ``stereo_gui``
 as a scatterplot (:numref:`plot_csv`).
 
+.. _ba_cost_per_type:
+
+Cost per constraint type
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+Before and after optimization, the log prints, for each constraint type (pixel
+reprojection, GCP and heights from DEM, camera position, triangulated points,
+etc.), the number of residual blocks, their cost, and the percent of the total
+cost. The robust loss is applied, so this is the effective weight of each
+constraint type, as in ``jitter_solve`` (:numref:`jitter_cost_per_type`).
+
+.. _ba_optical_bar_motion:
+
+Optical bar motion
+^^^^^^^^^^^^^^^^^^
+
+For optical bar cameras (:numref:`kh9`), the file::
+
+    {output-prefix}-optical_bar_motion.csv
+
+has, for each camera after optimization, the speed (the norm of the velocity,
+in meters per scan), the angle in degrees between the velocity and the block
+track, the motion compensation factor, and the rotation from the initial to the
+final pose. The block track is the main direction of the camera centers. The
+rotation is a rotation vector in camera coordinates, with its components in
+degrees.
+
+The velocity of all cameras in a block should be close to the block track. A
+large angle suggests that the solver absorbed other errors into the motion.
+
 .. _adjust_files:
 
 Format of .adjust files
