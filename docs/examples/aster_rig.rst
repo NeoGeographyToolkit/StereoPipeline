@@ -203,6 +203,11 @@ If the offset is larger, the alignment transform must also be applied to the
 cameras (:numref:`ba_pc_align`) before solving for jitter, and stereo redone
 with the aligned cameras.
 
+If the disparity from the produced DEM to the reference DEM shows a nonlinear
+local pattern, which a rigid transform cannot remove, consider using
+``dem2gcp`` (:numref:`dem2gcp`) to create GCP. These can then be incorporated
+in the jitter solver below (:numref:`jitter_ctx_gcp`).
+
 Shared intrinsics
 ~~~~~~~~~~~~~~~~~
 
