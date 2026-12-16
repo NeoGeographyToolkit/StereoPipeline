@@ -209,8 +209,9 @@ void updateCameras(bool                                have_rig,
     // Current frame cam parameters. Will be updated for rig. 
     double * frame_arr = &frame_params[icam * (NUM_XYZ_PARAMS + NUM_QUAT_PARAMS)];
 
-    // A camera not tied to the rig is optimized in place, as without a rig
-    if (have_rig && rig_cam_info[icam].on_rig) {
+    // Only a camera whose poses follow the rig is rebuilt from its reference camera.
+    // Others, including the reference cameras, keep the optimized values as they are.
+    if (have_rig && asp::rigDerived(rig, rig_cam_info[icam])) {
       auto rig_info = rig_cam_info[icam];
       int ref_cam   = rig_info.ref_cam_index;
       int sensor_id = rig_info.sensor_id;
