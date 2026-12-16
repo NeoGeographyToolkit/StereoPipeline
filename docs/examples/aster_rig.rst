@@ -14,6 +14,20 @@ does not apply to some of the earliest and latest images.
 
 The results are compared with those obtained without the rig constraint.
 
+The rig
+~~~~~~~
+
+.. figure:: ../images/aster_rig_schematic.png
+   :name: aster_rig_schematic_fig
+
+   A schematic of ASTER as a rig. It shows 10 consecutive stereo pairs. The
+   satellite moves to the right. At each position the nadir camera looks down
+   (blue), and the backward camera looks back (orange), at ground the nadir
+   camera saw earlier. Where both cameras acquire images at the same time
+   (filled squares), the rig ties them. The first nadir images and the last
+   backward images (hollow squares) have no matching image in the rig. The
+   timing is described in :numref:`aster_rig_timing`.
+
 Data
 ~~~~
 
@@ -39,6 +53,8 @@ interpolation. It is called ``ref.tif`` below.
 The images are mapprojected onto a blurred copy of this DEM, ``ref_blur.tif``,
 which has fewer artifacts at steep slopes. It is made with ``dem_mosaic
 --dem-blur-sigma 2`` (:numref:`dem_mosaic`).
+
+.. _aster_rig_timing:
 
 How the two cameras pair up in time
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -162,10 +178,10 @@ with the correlator mode (:numref:`correlator-mode`), as in :numref:`dem2gcp`.
    :name: aster_rig_ba_diff_fig
 
    Left and middle: the east-west and north-south ground-plane disparity from
-   the hillshade of the reference DEM to that of the ASTER DEM after bundle
-   adjustment (:numref:`correlator-mode`), positive to the east and north.
+   the hillshade of the ASTER DEM after bundle adjustment to that of the
+   reference DEM (:numref:`correlator-mode`), positive to the east and south.
    Right: the ASTER DEM minus the reference DEM, with ``geodiff``
-   (:numref:`geodiff`). The disparities have medians of 6.7 m and -3.1 m, and
+   (:numref:`geodiff`). The disparities have medians of -6.7 m and -3.1 m, and
    NMADs of 13.7 m and 15.8 m, to be compared with the ground sample distance
    of 15 m/pixel. The DEM difference has a median of 1.3 m and an
    NMAD of 5.7 m. Jitter shows up as bands across the flight direction in the
@@ -311,9 +327,9 @@ Stereo is redone with the cameras from each run, for all 20 scenes.
 
    Results after jitter correction with the rig. Left and middle: the
    east-west and north-south ground-plane disparity from the hillshade of the
-   reference DEM to that of the ASTER DEM, positive to the east and north.
+   ASTER DEM to that of the reference DEM, positive to the east and south.
    Right: the ASTER DEM minus the reference DEM. The disparities have medians
-   of 7.1 m and -2.5 m, and NMADs of 13.1 m and 15.9 m. The DEM difference has
+   of -7.1 m and -2.5 m, and NMADs of 13.1 m and 15.9 m. The DEM difference has
    a median of 0.4 m and an NMAD of 3.3 m. The bands across the flight
    direction in the DEM difference are mostly gone.
 
