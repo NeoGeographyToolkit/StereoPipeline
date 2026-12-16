@@ -833,7 +833,8 @@ Command-line options
     this CSM linescan camera of the same sensor, and rotate the
     orientations so each pixel sees the same ground. Positions and times
     are kept. Write a CSM camera. Requires ``--camera-type linescan`` and
-    ``--input-camera``. See :numref:`cam_gen_linescan_intrinsics`.
+    ``--input-camera``. See :numref:`cam_gen_linescan_intrinsics`, and an
+    example in :numref:`aster_rig`.
 
 --threads <integer (default: 0)>
     Select the number of threads to use for each process. If 0, use

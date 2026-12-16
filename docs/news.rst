@@ -154,14 +154,15 @@ jitter_solve (:numref:`jitter_solve`):
     group near its initial fit (:numref:`jitter_orbit`).
   * Added ``--orbit-continuity-uncertainty``, to keep consecutive cameras of an
     orbital group in agreement where their times overlap (:numref:`jitter_orbit`).
-  * Orbital groups can be used with a rig, for the reference-sensor images
-    (:numref:`jitter_orbit`).
+  * Orbital groups can be used with a rig. The images whose cameras follow the
+    rig are left out of them (:numref:`jitter_orbit`).
   * With a rig, a linescan image may span the times of several consecutive
     reference-sensor images. The one covering each time is used
     (:numref:`jitter_rig`).
   * With a rig, a linescan image not covered in time by the reference sensor is
-    not used, with a warning. Added ``--bracket-len`` (:numref:`jitter_rig`).
-  * Added an example of modeling ASTER as a rig, for a strip of 20 scenes
+    solved for without the rig constraint. Added ``--bracket-len``
+    (:numref:`jitter_rig`).
+  * Added an example of modeling ASTER as a rig, for 20 consecutive scenes
     (:numref:`aster_rig`).
   * Added ``--heights-from-dem-list``, to constrain the triangulated points
     against several sites.

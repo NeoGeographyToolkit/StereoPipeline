@@ -72,7 +72,8 @@ Structure-from-Motion (SfM) and then create textured meshes.
 
 The images are acquired using a rig mounted on a robot on the ISS
 (:numref:`rig_calibrator_example`, :numref:`sfm_iss`) and with the MSL
-Curiosity rover (:numref:`rig_msl`).
+Curiosity rover (:numref:`rig_msl`). Jitter correction for ASTER
+with its two cameras modeled as a rig is in :numref:`aster_rig`.
 
 Somewhat related examples, but without using a rig or the above
 workflow, are in :numref:`sfm` (the images are acquired in orbit using
@@ -86,6 +87,7 @@ for an example using CSM cameras for the MSL rover, without employing SfM.
    examples/sfm_iss
    examples/msl
    examples/orbital_rig
+   examples/aster_rig
    
 Shape-from-Shading
 ==================

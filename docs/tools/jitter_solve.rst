@@ -297,12 +297,12 @@ the difference of the camera positions, and the difference of the orientations
 as a displacement on the ground, are divided by this uncertainty, in meters. The
 differences at the time halfway between the image centers are printed before
 and after the solve. With a rig, this keeps the poses of the other sensors from
-jumping where the reference camera changes.
+jumping where the reference camera changes. An example is in :numref:`aster_rig`.
 
 This constraint is only for CSM linescan cameras. With a rig
-(:numref:`jitter_rig`), only the images acquired with the reference sensor can
-be in an orbital group, as the cameras of the other sensors follow them through
-the rig.
+(:numref:`jitter_rig`), the images whose cameras follow the reference sensor
+through the rig are left out of the orbital groups, as they have no poses of
+their own. Hence a group may list all images of a pass.
 
 Resampling the poses
 ~~~~~~~~~~~~~~~~~~~~
@@ -1430,8 +1430,8 @@ of 4,000 - 5,000 pixels along each dimension.
 
 See :numref:`jitter_limitations` regarding limitations of this program.
 
-For a strip of consecutive scenes, with the nadir and backward cameras tied by a
-rig, see :numref:`aster_rig`.
+For a collection of consecutive scenes, with the nadir and backward cameras
+tied by a rig, see :numref:`aster_rig`.
 
 Setup
 ^^^^^
@@ -1980,7 +1980,8 @@ Rig constraints
 This solver can model the fact that the input images have been acquired with 
 one or more rigs. A rig can have one or more sensors. A sensor can be frame or
 linescan. Each rig can acquire several data collections. Each rig can have its
-own design.
+own design. An example with the two linescan cameras of ASTER is in
+:numref:`aster_rig`.
 
 Rig configuration
 ^^^^^^^^^^^^^^^^^
@@ -2012,7 +2013,7 @@ Assumptions
    period.
    
  - The acquisition times of all sensors on a rig during a contiguous observation
-   stretch must be within the time range of the reference sensor, to avoid
+   stretch should be within the time range of the reference sensor, to avoid
    extrapolation in time. That range can be covered by several consecutive
    reference-sensor linescan cameras in the same group. For each time, the
    reference camera whose pose time range contains it, with the closest middle
@@ -2022,11 +2023,11 @@ Assumptions
    reference cameras agree where one hands off to the next.
 
  - As of build 2026/12 (:numref:`release`), a non-reference linescan image
-   whose lines are not all in the time range of the reference sensor is not
-   used, with a warning. The pose samples of a linescan camera extend a little
-   past its first and last lines. These may be linearly extrapolated from the
-   reference cameras up to ``--bracket-len`` seconds. An example is in
-   :numref:`aster_rig`.
+   whose lines are not all in the time range of the reference sensor is solved
+   for without the rig constraint, as if there were no rig, with a warning. The
+   pose samples of a linescan camera extend a little past its first and last
+   lines. These may be linearly extrapolated from the reference cameras up to
+   ``--bracket-len`` seconds. An example is in :numref:`aster_rig`.
 
  - The acquisition times are known very accurately.  
  
@@ -2734,13 +2735,15 @@ Command-line options for jitter_solve
     times overlap. Only cameras pointing within a degree of each other are
     paired. The position difference, and the orientation difference as a ground
     displacement, have this uncertainty, in meters (1 sigma). Needs
-    ``--orbital-group-list``. See :numref:`jitter_orbit`.
+    ``--orbital-group-list``. See :numref:`jitter_orbit`, and an example
+    in :numref:`aster_rig`.
 
 --bracket-len <double (default: 0.6)>
     With a rig, the pose samples of a non-reference linescan camera past its
     first and last image lines may be linearly extrapolated from the
     reference-sensor cameras up to this many seconds. Otherwise the image is
-    not used. Lower this for high-resolution sensors. See :numref:`jitter_rig`.
+    solved for without the rig constraint. Lower this for high-resolution
+    sensors. See :numref:`jitter_rig`, and an example in :numref:`aster_rig`.
 
 --camera-position-weight <double (default: 0.0)>
     A soft constraint to keep the camera positions close to the original values.
@@ -2887,7 +2890,8 @@ Command-line options for jitter_solve
     configuration file (:numref:`jitter_rig`). The intrinsics will be read, but
     not the transforms between sensors, as those will be auto-computed (unless
     ``--use-initial-rig-transforms`` is set). The optimized rig, including the
-    sensor transforms, will be saved.
+    sensor transforms, will be saved. Examples are in
+    :numref:`jitter_no_baseline_example` and :numref:`aster_rig`.
 
 --fix-rig-translations
     Fix the translation component of the transforms between the sensors on a rig.
