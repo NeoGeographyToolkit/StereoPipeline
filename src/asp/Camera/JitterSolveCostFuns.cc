@@ -913,7 +913,7 @@ void addReprojCamErrs(asp::BaBaseOptions                    const & opt,
           UsgsAstroFrameSensorModel * ref_frame_model
             = dynamic_cast<UsgsAstroFrameSensorModel*>(ref_csm);
 
-          if (rig.isRefSensor(sensor_id)) // Do not need the rig
+          if (!asp::rigDerived(rig, rig_info)) // Do not need the rig
             addLsOrFrameReprojectionErr(opt, icam, ls_model, frame_model, frame_params,
                                         pix_obs, pix_wt, tri_point, problem);
           else // Use the rig

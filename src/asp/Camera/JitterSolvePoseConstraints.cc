@@ -357,8 +357,8 @@ void addHardCamPositionConstraint(asp::BaBaseOptions               const& opt,
   for (int pass = 0; pass < 1; pass++) {
     for (int icam = 0; icam < (int)crn.size(); icam++) {
 
-      // With a rig, only the ref sensor has rotation constraints 
-      if (have_rig && !rig.isRefSensor(rig_cam_info[icam].sensor_id))
+      // With a rig, the cameras whose poses follow the rig have no such constraints
+      if (have_rig && asp::rigDerived(rig, rig_cam_info[icam]))
         continue;
 
       double count = count_per_cam[pass][icam];
@@ -450,8 +450,8 @@ void addSoftCamPositionConstraint(asp::BaBaseOptions           const& opt,
   for (int pass = 0; pass < 2; pass++) {
     for (int icam = 0; icam < (int)crn.size(); icam++) {
 
-      // With a rig, only the ref sensor has rotation constraints 
-      if (have_rig && !rig.isRefSensor(rig_cam_info[icam].sensor_id))
+      // With a rig, the cameras whose poses follow the rig have no such constraints
+      if (have_rig && asp::rigDerived(rig, rig_cam_info[icam]))
         continue;
 
       double median_wt = weight_per_cam[pass][icam];
@@ -537,8 +537,8 @@ void addQuatNormRotationConstraints(
   if (opt.rotation_weight > 0.0) {
     for (int icam = 0; icam < (int)crn.size(); icam++) {
 
-      // With a rig, only the ref sensor has rotation constraints 
-      if (have_rig && !rig.isRefSensor(rig_cam_info[icam].sensor_id))
+      // With a rig, the cameras whose poses follow the rig have no such constraints
+      if (have_rig && asp::rigDerived(rig, rig_cam_info[icam]))
         continue;
 
       UsgsAstroLsSensorModel * ls_model

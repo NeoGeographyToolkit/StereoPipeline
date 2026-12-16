@@ -168,3 +168,20 @@ TEST(JitterSolveRig, RigTimesUsable) {
   EXPECT_NEAR(asp::refCoverageGap(rig, info, 2, 21.0), 2.0, 1e-10);
   EXPECT_NEAR(asp::refCoverageGap(rig, info, 2, -0.5), 0.5, 1e-10);
 }
+
+// Only a non-reference camera tied to the rig has its poses found from the rig. A
+// reference camera, and a non-reference camera not covered in time, are solved for
+// on their own.
+TEST(JitterSolveRig, RigDerived) {
+  rig::RigSet rig;
+  rig.cam_set = {{"nadir", "back"}};
+  rig.cam_names = {"nadir", "back"};
+
+  asp::RigCamInfo nadir, back;
+  nadir.sensor_id = 0;
+  back.sensor_id = 1;
+  EXPECT_FALSE(asp::rigDerived(rig, nadir));
+  EXPECT_TRUE(asp::rigDerived(rig, back));
+  back.on_rig = false;
+  EXPECT_FALSE(asp::rigDerived(rig, back));
+}

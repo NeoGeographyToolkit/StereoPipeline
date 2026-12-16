@@ -52,6 +52,11 @@ RigCamInfo::RigCamInfo() {
   end_pose_time  = nan;
   cam_index      = nan;
   ref_cam_index  = nan;
+  on_rig         = true;
+}
+
+bool rigDerived(rig::RigSet const& rig, RigCamInfo const& info) {
+  return info.on_rig && !rig.isRefSensor(info.sensor_id);
 }
 
 // Find the time bounds for a linescan sensor
@@ -322,7 +327,7 @@ void checkRefCoverage(rig::RigSet const& rig,
   int num_samples = 50;
   for (size_t icam = 0; icam < rig_cam_info.size(); icam++) {
     RigCamInfo const& info = rig_cam_info[icam]; // alias
-    if (info.sensor_type != RIG_LINESCAN_SENSOR || rig.isRefSensor(info.sensor_id))
+    if (info.sensor_type != RIG_LINESCAN_SENSOR || !rigDerived(rig, info))
       continue;
     UsgsAstroLsSensorModel const* ls_model
       = dynamic_cast<UsgsAstroLsSensorModel const*>(csm_models[icam]->m_gm_model.get());
@@ -437,14 +442,14 @@ bool rigTimesUsable(rig::RigSet const& rig,
   return (max_extrap <= bracket_len);
 }
 
-void findRigImagesToDrop(rig::RigSet const& rig,
+void findRigImagesOffRig(rig::RigSet const& rig,
                          std::vector<asp::CsmModel*> const& csm_models,
                          std::vector<RigCamInfo> const& rig_cam_info,
                          double bracket_len,
                          // Outputs
-                         std::vector<int> & drop_indices) {
+                         std::vector<int> & off_rig_indices) {
 
-  drop_indices.clear();
+  off_rig_indices.clear();
   int num_samples = 50;
   for (size_t icam = 0; icam < rig_cam_info.size(); icam++) {
     RigCamInfo const& info = rig_cam_info[icam]; // alias
@@ -474,21 +479,21 @@ void findRigImagesToDrop(rig::RigSet const& rig,
                                  sample_t0, sample_t1, bracket_len, num_samples,
                                  beg_gap, end_gap, max_extrap);
     if (!usable) {
-      drop_indices.push_back(icam);
+      off_rig_indices.push_back(icam);
       if (beg_gap <= end_gap) {
         // Report the uncovered times as image lines. The line time is close to linear.
         double scale = (ls_model->m_nLines - 1.0) / (line_t1 - line_t0);
         int beg_line = (int)round((beg_gap - line_t0) * scale);
         int end_line = (int)round((end_gap - line_t0) * scale);
-        vw::vw_out(vw::WarningMessage) << "Not using image " << info.image_file
-          << ", as no camera of the reference sensor covers the acquisition times of "
-          << "its lines " << beg_line << " to " << end_line << " (out of "
-          << ls_model->m_nLines << ").\n";
+        vw::vw_out(vw::WarningMessage) << "Solving for image " << info.image_file
+          << " without the rig constraint, as no camera of the reference sensor "
+          << "covers the acquisition times of its lines " << beg_line << " to "
+          << end_line << " (out of " << ls_model->m_nLines << ").\n";
       } else {
-        vw::vw_out(vw::WarningMessage) << "Not using image " << info.image_file
-          << ", as its pose samples extend " << max_extrap << " seconds past the "
-          << "times covered by the reference sensor, which is more than "
-          << "--bracket-len.\n";
+        vw::vw_out(vw::WarningMessage) << "Solving for image " << info.image_file
+          << " without the rig constraint, as its pose samples extend "
+          << max_extrap << " seconds past the times covered by the reference "
+          << "sensor, which is more than --bracket-len.\n";
       }
     } else if (max_extrap > 0.0) {
       vw::vw_out() << "Pose samples of image " << info.image_file << " extend "
@@ -759,10 +764,18 @@ void calcRigTransforms(rig::RigSet const& rig,
     return;
   }
 
+  // Start with the transforms in the rig configuration. These are kept for a
+  // sensor with no camera tied to the rig.
+  for (int sensor_id = 0; sensor_id < num_rig_sensors; sensor_id++)
+    rig::rigid_transform_to_array(rig.ref_to_cam_trans[sensor_id],
+      &ref_to_curr_sensor_vec[rig::NUM_RIGID_PARAMS * sensor_id]);
+
   std::map<int, std::vector<Eigen::MatrixXd>> transforms_map;
   for (int icam = 0; icam < (int)csm_models.size(); icam++) {
 
     auto const& rig_info = rig_cam_info[icam]; // alias
+    if (!rig_info.on_rig)
+      continue;
     Eigen::Affine3d ref_to_curr;
 
     // Get the underlying linescan model or frame model
@@ -850,6 +863,14 @@ void calcRigTransforms(rig::RigSet const& rig,
     
   } // End loop through cameras
   
+  // A non-reference sensor with no camera tied to the rig
+  for (int sensor_id = 0; sensor_id < num_rig_sensors; sensor_id++) {
+    if (!rig.isRefSensor(sensor_id) &&
+        transforms_map.find(sensor_id) == transforms_map.end())
+      vw::vw_out(vw::WarningMessage) << "No image of rig sensor "
+        << rig.cam_names[sensor_id] << " is tied to the rig.\n";
+  }
+
   // Find the median, for robustness. 
   for (auto it = transforms_map.begin(); it != transforms_map.end(); it++) {
 
@@ -891,6 +912,7 @@ void populateRigCamInfo(rig::RigSet const& rig,
                         std::vector<asp::CsmModel*> const& csm_models,
                         std::map<int, int> const& cam2group,
                         bool use_initial_rig_transforms,
+                        double bracket_len,
                         // Outputs
                         std::vector<RigCamInfo> & rig_cam_info,
                         std::vector<double>     & ref_to_curr_sensor_vec,
@@ -914,7 +936,15 @@ void populateRigCamInfo(rig::RigSet const& rig,
   // that is acquired with the reference sensor
   findClosestRefCamera(rig, csm_models, rig_cam_info);
 
-  // Each non-reference linescan image must be covered in time by reference cameras
+  // The non-reference linescan images not covered in time by the reference cameras
+  // are solved for without the rig constraint
+  std::vector<int> off_rig_indices;
+  findRigImagesOffRig(rig, csm_models, rig_cam_info, bracket_len, off_rig_indices);
+  for (int icam: off_rig_indices)
+    rig_cam_info[icam].on_rig = false;
+
+  // Each non-reference linescan image tied to the rig must be covered in time by
+  // reference cameras
   checkRefCoverage(rig, csm_models, rig_cam_info);
 
   // Find the initial guess rig transforms based on all camera-to-world transforms

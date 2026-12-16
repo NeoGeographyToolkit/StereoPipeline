@@ -437,8 +437,8 @@ void handle_arguments(int argc, char *argv[], Options& opt, rig::RigSet & rig) {
     ("bracket-len", po::value(&opt.bracket_len)->default_value(0.6, "0.6"),
      "With a rig, the pose samples of a non-reference linescan camera past its first "
      "and last image lines may be linearly extrapolated from the reference-sensor "
-     "cameras up to this many seconds. Otherwise the image is not used. Lower this "
-     "for high-resolution sensors.")
+     "cameras up to this many seconds. Otherwise the image is solved for without "
+     "the rig constraint. Lower this for high-resolution sensors.")
     ("use-initial-rig-transforms",
      po::bool_switch(&opt.use_initial_rig_transforms)->default_value(false)->implicit_value(true),
      "Use the transforms between the sensors (ref_to_sensor_transform) of the rig "
@@ -1343,23 +1343,19 @@ void jitterSolvePass(int                                 pass,
     std::vector<asp::OrbitGroup> const* frame_groups = NULL;
     if (have_curve_prior && pass > 0)
       frame_groups = &orig_orbit_groups;
+    // With a rig, the cameras whose poses follow the rig are left out of the
+    // orbital groups, as they have no poses of their own
+    std::vector<bool> skip_cam;
+    if (have_rig) {
+      skip_cam.resize(opt.image_files.size(), false);
+      for (size_t icam = 0; icam < opt.image_files.size(); icam++)
+        skip_cam[icam] = asp::rigDerived(rig, rig_cam_info[icam]);
+    }
     asp::buildOrbitGroups(opt.orbital_group_list, opt.orbit_polynomial_degree,
-                          opt.image_files, csm_models, frame_groups,
+                          opt.image_files, csm_models, frame_groups, skip_cam,
                           orbit_groups); // output
     if (pass == 0)
       orig_orbit_groups = orbit_groups;
-    // With a rig, only the reference-sensor cameras have their own poses, and the
-    // others follow them, so only those can be in an orbital group.
-    if (have_rig) {
-      for (auto const& group: orbit_groups) {
-        for (int icam: group.cams) {
-          if (!rig.isRefSensor(rig_cam_info[icam].sensor_id))
-            vw_throw(ArgumentErr() << "With --rig-config, an orbital group can "
-                     << "have only images acquired with a reference sensor. Found: "
-                     << opt.image_files[icam] << "\n");
-        }
-      }
-    }
     asp::orbitDeviations(orbit_groups, csm_models, init_orbit_devs);
     asp::printOrbitDeviations("Initial", init_orbit_devs);
     asp::addOrbitConstraint(csm_models, opt.orbit_uncertainty,
@@ -1638,51 +1634,6 @@ void jitterSolvePass(int                                 pass,
 
 } // end jitterSolvePass
 
-// With a rig, remove the non-reference linescan images whose acquisition times are
-// not covered by the reference-sensor cameras, with a warning for each.
-void dropRigImagesNotCovered(rig::RigSet const& rig, Options & opt,
-                             std::vector<asp::CsmModel*> & csm_models) {
-
-  std::vector<RigCamInfo> rig_cam_info;
-  populateInitRigCamInfo(rig, opt.image_files, opt.camera_files, csm_models,
-                         rig_cam_info);
-  std::vector<int> drop_indices;
-  findRigImagesToDrop(rig, csm_models, rig_cam_info, opt.bracket_len, drop_indices);
-  if (drop_indices.empty())
-    return;
-
-  std::set<int> drop(drop_indices.begin(), drop_indices.end());
-  std::vector<std::string> image_files, camera_files;
-  std::vector<vw::CamPtr> camera_models;
-  std::vector<asp::CsmModel*> kept_csm_models;
-  std::map<int, int> cam2group;
-  int num_non_ref = 0;
-  for (size_t icam = 0; icam < opt.image_files.size(); icam++) {
-    if (drop.find(icam) != drop.end())
-      continue;
-    auto it = opt.cam2group.find(icam);
-    if (it != opt.cam2group.end())
-      cam2group[image_files.size()] = it->second;
-    if (!rig.isRefSensor(rig_cam_info[icam].sensor_id))
-      num_non_ref++;
-    image_files.push_back(opt.image_files[icam]);
-    camera_files.push_back(opt.camera_files[icam]);
-    camera_models.push_back(opt.camera_models[icam]);
-    kept_csm_models.push_back(csm_models[icam]);
-  }
-  if (num_non_ref == 0)
-    vw_throw(ArgumentErr() << "With --rig-config, no image of a non-reference "
-             << "sensor is covered in time by the reference-sensor cameras.\n");
-
-  vw_out() << "Using " << image_files.size() << " out of " << opt.image_files.size()
-           << " images.\n";
-  opt.image_files   = image_files;
-  opt.camera_files  = camera_files;
-  opt.camera_models = camera_models;
-  opt.cam2group     = cam2group;
-  csm_models        = kept_csm_models;
-}
-
 void run_jitter_solve(int argc, char* argv[]) {
 
   // Parse arguments and perform validation
@@ -1725,14 +1676,13 @@ void run_jitter_solve(int argc, char* argv[]) {
   // TODO(oalexan1): Must check that there exist images for all rig sensors, and
   // there are no images without a rig. Otherwise the results are quietly bad.
   bool have_rig = (opt.rig_config != "");
-  if (have_rig)
-    dropRigImagesNotCovered(rig, opt, csm_models);
   std::vector<RigCamInfo> rig_cam_info;
   std::vector<double> ref_to_curr_sensor_vec;
   TimestampMap timestamp_map;
   if (have_rig)
     populateRigCamInfo(rig, opt.image_files, opt.camera_files, csm_models,
                        opt.cam2group, opt.use_initial_rig_transforms,
+                       opt.bracket_len,
                        // Outputs
                        rig_cam_info, ref_to_curr_sensor_vec, timestamp_map);
 

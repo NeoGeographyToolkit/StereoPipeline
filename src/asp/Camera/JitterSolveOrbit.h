@@ -65,12 +65,14 @@ vw::Vector2 orbitCurve(OrbitGroup const& group, double along);
 
 // Build the orbital groups from --orbital-group-list (comma-separated files, each
 // listing the images of one group), and fit the initial curve to the current
-// position samples. If frame_groups is not NULL, use their orbit frames.
+// position samples. If frame_groups is not NULL, use their orbit frames. The
+// cameras with skip_cam set, such as those whose poses follow a rig, are left out.
 void buildOrbitGroups(std::string const& orbital_group_list,
                       int degree,
                       std::vector<std::string> const& image_files,
                       std::vector<asp::CsmModel*> const& csm_models,
                       std::vector<OrbitGroup> const* frame_groups,
+                      std::vector<bool> const& skip_cam,
                       // Outputs
                       std::vector<OrbitGroup> & groups);
 

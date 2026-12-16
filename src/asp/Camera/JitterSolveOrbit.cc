@@ -114,6 +114,7 @@ void buildOrbitGroups(std::string const& orbital_group_list,
                       std::vector<std::string> const& image_files,
                       std::vector<asp::CsmModel*> const& csm_models,
                       std::vector<OrbitGroup> const* frame_groups,
+                      std::vector<bool> const& skip_cam,
                       // Outputs
                       std::vector<OrbitGroup> & groups) {
 
@@ -150,6 +151,8 @@ void buildOrbitGroups(std::string const& orbital_group_list,
                      << "' has image '" << images[j]
                      << "' that is not among the input images.\n");
       int icam = it->second;
+      if (!skip_cam.empty() && skip_cam[icam])
+        continue;
       if (cam2group[icam] >= 0)
         vw::vw_throw(vw::ArgumentErr() << "Image '" << images[j]
                      << "' is listed in more than one orbital group.\n");

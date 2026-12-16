@@ -68,6 +68,10 @@ struct RigCamInfo {
   // within a contigious time interval. Acquisitions at at a different time
   // intervals and/or a different rig must have different group names.
   std::string rig_group;
+
+  // False for a non-reference camera whose times the reference sensor does not
+  // cover. Such a camera is solved for on its own, without the rig constraint.
+  bool on_rig;
    
   // Declare the constructor
   RigCamInfo();
@@ -85,6 +89,7 @@ void populateRigCamInfo(rig::RigSet const& rig,
                         std::vector<asp::CsmModel*> const& csm_models,
                         std::map<int, int> const& cam2group,
                         bool use_initial_rig_transforms,
+                        double bracket_len,
                         // Outputs
                         std::vector<RigCamInfo> & rig_cam_info,
                         std::vector<double>     & ref_to_curr_sensor_vec,
@@ -157,14 +162,18 @@ void populateInitRigCamInfo(rig::RigSet const& rig,
                             // Outputs
                             std::vector<RigCamInfo> & rig_cam_info);
 
-// Find the non-reference linescan images that cannot be used with the rig, per
+// Find the non-reference linescan images that cannot be tied to the rig, per
 // rigTimesUsable(), and print a warning for each.
-void findRigImagesToDrop(rig::RigSet const& rig,
+void findRigImagesOffRig(rig::RigSet const& rig,
                          std::vector<asp::CsmModel*> const& csm_models,
                          std::vector<RigCamInfo> const& rig_cam_info,
                          double bracket_len,
                          // Outputs
-                         std::vector<int> & drop_indices);
+                         std::vector<int> & off_rig_indices);
+
+// If the poses of this camera are found from the reference sensor and the rig
+// transform, rather than being solved for on their own
+bool rigDerived(rig::RigSet const& rig, RigCamInfo const& info);
 
 // Check num_samples times from t0 to t1 for camera icam. Return true if some are
 // not in the pose time span of any reference-sensor camera of its rig group, with

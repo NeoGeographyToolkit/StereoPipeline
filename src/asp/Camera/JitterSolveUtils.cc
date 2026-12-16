@@ -209,7 +209,8 @@ void updateCameras(bool                                have_rig,
     // Current frame cam parameters. Will be updated for rig. 
     double * frame_arr = &frame_params[icam * (NUM_XYZ_PARAMS + NUM_QUAT_PARAMS)];
 
-    if (have_rig) {
+    // A camera not tied to the rig is optimized in place, as without a rig
+    if (have_rig && rig_cam_info[icam].on_rig) {
       auto rig_info = rig_cam_info[icam];
       int ref_cam   = rig_info.ref_cam_index;
       int sensor_id = rig_info.sensor_id;
