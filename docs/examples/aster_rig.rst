@@ -304,8 +304,7 @@ default), so that a 3B image whose lines are covered stays on the rig.
 Results
 ~~~~~~~
 
-Stereo is redone with the cameras from each run, for the 13 scenes that have
-both images with the rig.
+Stereo is redone with the cameras from each run, for all 20 scenes.
 
 .. figure:: ../images/aster_rig_rig_diff.png
    :name: aster_rig_rig_diff_fig
@@ -314,8 +313,9 @@ both images with the rig.
    east-west and north-south ground-plane disparity from the hillshade of the
    reference DEM to that of the ASTER DEM, positive to the east and north.
    Right: the ASTER DEM minus the reference DEM. The disparities have medians
-   of 7.3 m and -3.5 m, and NMADs of 12.4 m and 14.8 m. The bands across the
-   flight direction in the DEM difference are mostly gone.
+   of 7.1 m and -2.5 m, and NMADs of 13.1 m and 15.9 m. The DEM difference has
+   a median of 0.4 m and an NMAD of 3.3 m. The bands across the flight
+   direction in the DEM difference are mostly gone.
 
 .. figure:: ../images/aster_rig_jitter.png
    :name: aster_rig_jitter_fig
@@ -323,27 +323,30 @@ both images with the rig.
    The effect of the rig, after jitter correction. Left: the ASTER DEM without
    the rig minus the reference DEM. Middle: the same with the rig. Right: the
    ASTER DEM with the rig minus the one without. The two differ in weak bands
-   of a couple of meters.
+   of a couple of meters, much less than the bands before jitter correction
+   (:numref:`aster_rig_ba_diff_fig`).
 
 The statistics of the DEM minus the reference DEM, and the median of the
-triangulation error, over the 13 scenes, are:
+triangulation error, over the 20 scenes, are:
 
 ====================  ======  ======  ==========  ==========
 Cameras               Median  NMAD    95% of abs  Tri. error
 ====================  ======  ======  ==========  ==========
-Bundle adjustment     1.30 m  5.59 m  13.5 m      1.90 m
-Jitter, without rig   0.27 m  3.46 m  11.0 m      0.82 m
-Jitter, with rig      0.51 m  3.57 m  11.1 m      0.85 m
+Bundle adjustment     1.34 m  5.66 m  13.4 m      2.19 m
+Jitter, without rig   0.28 m  3.27 m  10.6 m      0.79 m
+Jitter, with rig      0.38 m  3.29 m  10.6 m      0.78 m
 ====================  ======  ======  ==========  ==========
 
 Jitter correction reduces the bands across the flight direction. The rig result
-is close to the one without the rig. The two DEMs differ by an NMAD of 0.75 m,
-and the one with the rig is about 0.2 m higher. The horizontal misregistration
+is close to the one without the rig. The two DEMs differ by an NMAD of 0.56 m,
+and the one with the rig is about 0.1 m higher. The horizontal misregistration
 is about the same for both.
 
-The rig has half as many free poses, as the 3B cameras follow the 3N ones. Its
+The rig has fewer free poses, as most 3B cameras follow the 3N ones. Its
 result here is not better than without it, but it is more constrained, which may
 help where the matches are weak.
 
 The rig constrains only the middle of the collection. At the ends, the first
-3N images and the last 3B images are solved for as without the rig.
+3N images and the last 3B images are solved for as without the rig. Over the 7
+end scenes the DEMs with and without the rig differ by an NMAD of 0.44 m, and
+over the 13 middle ones by 0.64 m.
