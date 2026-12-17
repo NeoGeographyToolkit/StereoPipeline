@@ -49,12 +49,27 @@ else
     mv -f asp_deps.tar.gz asp_deps_p1.tar.gz
 fi
 
-# Upload to a BinaryBuilder release (full clobber of the same tag).
+# Upload with --clobber on the existing release, or create it if the tag is
+# absent. More robust than delete-then-create, which can leave the release gone.
 gh=$(ls -d $HOME/*conda3/envs/gh/bin/gh 2>/dev/null | head -1)
 repo=NeoGeographyToolkit/BinaryBuilder
-$gh release delete "$tag" -R "$repo" --yes 2>/dev/null || true
-$gh release create "$tag" -R "$repo" -t "$tag" \
-  -n "linux-aarch64 ASP deps (conda-pack; openblas; VW/ASP excluded)" \
-  asp_deps_p1.tar.gz python_isis10.tar.gz
-[ -f asp_deps_p2.tar.gz ] && $gh release upload "$tag" -R "$repo" asp_deps_p2.tar.gz
+if $gh api "repos/$repo/releases/tags/$tag" >/dev/null 2>&1; then
+    for f in asp_deps_p1.tar.gz asp_deps_p2.tar.gz python_isis10.tar.gz; do
+        if [ -f $f ]; then
+            $gh release upload "$tag" -R "$repo" --clobber $f
+        fi
+    done
+    if [ ! -f asp_deps_p2.tar.gz ]; then
+        # Drop a stale p2 from a prior 2-part split, else the consumer's
+        # cat asp_deps_p*.tar.gz appends garbage.
+        $gh release delete-asset "$tag" -R "$repo" asp_deps_p2.tar.gz -y 2>/dev/null || true
+    fi
+else
+    $gh release create "$tag" -R "$repo" -t "$tag" \
+      -n "linux-aarch64 ASP deps (conda-pack, openblas, VW and ASP excluded)" \
+      asp_deps_p1.tar.gz python_isis10.tar.gz
+    if [ -f asp_deps_p2.tar.gz ]; then
+        $gh release upload "$tag" -R "$repo" asp_deps_p2.tar.gz
+    fi
+fi
 echo "Uploaded $tag to $repo"

@@ -1,124 +1,148 @@
 #!/bin/bash
 
-# To update the Mac dependencies or create new ones, in manual (interactive)
-# mode, run the ssh_mac_x64.yml / ssh_mac_arm.yml action to get ssh access to a
-# Mac cloud instance.
+# Save the macOS ASP dependencies as a BinaryBuilder release, for the Mac cloud
+# builds (build_test.sh) and for building ASP on a Mac. Run on a Mac that has
+# the asp_deps and python_isis10 conda envs for the target platform (osx-arm64,
+# or osx-64, which can be built on an ARM Mac under Rosetta). The Mac analog of
+# save_linux_deps.sh. Uses conda-pack, as a conda env is not relocatable by a
+# plain tar (conda-pack records the baked prefix, the consumer runs the bundled
+# conda-unpack).
+#
+# The env must be solved with CONDA_OVERRIDE_OSX=11.0, so it runs on older
+# macOS versions. The deps tarball excludes VW and ASP, which the cloud build
+# makes from source, and the elas plugin, which build_test.sh builds.
+#
+# Usage:
+#   save_mac_deps.sh <tag> [--asp-deps <env>] [--python <env>] [--no-upload]
+#                          [--test]
+# The env names default to asp_deps and python_isis10. --no-upload only packs.
+# --test unpacks the result in a temporary dir, runs conda-unpack and re-signs,
+# and checks that a few tools run. The tag must match build_test.sh.
 
-# Then, fetch/build/update the dependencies. See 
-# https://stereopipeline.readthedocs.io/en/latest/building_asp.html
-# for a high-level overview.
+set -euo pipefail
 
-# Ideally all dependencies are built and then installed as conda packages.
-# See docs/building_asp.rst for the commands to build dependencies manually,
-# if needed to understand failures when using conda.
+if [ "$#" -lt 1 ]; then
+  echo "Usage: $0 <tag> [--asp-deps <env>] [--python <env>] [--no-upload] [--test]"
+  exit 1
+fi
+tag=$1; shift
+aspDepsEnv=asp_deps
+pythonEnv=python_isis10
+upload=1
+runTest=0
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --asp-deps)  aspDepsEnv=$2; shift 2 ;;
+    --python)    pythonEnv=$2;  shift 2 ;;
+    --no-upload) upload=0;      shift ;;
+    --test)      runTest=1;     shift ;;
+    *) echo "Unknown option: $1"; exit 1 ;;
+  esac
+done
 
-# The updated dependencies should be installed in /Users/runner/miniconda3/envs. 
-
-# When done, and before exiting, save the dependencies, such as:
-#   mkdir -p ~/work/StereoPipeline/packages
-#   cd $HOME
-#   /usr/bin/time tar cfz ~/work/StereoPipeline/packages/asp_deps.tar.gz *conda3/envs
-
-# After quitting the action (exiting the shell), the tarball will be saved as an
-# artifact. Upload progress can be monitored in GitHub Actions. 
-
-# Then, from a local machine, which need not be a Mac, run this script. 
-# It will fetch the tarball from the cloud and then push it as a release
-# to permanent location, with given tag.
-
-# This tarball will be used to build VisionWorkplace and ASP. See the script
-# build_test.sh.
-
-# The tag set here must match the tag in build_test.sh. If
-# changing here, must later change in the other places.
-
-# This script will overwrite the dependencies. If in doubt, use it with a new
-# tag, as the dependencies are very hard to recreate.
-
-# TODO(oalexan1): For Intel Mac, the env exceeds the 2 GB GitHub release limit
-# and must be split into two tarballs (asp_deps_p1.tar.gz and asp_deps_p2.tar.gz).
-# This script does not yet handle the split. The build_test.sh script already
-# expects two parts for Intel Mac.
-
-# If the tarball with dependencies already exists locally, rather than being
-# fetched as an artifact first, the commands from the latter part of 
-# this script can be run manually to upload the tarball as a release.
-
-# How to run this script:
-
-# For Mac x64:
-# tag=asp_deps_mac_x64_xxx # sync up here with build_test.sh
-# workflow="ssh_mac_x64.yml"
-# $HOME/projects/StereoPipeline/.github/workflows/save_mac_deps.sh $workflow $tag
-
-# For Mac Arm64:
-# tag=asp_deps_mac_arm64_xxx # sync up here with build_test.sh
-# workflow="ssh_mac_arm.yml"
-# $HOME/projects/StereoPipeline/.github/workflows/save_mac_deps.sh $workflow $tag
-
-# For Linux, the dependencies from the local machine can be saved as follows.
-# tag=asp_deps_linux_xxx # change here
-# $HOME/projects/StereoPipeline/.github/workflows/save_linux_deps.sh $tag
-
-# Check usage
-if [ "$#" -lt 2 ]; then
-    echo "Usage: $0 workflow tag"
-    exit 1
+here=$(cd "$(dirname "$0")" && pwd)
+conda=$(ls -d $HOME/*conda3/bin/conda | head -1)
+aspDepsPrefix=$($conda env list | awk -v e=$aspDepsEnv '$1==e{print $NF}')
+pythonPrefix=$($conda env list | awk -v e=$pythonEnv '$1==e{print $NF}')
+if [ -z "$aspDepsPrefix" ] || [ -z "$pythonPrefix" ]; then
+  echo "Error: could not find the envs $aspDepsEnv and $pythonEnv"
+  exit 1
 fi
 
-# The workflow that saved the dependencies as artifact. Options:
-# ssh_mac_x64.yml, ssh_mac_arm.yml
-workflow=$1; shift
+# Refuse to pack an env that diverges from conda-meta. conda-pack ships the
+# conda-meta recorded files, not ones installed over the prefix.
+echo "Auditing $aspDepsPrefix for files changed after install..."
+python3 "$here/audit_env_overlays.py" "$aspDepsPrefix"
 
-# The tag to use to save the dependencies. Must then use this tag
-# to fetch the dependencies in build_test.sh.
-tag=$1; shift 
+# A package missing from the conda package cache is packed without relocation
+# info, and the tarball then works only at the pack prefix. That is fatal.
+pack_env() {
+  local prefix=$1 out=$2; shift 2
+  $conda pack -p "$prefix" -o "$out" --n-threads 4 --force \
+    --ignore-missing-files "$@" 2>&1 | tee "$out.log"
+  if grep -q -i "uncached" "$out.log"; then
+    echo "Error: packages without a package cache entry in $prefix"
+    exit 1
+  fi
+}
 
-# The GitHub CLI tool. Can be installed in a new conda environment
-# named 'gh' as follows:
-# conda create -n gh -c conda-forge gh
+echo "Packing $aspDepsEnv (excluding VW, ASP, and elas)..."
+pack_env "$aspDepsPrefix" asp_deps.tar.gz            \
+  --exclude "lib/libVw*" --exclude "lib/libAsp*"     \
+  --exclude "include/vw/*" --exclude "include/asp/*" \
+  --exclude "plugins/stereo/elas/*"
 
-gh=$(ls -d $HOME/*conda3/envs/gh/bin/gh)
-repo=git@github.com:NeoGeographyToolkit/StereoPipeline.git
+echo "Packing $pythonEnv..."
+pack_env "$pythonPrefix" python_isis10.tar.gz
 
-# Query the ${workflow}. Must check that that the top-most run is successful
-$gh run list -R $repo --workflow=${workflow}
+# GitHub release assets must be under 2 GB. Split asp_deps if needed into
+# asp_deps_p1.tar.gz and asp_deps_p2.tar.gz (build_test.sh does
+# cat asp_deps_p*.tar.gz | tar xzf -). The split size is in bytes.
+rm -f asp_deps_p1.tar.gz asp_deps_p2.tar.gz
+sz=$(stat -f %z asp_deps.tar.gz)
+if [ "$sz" -gt 1900000000 ]; then
+  echo "asp_deps.tar.gz is $sz bytes, splitting it in two parts"
+  split -b 1900000000 asp_deps.tar.gz asp_deps_part_
+  mv asp_deps_part_aa asp_deps_p1.tar.gz
+  mv asp_deps_part_ab asp_deps_p2.tar.gz
+  rm -f asp_deps.tar.gz
+else
+  mv asp_deps.tar.gz asp_deps_p1.tar.gz
+fi
+ls -l asp_deps_p*.tar.gz python_isis10.tar.gz
 
-# Find the latest id, then fetch the artifacts for it
-ans=$($gh run list -R $repo --workflow=${workflow} | grep -v STATUS | head -n 1)
-completed=$(echo $ans | awk '{print $1}')
-success=$(echo $ans | awk '{print $2}')
-id=$(echo $ans | awk '{print $7}')
-echo Stage: $completed
-echo Status: $success
-echo Id: $id
-if [ "$success" != "success" ]; then
-  echo "Error: The ${workflow} workflow did not succeed"
-  exit 1
-fi 
+if [ "$runTest" = 1 ]; then
+  # A shorter prefix than the pack one, as conda-unpack needs that.
+  t=$(mktemp -d /tmp/adt.XXXX)
+  echo "Testing the tarballs in $t..."
+  mkdir -p $t/asp_deps $t/python_isis10
+  cat asp_deps_p*.tar.gz | tar xzf - -C $t/asp_deps
+  tar xzf python_isis10.tar.gz -C $t/python_isis10
+  # The osx-64 envs run under Rosetta on an ARM Mac.
+  archCmd=""
+  if file -L $t/asp_deps/bin/python | grep -q x86_64; then archCmd="arch -x86_64"; fi
+  for e in asp_deps python_isis10; do
+    $archCmd $t/$e/bin/python $t/$e/bin/conda-unpack
+    find $t/$e -type f \( -name "*.dylib" -o -name "*.so" -o -perm -u+x \) \
+      -print0 | xargs -0 -P8 codesign --force -s - 2>/dev/null || true
+  done
+  (
+    export PATH=$t/asp_deps/bin:/usr/bin:/bin
+    unset DYLD_LIBRARY_PATH PROJ_DATA GDAL_DATA CONDA_PREFIX
+    $archCmd gdalinfo --version
+    $archCmd python -c "import ale, cv2, numpy, osgeo; print('asp_deps imports ok')"
+    $archCmd $t/python_isis10/bin/python -c \
+      "import numpy, scipy, osgeo; print('python_isis10 imports ok')"
+  )
+  echo "Test passed. The test dir $t can be removed."
+fi
 
-echo Fetching the build with id $id from the cloud 
-echo $gh run download -R $repo $id
-/bin/rm -rf ASP-dependencies-macOS # Must wipe this first, or else the download can fail
-$gh run download -R $repo $id
+if [ "$upload" = 0 ]; then
+  echo "Packed, not uploaded."
+  exit 0
+fi
 
-# Must be careful with the line below. This is set in the ${workflow} file.
-binaries=ASP-dependencies-macOS/asp_deps.tar.gz
-if [ ! -f "$binaries" ]; then
-  echo "Error: File: $binaries does not exist"
-  exit 1
-fi 
-
-# Add the tarball of dependencies as a release
-# Can use a new tag here, or overwrite the existing tarball
-# If making a new one, must make sure to update the tag in build_test.sh
-repo=git@github.com:NeoGeographyToolkit/BinaryBuilder.git
-
-# Wipe any old version
-echo If present, deleting the old release for tag: $tag
-$gh release -R $repo delete $tag -y 2>/dev/null # hide any error message for missing release
-
-# Upload the new version
-notes="Full tarball of latest ASP dev build dependencies"
-echo Uploading a new version for tag: $tag
-/usr/bin/time $gh release -R $repo create $tag $binaries --title $tag --notes "$notes"
+# Upload with --clobber on the existing release, or create it if the tag is
+# absent. More robust than delete-then-create, which can leave the release gone.
+gh=$(ls -d $HOME/*conda3/envs/gh/bin/gh 2>/dev/null | head -1)
+repo=NeoGeographyToolkit/BinaryBuilder
+if $gh api "repos/$repo/releases/tags/$tag" >/dev/null 2>&1; then
+  for f in asp_deps_p1.tar.gz asp_deps_p2.tar.gz python_isis10.tar.gz; do
+    if [ -f $f ]; then
+      $gh release upload "$tag" -R "$repo" --clobber $f
+    fi
+  done
+  if [ ! -f asp_deps_p2.tar.gz ]; then
+    # Drop a stale p2 from a prior 2-part split, else the consumer's
+    # cat asp_deps_p*.tar.gz appends garbage.
+    $gh release delete-asset "$tag" -R "$repo" asp_deps_p2.tar.gz -y 2>/dev/null || true
+  fi
+else
+  $gh release create "$tag" -R "$repo" -t "$tag" \
+    -n "macOS ASP deps (conda-pack, VW and ASP excluded)" \
+    asp_deps_p1.tar.gz python_isis10.tar.gz
+  if [ -f asp_deps_p2.tar.gz ]; then
+    $gh release upload "$tag" -R "$repo" asp_deps_p2.tar.gz
+  fi
+fi
+echo "Uploaded $tag to $repo"
