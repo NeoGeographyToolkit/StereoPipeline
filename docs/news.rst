@@ -244,6 +244,9 @@ cam_gen (:numref:`cam_gen`):
   * Added ``--optical-bar-preset``, to write the design motion of a KH-9, KH-4B,
     or KH-4A optical bar camera. The optical center of such a camera can be set
     (:numref:`cam_gen_opticalbar`).
+  * Bug fix for ``--refine-camera`` with optical bar cameras that use velocity
+    modeling. The final pose and the velocity now move together with the camera
+    pose (:numref:`cam_gen_opticalbar`).
 
 sparse_disp (:numref:`sparse_disp`):
   * Added the ability to produce subpixel-level match files (parabola subpixel)
