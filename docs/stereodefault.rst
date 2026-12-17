@@ -520,6 +520,8 @@ corr-search-limit (*integer integer integer integer*)
     produced based on interest point matches, with ``corr-search``, or other
     methods (:numref:`d_sub`). This limit is applied before both the
     low-resolution and full-resolution disparity computation.
+    A tile whose search range does not overlap with this limit gets an empty
+    disparity.
     
     The interpretation of the four values are as for ``corr-search``.
     

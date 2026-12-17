@@ -114,6 +114,10 @@ parallel_stereo (:numref:`parallel_stereo`):
     points, reducing holes in the disparity (:numref:`stereodefault`).
   * Fixed a failure in SGM/MGM correlation when a tile has no valid search
     range (:numref:`stereodefault`).
+  * A tile with no valid low-resolution disparity is now searched over the
+    disparity range of the full image, rather than around zero. A tile whose
+    search range does not overlap with ``--corr-search-limit`` now gets an empty
+    disparity, rather than failing the run (:numref:`stereodefault`).
   * Added GPU correlator plugins (:numref:`gpu_plugins`).
   * Added the ``mgm_multi`` stereo algorithm, the multiscale flavor of MGM
     (:numref:`mgm_multi`).
