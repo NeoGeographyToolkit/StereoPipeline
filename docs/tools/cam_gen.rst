@@ -98,8 +98,14 @@ focal length, pixel pitch, or distortion on the command line for an optical bar
 camera results in an error, as these are read from the sample file. An example
 is in :numref:`kh9`.
 
-The optical center is the image center, unless set with
-``--optical-center``, in the units of the pixel pitch.
+The sample file is a template for all images taken with the same camera. The
+focal length and pixel pitch are properties of the camera, and are read from the
+sample file. The optical center depends on how each image was scanned and
+cropped, so the one in the sample file (``image_center``) is not used. It is set
+to the image center, or to the value of ``--optical-center``, in the units of the
+pixel pitch. For example, for a pixel pitch of 0.112 and an optical center at
+pixel (16000, 680), use ``--optical-center 1792 76.16``. The two values must not
+be in quotes. The optical center that is used is printed, in pixels.
 
 As of build 2026/12 (:numref:`release`), the option ``--optical-bar-preset``
 writes the design motion of a known system after the pose is fit. The values

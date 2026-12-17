@@ -96,11 +96,21 @@ void manufactureCam(std::string const& camera_type,
       boost::make_shared<vw::OpticalBarModel>(sample_file);
     // Make sure the image size matches the input image file. The model keeps the
     // optical center in pixels, while the user sets it in pixel pitch units.
+    // The sample file is a template for all images of a camera, which may be
+    // cropped differently, so its optical center is not used.
+    Vector2 sample_ctr = opticalbar_cam->get_optical_center();
     opticalbar_cam->set_image_size(Vector2i(wid, hgt));
     Vector2 ctr(wid/2.0, hgt/2.0);
-    if (!std::isnan(optical_center[0]) && !std::isnan(optical_center[1]))
+    bool user_ctr = (!std::isnan(optical_center[0]) && !std::isnan(optical_center[1]));
+    if (user_ctr)
       ctr = elem_quot(optical_center, opticalbar_cam->get_pixel_size());
     opticalbar_cam->set_optical_center(ctr);
+    vw::vw_out() << "Optical center (pixels): " << ctr[0] << " " << ctr[1]
+                 << (user_ctr ? ", from --optical-center.\n" : ", the image center.\n");
+    if (!user_ctr && norm_2(ctr - sample_ctr) > 1e-6)
+      vw::vw_out() << "The optical center in the sample file (" << sample_ctr[0]
+                   << " " << sample_ctr[1] << ") is not used. If the image center "
+                   << "is not right, set --optical-center.\n";
     out_cam = opticalbar_cam;
   } else if (camera_type == "pinhole") { // csm frame comes here too
 
