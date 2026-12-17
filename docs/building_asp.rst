@@ -17,31 +17,21 @@ Install dependencies
 ~~~~~~~~~~~~~~~~~~~~
 
 All dependencies for the *latest development version* of ASP are available as
-a set of `binary tarballs
-<https://github.com/NeoGeographyToolkit/BinaryBuilder/releases/>`_.
-
-To download them, set the following url (that may need adjusting)::
-
-    url=https://github.com/NeoGeographyToolkit/BinaryBuilder/releases/download/asp_deps_linux_v2
+`binary tarballs
+<https://github.com/NeoGeographyToolkit/BinaryBuilder/releases/>`_. Download the
+ones for your platform: ``asp_deps_p1.tar.gz``, also
+``asp_deps_p2.tar.gz`` if present, and ``python_isis10.tar.gz``.
 
 Set the parent directory of your conda environments (adjust as needed)::
 
     envParent=$HOME/miniconda3/envs
 
-Bring the tarballs into your conda environments as follows. Note that
-the second tarball, ``asp_deps_p2.tar.gz``, may be absent on some platforms.
+Unpack them into conda environments::
 
-::
-
-    wget $url/asp_deps_p1.tar.gz
-    wget $url/asp_deps_p2.tar.gz
     mkdir -p $envParent/asp_deps
     cat asp_deps_p*.tar.gz | tar xzf - -C $envParent/asp_deps
     $envParent/asp_deps/bin/conda-unpack
 
-Also fetch a Python environment::
-
-    wget $url/python_isis10.tar.gz
     mkdir -p $envParent/python_isis10
     tar xzf python_isis10.tar.gz -C $envParent/python_isis10
     $envParent/python_isis10/bin/conda-unpack
@@ -54,8 +44,11 @@ rather than extracting elsewhere and moving the files afterward. The
 ``cat asp_deps_p*.tar.gz``, so extracting a single part alone yields an
 incomplete environment.
 
-The list of dependencies for the latest stable version of ASP are in the
-``stereopipeline-feedstock`` repository (:numref:`packages_to_build`).
+On macOS ARM64, ``conda-unpack`` invalidates the code signatures, and the system
+then stops the binaries from running. Re-sign the libraries and executables in
+both environments with ``codesign --force -s -``.
+
+How these tarballs are made is in :numref:`deps_tarballs`.
 
 Build
 ~~~~~
@@ -107,125 +100,121 @@ Check that the compilers were picked up correctly.
 Building ASP and its dependencies with conda
 --------------------------------------------
 
-This page is meant for advanced users of ASP and maintainers who would
-like to use conda to rebuild ASP and all its dependencies. It is
-suggested to carefully read :numref:`conda_intro` before this page.
+This section is for maintainers who build ASP and its dependencies with conda.
+It is suggested to read :numref:`conda_intro` first.
 
-To simplify maintenance, ASP and its dependencies are built upon ISIS
-and its dependencies. The process for this is outlined below.
+How the dependencies are organized
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Setting up the ISIS environment
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Most dependencies of ASP are standard ``conda-forge`` packages. Others are built
+from source by the ASP maintainers, as they need fixes or versions that are not
+in ``conda-forge``. These include ISIS, ALE, USGSCSM, VisionWorkbench, the
+structure-from-motion and meshing libraries, and the stereo correlation plugins.
+Each has its own recipe, in a repository named ``<package>-feedstock`` at
+https://github.com/NeoGeographyToolkit, and is uploaded to the
+``nasa-ames-stereo-pipeline`` conda channel. ASP itself is built last, with the
+recipe in ``stereopipeline-feedstock``.
 
-Search for the latest available ISIS conda package::
-  
-    conda search -c usgs-astrogeology --override-channels isis
+The list of these packages is in the ``meta.yaml`` file of
+``stereopipeline-feedstock``. It pins each of them by version and build string,
+so that conda does not pick a ``conda-forge`` package of the same name.
 
-Use the latest version found above. See :numref:`planetary_images` for more
-about ISIS and how to fetch its data.
-
-Create and activate a conda environment for ISIS::
-
-     conda create -n isis
-     conda activate isis
-
-Add these channels to conda::
-
-    conda config --env --add channels conda-forge
-    conda config --env --add channels usgs-astrogeology
-
-Run::
-
-    conda config --show channels
-
-and verify that ``usgs-astrogeology`` and ``conda-forge`` are in this
-order and above all other channels, except perhaps the
-``nasa-ames-stereo-pipeline`` channel.
-
-Install ISIS::
-
-    conda install                 \
-      -c usgs-astrogeology        \
-      -c conda-forge              \
-      --channel-priority flexible \
-      isis
-
-Flexible channel priority may be necessary for successful installation.
-
-Save the current environment for reference as follows::
-
-    conda env export > isis.yaml
-
-Build tools
-~~~~~~~~~~~
-
-We will create a new ``tools`` environment to have all the tools we
-will need. These could be appended to the earlier environment, but
-keeping them separate is less likely to cause dependency conflicts.
-
-::
-
-    conda create -n tools
-    conda activate tools
-    conda install -c conda-forge anaconda-client conda-build
+The build string has the form ``ngt<asp version>_<platform>_<number>``. A
+package uploaded to the channel is never overwritten. To replace one, remove it
+and upload a build with a higher number. After a removal, skip a few numbers, as
+a cached copy of the removed package may otherwise be picked up.
 
 .. _packages_to_build:
 
-Build recipe
-~~~~~~~~~~~~
+Building a package
+~~~~~~~~~~~~~~~~~~
 
-ASP has many dependencies that are source code, rather than pre-existing
-packages.
+Create an environment with the build tools::
 
-Producing a separate conda package for each turned out to be laborious,
-because conda is slow and fragile. The current approach is to build all these
-packages and ASP itself in a single script, available at
+    conda create -n tools -c conda-forge \
+      conda-build anaconda-client
+    conda activate tools
 
-  https://github.com/NeoGeographyToolkit/stereopipeline-feedstock
+Build a package from its feedstock::
 
-To reduce the chance of failures, the process is first tested by building these
-packages manually, using the same steps and environment as in the script.
+    conda build                     \
+      -c nasa-ames-stereo-pipeline  \
+      -c conda-forge                \
+      --output-folder ~/asp_channel \
+      <package>-feedstock/recipe
 
-That environment is produced by adding dependencies to the installed ISIS
-package. 
+Build the packages in the order of their dependencies, as each must find in the
+channel the ones it needs. For example, ALE comes before USGSCSM and ISIS, and
+VisionWorkbench comes before ASP. Build on each platform natively. The Linux
+ARM64 packages can be built in a Docker container on an ARM64 Mac.
 
-The ASP version in this feedstock needs to be updated for each release.
+Before uploading, check that a new environment with the new packages can be
+created and that their tools run. Then upload each package to the channel, one
+file per call::
 
-Build command::
+    anaconda upload -u nasa-ames-stereo-pipeline \
+      ~/asp_channel/<platform>/<package file>
 
-  conda activate tools
-  conda config --set channel_priority flexible
-  conda build                    \
-    -c nasa-ames-stereo-pipeline \
-    -c usgs-astrogeology         \
-    -c conda-forge               \
-    stereopipeline-feedstock
-
-The developers can upload the produced packages to the
-``nasa-ames-stereo-pipeline`` channel.
-
-After a package is uploaded, it can be installed in the desired environment as::
+A package can then be installed as::
 
     conda install                  \
       -c nasa-ames-stereo-pipeline \
-      -c usgs-astrogeology         \
       -c conda-forge               \
       -n myEnv                     \
-      myPackage=myVersion=myBuildNo
+      myPackage=myVersion=myBuild
 
-If this is slow, check if the solver is set to ``libmamba``. 
- 
 To list all packages in the channel, do::
 
     conda search -c nasa-ames-stereo-pipeline --override-channels
 
-To delete a package from this channel, run::
+To remove a package from the channel, run::
 
     anaconda remove nasa-ames-stereo-pipeline/myPackage/myVersion
-  
-If adding an updated package with the same version, increment the build number.
-Otherwise the new package may be confused with a cached version of a prior
-build.
+
+.. _asp_glibc:
+
+The glibc version on Linux
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A Linux program runs only on systems whose C library (glibc) is at least as new
+as the one it needs. ASP supports glibc 2.17 and newer. Each conda package
+records the glibc version it needs, and conda checks this against the system
+before installing it.
+
+The binary tarballs (:numref:`build_binaries`) and the dependency tarballs
+(:numref:`deps_tarballs`) are made from conda environments, and these must also
+need no newer glibc. On a recent system, conda picks the packages built for its
+own glibc, which may be newer. To prevent that, create these environments with::
+
+    export CONDA_OVERRIDE_GLIBC=2.17
+
+The script ``check_env_glibc.py`` in ``.github/workflows`` checks an environment
+or an unpacked tarball. It fails if a package requires a newer glibc, or if a
+library or program uses a newer one.
+
+On macOS, set ``CONDA_OVERRIDE_OSX=11.0`` for the same reason.
+
+.. _deps_tarballs:
+
+The dependency tarballs
+~~~~~~~~~~~~~~~~~~~~~~~
+
+The tarballs in :numref:`build_from_source` hold the ``asp_deps`` environment,
+for building ASP, and the ``python_isis10`` environment
+(:numref:`python_isis_env`), packed with ``conda-pack``. The cloud builds use
+them as well (:numref:`helper_scripts`).
+
+The ``asp_deps`` environment has the dependencies of ASP, as in the
+``meta.yaml`` file of ``stereopipeline-feedstock``, plus the compilers and build
+tools. Its files must not be changed after installation, as ``conda-pack`` ships
+the files that conda recorded, not the ones on disk. The VisionWorkbench and ASP
+files are left out.
+
+The scripts ``save_linux_deps.sh``, ``save_linux_arm_deps.sh``, and
+``save_mac_deps.sh`` in ``.github/workflows`` show how these are checked,
+packed, split into parts under the GitHub limit of 2 GB, and uploaded. Before
+using a new tarball, unpack it in a different location than where it was made,
+and check that the tools in it run.
 
 .. _helper_scripts:
 
@@ -234,7 +223,8 @@ Helper scripts
 
 The ``.github/workflows`` directory in the ``StereoPipeline`` repository has a
 few scripts that show in detail the commands that are run to build ASP daily in
-the cloud (macOS Intel, macOS ARM64, and Linux ARM64).
+the cloud (macOS Intel, macOS ARM64, and Linux ARM64), and the scripts that make
+the dependency tarballs (:numref:`deps_tarballs`).
 
 .. _build_asp_doc:
 
@@ -320,8 +310,11 @@ different commit, first remove the existing tag with::
 Build ASP with conda
 ~~~~~~~~~~~~~~~~~~~~
 
-See :numref:`conda_build`. 
-    
+In ``visionworkbench-feedstock`` and ``stereopipeline-feedstock``, set the new
+version, which is also the tag the source is fetched from, and the versions of
+the other packages built by the maintainers. Build and upload VisionWorkbench,
+then ASP (:numref:`conda_build`).
+
 .. _build_binaries:
 
 Building self-contained binaries
@@ -339,12 +332,9 @@ ASP uses a custom build system. It can be downloaded with ``git`` from:
     https://github.com/NeoGeographyToolkit/BinaryBuilder
 
 Create a conda environment that has the dependencies for building ASP, as
-described in :numref:`build_from_source`. Assume it is called ``asp_deps``.
-
-Install the C, C++, and Fortran compilers (same versions as for ISIS),
-``cmake>=3.15.5``, ``pbzip2``, ``parallel``, and for Linux also the ``chrpath``
-tool, as outlined on that page. The full list of dependencies is in the 
-``stereopipeline-feedstock`` repository (:numref:`packages_to_build`).
+described in :numref:`build_from_source`. Assume it is called ``asp_deps``. It
+has the compilers and the other tools needed (``cmake``, ``pbzip2``,
+``parallel``, and on Linux ``chrpath``).
 
 Go to the directory ``BinaryBuilder``, and run::
 
@@ -362,6 +352,8 @@ This will fetch and build the latest VisionWorkbench and Stereo Pipeline in
 ``build_asp/build``, and will install them in ``build_asp/install``.
 
 See :numref:`helper_scripts` for scripts illustrating this process.
+
+.. _python_isis_env:
 
 Create a conda environment for the bundled Python
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -395,7 +387,8 @@ Run in ``BinaryBuilder`` the command::
       --python-env $HOME/miniconda3/envs/python_isis10
 
 Building and packaging should be done separately for each platform (Linux
-x86_64, Linux ARM64, macOS Intel, macOS ARM64).
+x86_64, Linux ARM64, macOS Intel, macOS ARM64). On Linux, check the glibc
+version the tarball needs (:numref:`asp_glibc`).
 
 Test ASP
 ~~~~~~~~
