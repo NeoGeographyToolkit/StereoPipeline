@@ -19,6 +19,14 @@
 set -e
 tag=${1:-asp_deps_linux_arm_v1}
 
+here=$(cd "$(dirname "$0")" && pwd)
+
+# The tarballs promise glibc 2.17. Refuse to pack an env that needs newer (an env
+# solved without CONDA_OVERRIDE_GLIBC=2.17 picks packages built for the host glibc).
+for e in asp_deps python_isis10; do
+  python3 "$here/check_env_glibc.py" "$(conda env list | awk -v e=$e '$1==e{print $NF}')"
+done
+
 # conda-pack must be installed (conda install -n base conda-pack)
 echo "Packing asp_deps (excluding VW/ASP)..."
 conda pack -n asp_deps -o asp_deps.tar.gz --n-threads 4 --force \

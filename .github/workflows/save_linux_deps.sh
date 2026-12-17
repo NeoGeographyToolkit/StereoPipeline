@@ -33,6 +33,12 @@ aspDepsPrefix=$(conda env list | awk '$1=="asp_deps"{print $NF}')
 echo "Auditing $aspDepsPrefix for conda-meta overlays before packing..."
 python3 "$here/audit_env_overlays.py" "$aspDepsPrefix"
 
+# The tarballs promise glibc 2.17. Refuse to pack an env that needs newer (an env
+# solved without CONDA_OVERRIDE_GLIBC=2.17 picks packages built for the host glibc).
+for e in asp_deps python_isis10; do
+  python3 "$here/check_env_glibc.py" "$(conda env list | awk -v e=$e '$1==e{print $NF}')"
+done
+
 # conda-pack must be installed (conda install -n base conda-pack, or pip).
 echo "Packing asp_deps (excluding VW/ASP)..."
 conda pack -n asp_deps -o asp_deps.tar.gz --n-threads -1 --force \
