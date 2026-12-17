@@ -319,7 +319,7 @@ int baOnePass(asp::BaOptions                & opt,
   // Solve the problem
   ceres::Solver::Options options;
   options.gradient_tolerance  = 1e-16;
-  options.function_tolerance  = 1e-16;
+  options.function_tolerance  = opt.function_tolerance;
   options.parameter_tolerance = opt.parameter_tolerance;
   options.max_num_iterations  = opt.num_iterations;
   options.max_num_consecutive_invalid_steps = std::max(5, opt.num_iterations/5); // try hard

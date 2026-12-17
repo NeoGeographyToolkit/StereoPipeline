@@ -36,7 +36,7 @@ struct OptimizerOptions: public vw::GdalWriteOptions {
   int num_iterations, num_passes;
   double robust_threshold, tri_weight, tri_robust_threshold,
     min_triangulation_angle,
-    parameter_tolerance, heights_from_dem_uncertainty,
+    parameter_tolerance, function_tolerance, heights_from_dem_uncertainty,
     heights_from_dem_robust_threshold, gcp_robust_threshold;
   std::vector<vw::Vector2> camera_position_uncertainty;
 
@@ -44,7 +44,8 @@ struct OptimizerOptions: public vw::GdalWriteOptions {
     cost_function("Cauchy"),
     num_iterations(0), num_passes(0),
     robust_threshold(0.5), tri_weight(0.1), tri_robust_threshold(0.1),
-    min_triangulation_angle(0.01), gcp_robust_threshold(-1.0) {}
+    min_triangulation_angle(0.01), function_tolerance(1e-16),
+    gcp_robust_threshold(-1.0) {}
 };
 
 } // namespace asp

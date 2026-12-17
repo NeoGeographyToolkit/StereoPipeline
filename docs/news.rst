@@ -77,6 +77,8 @@ bundle_adjust (:numref:`bundle_adjust`):
     now fail for non-pinhole cameras, where they had no effect.
   * Bug fix: with ``--camera-position-uncertainty``, a user-set
     ``--parameter-tolerance`` is no longer capped at 1e-10 (:numref:`ba_options`).
+  * Added the option ``--function-tolerance``, to stop when the relative
+    decrease in the cost function is less than this (:numref:`ba_options`).
   * Added ``--use-neu-gcp-error``, to apply GCP sigmas along local North/East/Up
     axes in meters instead of ECEF X/Y/Z axes (:numref:`ba_options`).
   * A GCP file can record the frame of its sigmas with a ``# sigma_frame:``
@@ -183,6 +185,8 @@ jitter_solve (:numref:`jitter_solve`):
   * Bug fix: with ``--camera-position-uncertainty``, a user-set
     ``--parameter-tolerance`` is no longer capped at 1e-10
     (:numref:`jitter_options`).
+  * Added the option ``--function-tolerance``, to stop when the relative
+    decrease in the cost function is less than this (:numref:`jitter_options`).
   * Added ``--use-neu-gcp-error``, to apply GCP sigmas along North/East/Up
     axes in meters instead of ECEF X/Y/Z axes (:numref:`jitter_options`).
 

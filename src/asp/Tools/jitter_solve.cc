@@ -231,6 +231,8 @@ void handle_arguments(int argc, char *argv[], Options& opt, rig::RigSet & rig) {
      "this file may be omitted, or specify the image names instead of camera names.")
     ("parameter-tolerance",  po::value(&opt.parameter_tolerance)->default_value(1e-12),
      "Stop when the relative error in the variables being optimized is less than this.")
+    ("function-tolerance",  po::value(&opt.function_tolerance)->default_value(1e-16, "1e-16"),
+     "Stop when the relative decrease in the cost function is less than this.")
     ("num-iterations",       po::value(&opt.num_iterations)->default_value(500),
      "Set the maximum number of iterations.")
     ("tri-weight", po::value(&opt.tri_weight)->default_value(0.1),
@@ -770,6 +772,8 @@ void handle_arguments(int argc, char *argv[], Options& opt, rig::RigSet & rig) {
   if (have_camera_position_uncertainty)
    asp::handleCameraPositionUncertainty(opt, have_datum, user_set_param_tol);
   vw::vw_out() << "Parameter tolerance: " << opt.parameter_tolerance << "\n";
+  if (opt.function_tolerance < 0.0)
+    vw::vw_throw(vw::ArgumentErr() << "The function tolerance must be non-negative.\n");
 
   if (opt.use_llh_error && opt.use_neu_error)
     vw_throw(ArgumentErr()
@@ -1486,7 +1490,7 @@ void jitterSolvePass(int                                 pass,
   // Set up the problem
   ceres::Solver::Options options;
   options.gradient_tolerance  = 1e-16;
-  options.function_tolerance  = 1e-16;
+  options.function_tolerance  = opt.function_tolerance; // default is 1e-16
   options.parameter_tolerance = opt.parameter_tolerance; // default is 1e-12
   options.max_num_iterations                = opt.num_iterations;
   options.max_num_consecutive_invalid_steps = std::max(20, opt.num_iterations/5); // try hard

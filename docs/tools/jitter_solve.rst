@@ -2548,6 +2548,10 @@ Command-line options for jitter_solve
     Stop when the relative error in the variables being optimized
     is less than this.
 
+--function-tolerance <double (default: 1e-16)>
+    Stop when the relative decrease in the cost function is less than this.
+    Available as of build 2026/12 (:numref:`release`).
+
 --input-adjustments-prefix <string>
     Prefix to read initial adjustments from, written by ``bundle_adjust``.
     Not required. Cameras in .json files in ISD or model state format

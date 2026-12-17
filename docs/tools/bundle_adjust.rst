@@ -1513,6 +1513,10 @@ Optimization
     this. When ``--solve-intrinsics`` is used, the default is 1e-12. Otherwise,
     when ``--camera-position-uncertainty`` is used, the default is 1e-10.
 
+--function-tolerance <double (default: 1e-16)>
+    Stop when the relative decrease in the cost function is less than this.
+    Available as of build 2026/12 (:numref:`release`).
+
 --num-passes <integer (default: 2)>
     How many passes of bundle adjustment to do, with given number
     of iterations in each pass. For more than one pass, outliers will
