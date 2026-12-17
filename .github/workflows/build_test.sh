@@ -53,14 +53,16 @@ fi
 # EMPTY conda env and fails far downstream in make-dist with a baffling
 # "Cannot find python" error (the 2026-08-26 nightly). Fail loudly instead if a
 # required asset cannot be obtained.
-# Usage: fetch_tarball <url> <outfile> [required|optional]   (default required)
+# A part of a split tarball is not a full gzip stream, so with "part" only the
+# size is checked here, and the concatenated parts are checked before unpacking.
+# Usage: fetch_tarball <url> <outfile> [required|optional] [part]
 fetch_tarball() {
-    local url="$1" out="$2" mode="${3:-required}" tries i
+    local url="$1" out="$2" mode="${3:-required}" part="$4" tries i
     if [ "$mode" = "optional" ]; then tries=1; else tries=4; fi
     for (( i=1; i<=tries; i++ )); do
         rm -f "$out"
         if wget --tries=5 --timeout=30 -O "$out" "$url" 2>/dev/null \
-             && [ -s "$out" ] && gzip -t "$out" 2>/dev/null; then
+             && [ -s "$out" ] && { [ "$part" = "part" ] || gzip -t "$out" 2>/dev/null; }; then
             return 0
         fi
         if [ "$i" -lt "$tries" ]; then
@@ -88,10 +90,14 @@ if [ "$isArm64" != "" ]; then
     # conda is not on PATH this early in build_test.sh, so derive the envs dir
     # from $HOME (the env-discovery glob below also expects $HOME/*conda3/envs).
     envParent="$HOME/miniconda3/envs"
-    fetch_tarball ${bbUrl}/asp_deps_p1.tar.gz   asp_deps_p1.tar.gz   required
-    fetch_tarball ${bbUrl}/asp_deps_p2.tar.gz   asp_deps_p2.tar.gz   optional  # may not exist (single part)
+    fetch_tarball ${bbUrl}/asp_deps_p1.tar.gz   asp_deps_p1.tar.gz   required part
+    fetch_tarball ${bbUrl}/asp_deps_p2.tar.gz   asp_deps_p2.tar.gz   optional part # may not exist (single part)
     fetch_tarball ${bbUrl}/python_isis10.tar.gz python_isis10.tar.gz required
     mkdir -p "$envParent/asp_deps"
+    if ! cat asp_deps_p*.tar.gz | gzip -t 2>/dev/null; then
+        echo "Error: the asp_deps parts do not form a valid gzip stream"
+        exit 1
+    fi
     cat asp_deps_p*.tar.gz | tar xzf - -C "$envParent/asp_deps" 2>/dev/null
     "$envParent/asp_deps/bin/conda-unpack"
     mkdir -p "$envParent/python_isis10"
@@ -122,10 +128,14 @@ else
     # conda is not on PATH this early in build_test.sh, so derive the envs dir
     # from $HOME (the env-discovery glob below also expects $HOME/*conda3/envs).
     envParent="$HOME/miniconda3/envs"
-    fetch_tarball ${bbUrl}/asp_deps_p1.tar.gz   asp_deps_p1.tar.gz   required
-    fetch_tarball ${bbUrl}/asp_deps_p2.tar.gz   asp_deps_p2.tar.gz   optional  # may not exist (single part)
+    fetch_tarball ${bbUrl}/asp_deps_p1.tar.gz   asp_deps_p1.tar.gz   required part
+    fetch_tarball ${bbUrl}/asp_deps_p2.tar.gz   asp_deps_p2.tar.gz   optional part # may not exist (single part)
     fetch_tarball ${bbUrl}/python_isis10.tar.gz python_isis10.tar.gz required
     mkdir -p "$envParent/asp_deps"
+    if ! cat asp_deps_p*.tar.gz | gzip -t 2>/dev/null; then
+        echo "Error: the asp_deps parts do not form a valid gzip stream"
+        exit 1
+    fi
     cat asp_deps_p*.tar.gz | tar xzf - -C "$envParent/asp_deps" 2>/dev/null
     "$envParent/asp_deps/bin/conda-unpack"
     mkdir -p "$envParent/python_isis10"

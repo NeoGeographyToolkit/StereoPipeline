@@ -41,14 +41,16 @@ envName=asp_deps
 # EMPTY conda env and fails far downstream in make-dist with a baffling
 # "Cannot find python" error (the 2026-08-26 nightly). Fail loudly instead if a
 # required asset cannot be obtained.
-# Usage: fetch_tarball <url> <outfile> [required|optional]   (default required)
+# A part of a split tarball is not a full gzip stream, so with "part" only the
+# size is checked here, and the concatenated parts are checked before unpacking.
+# Usage: fetch_tarball <url> <outfile> [required|optional] [part]
 fetch_tarball() {
-    local url="$1" out="$2" mode="${3:-required}" tries i
+    local url="$1" out="$2" mode="${3:-required}" part="$4" tries i
     if [ "$mode" = "optional" ]; then tries=1; else tries=4; fi
     for (( i=1; i<=tries; i++ )); do
         rm -f "$out"
         if wget --tries=5 --timeout=30 -O "$out" "$url" 2>/dev/null \
-             && [ -s "$out" ] && gzip -t "$out" 2>/dev/null; then
+             && [ -s "$out" ] && { [ "$part" = "part" ] || gzip -t "$out" 2>/dev/null; }; then
             return 0
         fi
         if [ "$i" -lt "$tries" ]; then
@@ -69,13 +71,17 @@ fetch_tarball() {
 bbUrl=https://github.com/NeoGeographyToolkit/BinaryBuilder/releases/download/${tag}
 envParent="$HOME/miniconda3/envs"
 mkdir -p "$envParent/asp_deps" "$envParent/python_isis10"
-fetch_tarball ${bbUrl}/asp_deps_p1.tar.gz   asp_deps_p1.tar.gz   required
-fetch_tarball ${bbUrl}/asp_deps_p2.tar.gz   asp_deps_p2.tar.gz   optional  # may not exist (single part)
+fetch_tarball ${bbUrl}/asp_deps_p1.tar.gz   asp_deps_p1.tar.gz   required part
+fetch_tarball ${bbUrl}/asp_deps_p2.tar.gz   asp_deps_p2.tar.gz   optional part # may not exist (single part)
 fetch_tarball ${bbUrl}/python_isis10.tar.gz python_isis10.tar.gz required
 # Silence GNU tar's "Ignoring unknown extended header keyword
 # 'LIBARCHIVE.xattr.com.apple.provenance'" warnings. The deps tarball was packed
 # with macOS tar, which records each file's Apple xattrs as pax headers GNU tar
 # cannot apply. Harmless, but one warning per file floods the log.
+if ! cat asp_deps_p*.tar.gz | gzip -t 2>/dev/null; then
+    echo "Error: the asp_deps parts do not form a valid gzip stream"
+    exit 1
+fi
 cat asp_deps_p*.tar.gz | tar xzf - -C "$envParent/asp_deps" 2>/dev/null
 # macOS tar also stores AppleDouble sidecar files (._name), which extract as
 # real files on Linux. A stray ._*-DetermineCompiler.cmake in the conda cmake
