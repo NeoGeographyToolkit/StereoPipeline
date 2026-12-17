@@ -98,11 +98,9 @@ Command-line options
     Override any option in the auto-generated Theia flag file.  Set
     as ``"--option1=val1 --option2=val2 ..."``. The option
     ``--random_seed=1`` is passed to Theia by default, for
-    reproducibility. Note that Theia's structure-from-motion is not
-    fully bit-reproducible even single-threaded, so the solved cameras
-    (and any downstream DEM) can still vary slightly from run to run;
-    ``--threads 1`` reduces this variation but does not eliminate it.
-    The seed can be overridden with
+    reproducibility. With more than one thread, the solved cameras can
+    still vary slightly from run to run. Use ``--threads 1`` for
+    reproducible results. The seed can be overridden with
     ``--theia-overrides "--random_seed=0"``, which seeds with the
     current time, producing more varied results on each run.
 
@@ -121,10 +119,8 @@ Command-line options
     Reduce the amount of program console output.
 
 --threads <integer (default: 0)>
-    Number of threads to use. If set to 0, will use 16 threads. Using
-    ``--threads 1`` (together with the default ``--random_seed=1``) makes
-    the result more reproducible, though Theia's structure-from-motion is
-    still not fully deterministic even single-threaded.
+    Number of threads to use. If set to 0, will use 16 threads. Use 1
+    thread for reproducible results.
 
 -h, --help
     Display this help message.

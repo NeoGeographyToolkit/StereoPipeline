@@ -312,6 +312,11 @@ camera_solve (:numref:`camera_solve`):
     normalized with a robust median +/- 2*nmad stretch, as used elsewhere in ASP,
     and scaled to the range each detector expects (SIFT and AKAZE). Available in
     the next conda release.
+  * With ``--threads 1`` the solved cameras are reproducible. Theia no longer
+    seeds parts of the solver from the clock or depends on thread timing.
+
+theia_sfm (:numref:`theia_sfm`):
+  * Added the option ``--threads``. Use 1 thread for reproducible results.
 
 dg_mosaic (:numref:`dg_mosaic`):
   * Support the newer Maxar/Vantor ISD metadata XML (tags with the ``isdc:``

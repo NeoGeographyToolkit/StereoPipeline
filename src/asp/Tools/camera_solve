@@ -736,7 +736,7 @@ def main(argsIn):
           help='How many times to retry solving for cameras.')
 
         parser.add_option('--threads', type=int, dest='threads', default=0,
-          help='Number of threads to use. If set to 0, will use 16 threads.')
+          help='Number of threads to use. If set to 0, will use 16 threads. Use 1 thread for reproducible results.')
 
         # This call handles all the parallel_mapproject specific options.
         (options, args) = parser.parse_args(argsIn)
