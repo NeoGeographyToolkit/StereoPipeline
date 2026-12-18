@@ -156,11 +156,20 @@ named per the convention in :numref:`ba_match_files`, and it will be picked up.
 The DEM passed in should be the same as the one used for mapprojection. Plain
 text match files are supported as of build 2026/02 (version 3.7.0 and later).
 
-Dense matches can be made by correlating the mapprojected image and the
-orthoimage (:numref:`correlator-mode`), then sampling the disparity
-(:numref:`dense_ip`). The two images should first be cropped to a shared area.
-The census transform (``--cost-mode 3``, :numref:`stereodefault`) is
-robust to lighting differences, which is helpful with historical images.
+To produce tie points (rather than GCP) among several camera images from
+externally computed matches between their mapprojected versions, see
+:numref:`txt_map_match`.
+
+.. _gcp_gen_dense:
+
+Dense matches
+~~~~~~~~~~~~~
+
+Dense matches can be made with ASP itself, by correlating the mapprojected
+image and the orthoimage (:numref:`correlator-mode`), then sampling the
+disparity (:numref:`dense_ip`). The two images should first be cropped to a
+shared area. The census transform (``--cost-mode 3``, :numref:`stereodefault`)
+is robust to lighting differences, which is helpful with historical images.
 Example::
 
     parallel_stereo                      \
@@ -174,11 +183,8 @@ Example::
       run_corr/run
 
 The resulting match file, ``run_corr/run-disp-mapproj_image__ortho_image.match``,
-is passed to this program with ``--match-file``.
-
-To produce tie points (rather than GCP) among several camera images from
-externally computed matches between their mapprojected versions, see
-:numref:`txt_map_match`.
+is passed to this program with ``--match-file``, together with
+``--mapproj-image``, as in :numref:`gcp_gen_ext_match`.
     
 Validation
 ~~~~~~~~~~
