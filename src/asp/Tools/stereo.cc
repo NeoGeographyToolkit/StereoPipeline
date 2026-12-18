@@ -44,6 +44,8 @@
 #include <vw/FileIO/FileUtils.h>
 #include <vw/InterestPoint/MatcherIO.h>
 
+#include <boost/filesystem.hpp>
+
 using namespace vw;
 
 namespace asp {
@@ -1079,6 +1081,11 @@ void validateStereoOptions(ASPGlobalOptions const& opt) {
     if (stereo_settings().disparity_estimation_dem.empty())
       vw_throw(ArgumentErr()
         << "For --corr-seed-mode 2, must set --disparity-estimation-dem.\n");
+
+    if (!boost::filesystem::exists(stereo_settings().disparity_estimation_dem))
+      vw_throw(ArgumentErr()
+        << "For --corr-seed-mode 2, the DEM does not exist: "
+        << stereo_settings().disparity_estimation_dem << ".\n");
 
     if (stereo_settings().alignment_method == "epipolar")
       vw_throw(ArgumentErr()
