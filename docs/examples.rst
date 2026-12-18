@@ -27,6 +27,7 @@ rig), and :numref:`rig_examples` (using a rig and robot images).
    examples/csm
    examples/dawn
    examples/kaguya
+   examples/chandrayaan1
    examples/chandrayaan2
    examples/shadowcam
    examples/cassis

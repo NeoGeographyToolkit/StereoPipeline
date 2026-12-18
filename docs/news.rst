@@ -15,6 +15,8 @@ New features:
     (:numref:`multi_stereo`).
   * Added an example for Viking Orbiter (:numref:`viking`).
   * Added an example for the Clementine NIR camera (:numref:`clementine`).
+  * Added an example for aligning Chandrayaan-1 Moon Mineralogy Mapper images
+    from different orbits (:numref:`chandrayaan1`).
   * Added ``glint_correct``, to remove sun glint from a visible band for
     shallow-water bathymetry (:numref:`glint_correct`).
   * Added ``dem_detrend``, to remove a smooth spatial bias from a DEM using
