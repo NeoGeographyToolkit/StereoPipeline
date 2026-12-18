@@ -149,17 +149,16 @@ convergence (about 6 degrees), the heights of the triangulated points are
 constrained with the DEM (:numref:`heights_from_dem`)::
 
     bundle_adjust                             \
-      img1.cub                                \
-      img2.cub                                \
+      img1.cub img2.cub                       \
       --ip-per-tile 2000                      \
       --matches-per-tile 500                  \
       --camera-position-uncertainty 2000,2000 \
       --heights-from-dem lola.tif             \
-      --heights-from-dem-uncertainty 50       \
+      --heights-from-dem-uncertainty 200      \
       -o ba/run
 
 This finds about 120 matches, and the median reprojection error after
-optimization is 0.4 pixels.
+optimization is about 0.4 pixels.
 
 Without GCP or alignment to a reference, some horizontal misalignment may
 remain, but as can be seen below, the results are in the ballpark.
@@ -180,9 +179,9 @@ Mapproject each image onto the DEM with the adjusted cameras::
     done
 
 After bundle adjustment, the misregistration between the two mapprojected
-images, measured with :ref:`image_align`, went from 3.5 to 0.1 pixels. The
-adjustment moved each image by half of that amount, so the average location of
-the pair did not change.
+images, measured with :ref:`image_align`, went from about 3.5 pixels to a
+fraction of a pixel. The adjustment moved each image by about half of that
+amount, so the average location of the pair changed little.
 
 .. figure:: ../images/chandrayaan1_m3_mapproj.png
    :name: chandrayaan1_m3_mapproj
