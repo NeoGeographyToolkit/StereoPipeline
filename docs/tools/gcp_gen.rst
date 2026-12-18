@@ -11,7 +11,9 @@ convenient way of creating cameras that avoids full Structure-from-Motion
 
 The approach is to find interest point matches between the camera image (which
 does not have a georeference) and orthoimage (which does), infer the geolocation
-of those points from the orthoimage, and their elevation from the DEM.
+of those points from the orthoimage, and their elevation from the DEM. Matches
+can also be found with the help of a mapprojected image and with externally
+computed matches (:numref:`gcp_gen_ext_match`).
 
 The context and next steps after using this program are discussed in
 :numref:`camera_solve_gcp`.
@@ -131,9 +133,7 @@ pixel size::
       camera.tsai               \
       mapproj_image.tif
 
-This needs build 2026/12 or later (:numref:`release`), as earlier builds could
-produce an incorrect image with ``--ref-map`` when the projection of the
-reference image differs from the one that ``mapproject`` picks by default.
+This needs build 2026/12 or later (:numref:`release`).
 
 The external matcher is then run on ``mapproj_image.tif`` and
 ``ortho_image.tif``, with its results saved in the above format, for example, in
@@ -150,8 +150,14 @@ The external matcher is then run on ``mapproj_image.tif`` and
       --output-prefix run/run           \
       --output-gcp gcp.gcp
 
+Instead of ``--match-file``, the match file can be placed at the output prefix,
+named per the convention in :numref:`ba_match_files`, and it will be picked up.
+
 The DEM passed in should be the same as the one used for mapprojection. Plain
 text match files are supported as of build 2026/02 (version 3.7.0 and later).
+
+Dense correlation may be more robust to lighting differences than sparse
+interest point matching.
 
 To produce tie points (rather than GCP) among several camera images from
 externally computed matches between their mapprojected versions, see
