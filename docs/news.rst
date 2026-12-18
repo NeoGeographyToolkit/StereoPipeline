@@ -336,6 +336,12 @@ dg_mosaic (:numref:`dg_mosaic`):
 mapproject (:numref:`mapproject`):
   * Multi-band images (such as 4-band multispectral) are mapprojected correctly
     (:numref:`mapproj_multiband`).
+  * Fixed a bug with ``--ref-map`` when the projection of the reference image
+    differs from the default one (:numref:`mapproj_refmap`).
+
+gcp_gen (:numref:`gcp_gen`):
+  * Documented using externally computed matches with a mapprojected image
+    (:numref:`gcp_gen_ext_match`).
 
 rig_calibrator (:numref:`rig_calibrator`):
   * Build the tracks of feature matches with the same logic as the control
