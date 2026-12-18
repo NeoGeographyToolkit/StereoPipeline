@@ -49,14 +49,15 @@ else
     mv -f asp_deps.tar.gz asp_deps_p1.tar.gz
 fi
 
-# Upload with --clobber on the existing release, or create it if the tag is
-# absent. More robust than delete-then-create, which can leave the release gone.
+# Replace each asset of the existing release with upload_release_asset.sh, which
+# keeps the old asset until the new one is in, or create the release if the tag
+# is absent.
 gh=$(ls -d $HOME/*conda3/envs/gh/bin/gh 2>/dev/null | head -1)
 repo=NeoGeographyToolkit/BinaryBuilder
 if $gh api "repos/$repo/releases/tags/$tag" >/dev/null 2>&1; then
     for f in asp_deps_p1.tar.gz asp_deps_p2.tar.gz python_isis10.tar.gz; do
         if [ -f $f ]; then
-            $gh release upload "$tag" -R "$repo" --clobber $f
+            $here/upload_release_asset.sh "$tag" "$repo" $f
         fi
     done
     if [ ! -f asp_deps_p2.tar.gz ]; then

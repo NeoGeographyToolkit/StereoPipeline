@@ -20,6 +20,8 @@
 # and checks that a few tools run. The tag must match build_test.sh.
 
 set -euo pipefail
+# The upload helper sits next to this script
+upload_asset=$(cd "$(dirname "$0")" && pwd)/upload_release_asset.sh
 
 if [ "$#" -lt 1 ]; then
   echo "Usage: $0 <tag> [--asp-deps <env>] [--python <env>] [--no-upload] [--test]"
@@ -122,14 +124,15 @@ if [ "$upload" = 0 ]; then
   exit 0
 fi
 
-# Upload with --clobber on the existing release, or create it if the tag is
-# absent. More robust than delete-then-create, which can leave the release gone.
+# Replace each asset of the existing release with upload_release_asset.sh, which
+# keeps the old asset until the new one is in, or create the release if the tag
+# is absent.
 gh=$(ls -d $HOME/*conda3/envs/gh/bin/gh 2>/dev/null | head -1)
 repo=NeoGeographyToolkit/BinaryBuilder
 if $gh api "repos/$repo/releases/tags/$tag" >/dev/null 2>&1; then
   for f in asp_deps_p1.tar.gz asp_deps_p2.tar.gz python_isis10.tar.gz; do
     if [ -f $f ]; then
-      $gh release upload "$tag" -R "$repo" --clobber $f
+      $upload_asset "$tag" "$repo" $f
     fi
   done
   if [ ! -f asp_deps_p2.tar.gz ]; then
