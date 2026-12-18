@@ -23,9 +23,9 @@ There are a number of ways to fine-tune parameters and analyze the results, but
 ultimately this software suite takes images and builds models in a mostly
 automatic way. 
 
-To create a point cloud file, *not necessarily of best quality*, for now, 
-one simply passes two image files to
-the ``parallel_stereo`` (:numref:`parallel_stereo`) command::
+To create a point cloud file, *not necessarily of best quality*, pass two
+image files to the ``parallel_stereo`` (:numref:`parallel_stereo`)
+command::
 
     parallel_stereo --stereo-algorithm asp_bm \
       --nodes-list nodes_list.txt             \
@@ -44,11 +44,10 @@ results (with ``asp_mgm``/``asp_sgm``). The best quality will likely
 be obtained with ``--subpixel-mode 2``, but this is even more
 computationally expensive. 
 
-It is very recommended to read :numref:`nextsteps`, which describes
-other alignment methods and stereo algorithms. See :numref:`ps_options`
-for the ``--nodes-list`` option.
+See :numref:`nextsteps` for other alignment methods and stereo
+algorithms, and :numref:`ps_options` for the ``--nodes-list`` option.
 
-Then normally one would create a DEM (:numref:`point2dem`)::
+Then create a DEM (:numref:`point2dem`)::
   
       point2dem --auto-proj-center results/run-PC.tif
 
@@ -71,9 +70,8 @@ The string ``results/run`` is an arbitrary output prefix. All
 and start with ``output``. See :numref:`outputfiles` for the list of
 output files.
 
-A a visualizable mesh can be made with the following
-command (the ``results/run-PC.tif`` and ``results/run-L.tif`` files
-are created by the ``parallel_stereo`` program above)::
+A visualizable mesh can be made from the ``parallel_stereo`` outputs
+``results/run-PC.tif`` and ``results/run-L.tif`` as::
 
      point2mesh results/run-PC.tif results/run-L.tif
 
@@ -100,11 +98,10 @@ Tutorial: Processing planetary data (non-Earth)
 Lightning-fast example using Lunar images
 -----------------------------------------
 
-This example is designed to have the user create useful results with
-ASP using Lunar data 10 minutes or less. It does not require a
-download of ISIS or ISIS data (which can be a couple of hundreds of
-GB) because it uses the CSM camera model (:numref:`csm`). The steps
-to process it are as follows:
+This example produces useful results with ASP using Lunar data in 10
+minutes or less. It does not require ISIS or ISIS data (which can be a
+couple of hundreds of GB) because it uses the CSM camera model
+(:numref:`csm`). The steps are:
 
  - Get ASP per the installation page (:numref:`installation`).
  
@@ -157,34 +154,30 @@ For other examples, see :numref:`examples`.
 Example using Mars MOC images
 -----------------------------
 
-The data set that is used in the tutorial and examples below is a pair
-of Mars Orbital Camera (MOC)
-:cite:`1992JGR.97.7699M,2001JGR.10623429M` images
+The data set used in the tutorial and examples below is a pair of Mars
+Orbital Camera (MOC) :cite:`1992JGR.97.7699M,2001JGR.10623429M` images
 whose PDS Product IDs are M01/00115 and E02/01461. This data can be
-downloaded from the PDS directly, or they can be found in the
-``examples/MOC`` directory of your Stereo Pipeline distribution.
+downloaded from the PDS directly, or found in the ``examples/MOC``
+directory of the Stereo Pipeline distribution.
 
-These raw PDS images (``M0100115.imq`` and ``E0201461.imq``) need to
-be converted to .cub files and radiometrically calibrated. You will
-need to be in an ISIS environment (:numref:`planetary_images`),
-usually via a ``conda activate`` command which sets the ``ISISROOT``
-and ``ISISDATA`` environment variables; we will denote this state with
-the ``ISIS>`` prompt.
+These raw PDS images (``M0100115.imq`` and ``E0201461.imq``) need to be
+converted to .cub files and radiometrically calibrated. This requires an
+ISIS environment (:numref:`planetary_images`), usually set up with a
+``conda activate`` command which sets the ``ISISROOT`` and ``ISISDATA``
+environment variables. The ``ISIS>`` prompt denotes this state.
 
-Then you can use the ``mocproc`` program, as follows::
+Run the ``mocproc`` program as::
 
      ISIS> mocproc from=M0100115.imq to=M0100115.cub Mapping=NO
      ISIS> mocproc from=E0201461.imq to=E0201461.cub Mapping=NO
 
-There are also ``Ingestion`` and ``Calibration`` parameters whose
-defaults are ``YES`` which will bring the image into the ISIS format
-and perform radiometric calibration. By setting the ``Mapping``
-parameter to ``NO``, the resultant file will be an ISIS cube file
-that is calibrated, but not map-projected. Note that while we have
-not explicitly run ``spiceinit``, the Ingestion portion of ``mocproc``
-quietly ran ``spiceinit`` for you (you'll find the record of it in
-the ISIS Session Log, usually written out to a file named ``print.prt``).
-:numref:`p19-images` shows the results at this stage of processing.
+The ``Ingestion`` and ``Calibration`` parameters default to ``YES``.
+They bring the image into the ISIS format and perform radiometric
+calibration. With ``Mapping`` set to ``NO``, the result is an ISIS cube
+file that is calibrated, but not map-projected. The Ingestion portion of
+``mocproc`` also runs ``spiceinit``. Its record is in the ISIS Session
+Log, usually written to a file named ``print.prt``. :numref:`p19-images`
+shows the results at this stage of processing.
 
 .. _p19-images:
 
@@ -216,7 +209,7 @@ internally align (or rectify) the images, which helps with finding
 stereo matches. Here we have used ``affineepipolar`` alignment. Other
 alignment methods are described in :numref:`settingoptionsinstereodefault`.
 
-If your data has steep slopes, mapprojection can improve the results.
+For data with steep slopes, mapprojection can improve the results.
 See :numref:`mapproj-example` and :numref:`mapproj_with_cam2map`. 
 See :numref:`pbs_slurm` for running on multiple machines and 
 :numref:`ps_options` for the ``--nodes-list`` option.
@@ -237,21 +230,18 @@ algorithms.
 Tutorial: Processing Earth images
 =================================
 
-In this chapter we will focus on how to process Earth images, or more
-specifically DigitalGlobe (Maxar) WorldView and QuickBird images. This example is
-different from the one in the previous chapter in that at no point will we be
-using ISIS utilities. This is because ISIS only supports NASA instruments, while
-most Earth images comes from commercial providers.
+This chapter covers processing Earth images, specifically DigitalGlobe
+(Maxar) WorldView and QuickBird images. Unlike the previous chapter, no
+ISIS utilities are used. ISIS only supports NASA instruments, while most
+Earth images come from commercial providers.
 
-In addition to DigitalGlobe/Maxar's satellites, ASP supports any Earth
-images that uses the RPC camera model format. How to process such data
-is described in :numref:`rpc`, although following this tutorial may
-still be insightful even if your data is not from DigitalGlobe/Maxar.
+ASP also supports any Earth images that use the RPC camera model format
+(:numref:`rpc`). This tutorial is still useful for such data.
 
-If this is your first time running ASP, it may be easier to start with
-ASTER data (:numref:`aster`), as its images are free and much smaller
-than DigitalGlobe's. A ready-made example having all inputs, outputs,
-and commands, is provided there.
+For a first run of ASP, it may be easier to start with ASTER data
+(:numref:`aster`), as its images are free and much smaller than
+DigitalGlobe's. A ready-made example with all inputs, outputs, and
+commands is provided there.
 
 DigitalGlobe provides images from QuickBird and the three WorldView satellites.
 These are the hardest images to process with Ames Stereo Pipeline because they
@@ -261,18 +251,17 @@ images.
 
 The camera information for DigitalGlobe/Maxar images is contained in an XML
 file for each image. In addition to the exact linear camera model, the
-XML file also has its RPC approximation. In this chapter we will focus
-only on processing data using the linear camera model. For more detail
-on RPC camera models we refer as before to :numref:`rpc`.
+XML file also has its RPC approximation. This chapter uses only the
+linear camera model. For RPC camera models, see :numref:`rpc`.
 
 Our implementation of the Digital Globe linear camera model accounts
 for the sensor geometry, velocity aberration and atmospheric
 refraction (:numref:`dg_csm`).
 
-In the next two sections we will show how to process unmodified and
-map-projected variants of WorldView images. These images represent a
-non-ideal problem for us since this is an urban location, but at least
-you should be able to download these images yourself and follow along.
+The next two sections show how to process unmodified and map-projected
+variants of WorldView images. The example is of an urban location, which
+is a non-ideal case for stereo, but the images are available for
+download, so the steps can be followed along.
 
 Supported products
 ------------------
@@ -288,8 +277,8 @@ a DEM. See the `list of products
 Processing raw
 --------------
 
-After you have downloaded the example stereo images of Stockholm, you
-will find a directory titled::
+The downloaded example stereo images of Stockholm are in a directory
+titled::
 
     056082198020_01_P001_PAN
 
@@ -312,8 +301,8 @@ details. The ``parallel_stereo`` program can use either the original or the
 mosaicked images. This sample data only contains two image files
 so we do not need to use ``dg_mosaic``.
 
-Since we are ingesting these images raw, it is strongly recommended that
-you use affine epipolar alignment to reduce the search range. Commands::
+For raw images, use affine epipolar alignment to reduce the search
+range::
 
     parallel_stereo -t dg --stereo-algorithm asp_mgm      \
       --subpixel-mode 9 --alignment-method affineepipolar \
@@ -342,13 +331,11 @@ and :numref:`ps_options` for the ``--nodes-list`` option.
    with WorldView images, while employing mapprojection
    (:numref:`mapproj-example`).
 
-It is important to note that we could have performed stereo using the
-approximate RPC model instead of the exact linear camera model (both
-models are in the same XML file), by switching the session in the
-``parallel_stereo`` command above from ``-t dg`` to ``-t rpc``. The
-RPC model is somewhat less accurate, so the results will not be the
-same, in our experiments we've seen differences in the 3D terrains
-using the two approaches of 5 meters or more.
+Stereo can also be run with the approximate RPC model instead of the
+exact linear camera model (both are in the same XML file), by switching
+the session in the ``parallel_stereo`` command above from ``-t dg`` to
+``-t rpc``. The RPC model is somewhat less accurate. In our experiments
+the two approaches gave terrains differing by 5 meters or more.
 
 Many more stereo processing examples can be found in :numref:`examples`.
 
@@ -370,7 +357,7 @@ Clouds can result in unreasonably large disparity search ranges and a
 long run-time. It is then suggested to mapproject the images
 (:numref:`mapproj-example`).
 
-With our without mapprojection, one can reduce the computed search
+With or without mapprojection, one can reduce the computed search
 range via ``--max-disp-spread`` (:numref:`stereodefault`). 
 Use this with care. Without mapprojection and with steep terrain,
 the true spread of the disparity can, in rare cases, reach a few

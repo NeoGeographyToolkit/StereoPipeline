@@ -149,13 +149,12 @@ Custom grid size with geographic projection
 
     point2dem -r earth --geographic --tr 0.0001 run/run-PC.tif
 
-It is important to note that here the grid size passed to ``--tr``, is in
-degrees, rather than meters, because the projection is geographic. This
-projection is *not recommended* except close to the equator.
+Here the grid size passed to ``--tr`` is in degrees, rather than meters,
+because the projection is geographic. This projection is *not
+recommended* except close to the equator.
 
-It is best to let the grid size be computed automatically, so not specifying
-``--tr`` at all, or otherwise use a multiple of the automatically determined
-grid size (:numref:`post-spacing`).
+It is best to omit ``--tr`` and let the grid size be computed
+automatically, or else use a multiple of it (:numref:`post-spacing`).
 
 If desired to change the range of longitudes from [0, 360] to [-180,
 180], or vice-versa, post-process obtained DEM with ``image_calc``
@@ -335,58 +334,48 @@ use with ``point2dem``. The rest of this section covers the Mars datums and the
 MOLA data flavors.
 
 When comparing the output of ``point2dem`` to laser altimeter data, like
-MOLA, it is important to understand the different kinds of data that are
-being discussed. By default, ``point2dem`` returns planetary radius
-values in meters. These are often large numbers that are difficult to
-deal with. If you use the ``-r mars`` option, the output terrain model
-will be in meters of elevation with reference to the IAU reference
-spheroid for Mars: 3,396,190 m. So if a post would have a radius value
-of 3,396,195 m, in the model returned with the ``-r mars`` option, that
-pixel would just be 5 m.
+MOLA, the kind of data matters. By default, ``point2dem`` returns
+planetary radius values in meters. These are large numbers. With the
+``-r mars`` option, the output terrain model is in meters of elevation
+relative to the IAU reference spheroid for Mars: 3,396,190 m. So a post
+with a radius of 3,396,195 m has a value of 5 m with ``-r mars``.
 
-You may want to compare the output to MOLA data. MOLA data is released
-in three 'flavors', namely: Topography, Radius, and Areoid. The MOLA
-Topography data product that most people use is just the MOLA Radius
-product with the MOLA Areoid product subtracted. Additionally, it is
-important to note that all of these data products have a reference value
-subtracted from them. The MOLA reference value is NOT the IAU reference
-value, but 3,396,000 m.
+MOLA data is released in three 'flavors', namely: Topography, Radius,
+and Areoid. The commonly used MOLA Topography product is the MOLA Radius
+product with the MOLA Areoid product subtracted. All of these products
+have a reference value subtracted from them. The MOLA reference value is
+NOT the IAU reference value, but 3,396,000 m.
 
-In order to compare with the MOLA data, you can do one of two different
-things. You could operate purely in radius space, and have ``point2dem``
-create radius values that are directly comparable to the MOLA radius
-data. You can do this by having ``point2dem`` subtract the MOLA
-reference value, by using either ``-r mola`` or setting
-``--semi-major-axis 3396000`` and ``--semi-minor-axis 3396000``.
+There are two ways to compare with MOLA data. To compare in radius
+space, make ``point2dem`` subtract the MOLA reference value, with either
+``-r mola`` or ``--semi-major-axis 3396000`` and
+``--semi-minor-axis 3396000``. The result is directly comparable to the
+MOLA radius data.
 
-Alternatively, to get values that are directly comparable to MOLA
-*Topography* data, you will need to run ``point2dem`` with either
-``-r mars`` or ``-r mola``, then run the ASP tool ``dem_geoid``
-(:numref:`dem_geoid`). This program will convert the DEM height values
-from being relative to the IAU reference spheroid or the MOLA spheroid
-to being relative to the MOLA Areoid.
+To get values directly comparable to MOLA *Topography* data, run
+``point2dem`` with either ``-r mars`` or ``-r mola``, then run the ASP
+tool ``dem_geoid`` (:numref:`dem_geoid`). This program converts the DEM
+height values from being relative to the IAU reference spheroid or the
+MOLA spheroid to being relative to the MOLA Areoid.
 
-The newly obtained DEM will inherit the datum from the unadjusted DEM,
-so it could be either of the two earlier encountered radii, but of
-course the heights in it will be in respect to the areoid, not to this
-datum. It is important to note that one cannot tell from inspecting a
-DEM if it was adjusted to be in respect to the areoid or not, so there
-is the potential of mixing up adjusted and unadjusted terrain models.
+The new DEM inherits the datum of the unadjusted DEM, so it could have
+either of the two earlier radii, but its heights are relative to the
+areoid, not to this datum. Inspecting a DEM does not tell if it was
+adjusted to the areoid, so adjusted and unadjusted terrain models can be
+mixed up.
 
 .. _post-spacing:
 
 Post spacing
 ~~~~~~~~~~~~
 
-Recall that ``parallel_stereo`` creates a point cloud file as its
-output and that you need to use ``point2dem`` on to create a GeoTIFF
-that you can use in other tools. The point cloud file is the result of
-taking the image-to-image matches (which were created from the kernel
-sizes you specified, and the subpixel versions of the same, if used)
-and projecting them out into space from the cameras, and arriving at a
-point in real world coordinates. Since ``stereo`` does this for every
-pixel in the input images, the *default* value that ``point2dem`` uses
-(if you don't specify anything explicitly) is about 4x the input image ground
+The ``parallel_stereo`` program creates a point cloud file, and
+``point2dem`` makes from it a GeoTIFF for use in other tools. The point
+cloud is obtained by projecting image-to-image matches (created with the
+specified kernel sizes and subpixel refinement, if used) from the
+cameras into space, arriving at points in real world coordinates. Since
+``stereo`` does this for every pixel in the input images, the *default*
+grid size that ``point2dem`` uses is about 4x the input image ground
 sample distance. This follows the rule of thumb that a 3x3 patch of pixels
 is needed for reliable matching, so the effective DEM resolution is coarser
 than the raw pixel scale. The multiplier can be adjusted with
@@ -402,12 +391,11 @@ LAS or CSV clouds
 
 The ``point2dem`` program can take as inputs point clouds in LAS and CSV
 formats. These differ from point clouds created by stereo by being, in
-general, not uniformly distributed. It is suggested that the user pick
-carefully the output resolution for such files (``--dem-spacing``). If
-the output DEM turns out to be sparse, the spacing could be increased,
-or one could experiment with increasing the value of
-``--search-radius-factor``, which will fill in small gaps in the output
-DEM by searching further for points in the input clouds.
+general, not uniformly distributed. Pick the output resolution for
+such files carefully (``--dem-spacing``). If the output DEM is sparse,
+increase the spacing, or increase ``--search-radius-factor``, which
+fills in small gaps in the output DEM by searching further for points in
+the input clouds.
 
 It is expected that the input LAS files have spatial reference
 information such as WKT data. Otherwise it is assumed that the points

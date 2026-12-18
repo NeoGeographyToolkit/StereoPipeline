@@ -2,10 +2,7 @@
 Contributing
 ============
 
-Contributions are welcome, and they are greatly appreciated! Every
-little bit helps, and credit will always be given.
-
-You can contribute to ASP in many ways:
+Contributions are welcome, and credit will always be given.
 
 Types of Contributions
 ----------------------
@@ -13,8 +10,8 @@ Types of Contributions
 Report Bugs or Ask for Features via Issues
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-We want to hear from you!  You can report bugs, ask for new features,
-or just raise issues or concerns via logging an `Issue via our GitHub
+Report bugs, ask for new features, or raise concerns by filing an
+`Issue via our GitHub
 repo <https://github.com/NeoGeographyToolkit/StereoPipeline/issues>`_.
 
 
@@ -22,17 +19,15 @@ Fix Bugs or Implement Features
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Look through the GitHub Issues for bugs to fix or features to
-implement.  If anything looks tractable to you, work on it.  Most (if
-not all) pull requests should be based on an Issue, so if you're
-thinking about doing some coding on a topic that isn't covered in an
-Issue, please author one so you can get some feedback while you work
-on your pull request.
+implement. Most pull requests should be based on an Issue. For a topic
+not yet covered, file an Issue first, to get feedback while working on
+the pull request.
 
 Write Documentation
 ~~~~~~~~~~~~~~~~~~~
 
-ASP could always use more documentation, whether as part of the
-official docs, on the web in blog posts, articles, and such.
+ASP could use more documentation, in the official docs, blog posts,
+articles, and such.
 
 Submit Feedback
 ~~~~~~~~~~~~~~~
@@ -43,15 +38,12 @@ The best way to send feedback is to file an `Issue
 Get Started!
 ------------
 
-Ready to contribute? 
-
-You'll need to follow the instructions for building ASP from source,
-which can be found in the INSTALLGUIDE.rst file or the Installation
-chapter of the documentation.
+First build ASP from source, following the INSTALLGUIDE.rst file or
+the Installation chapter of the documentation.
 
 1. Fork the `StereoPipeline` repo on GitHub.
 
-2. Clone your fork locally::
+2. Clone the fork locally::
 
     $ git clone git@github.com:your_name_here/StereoPipeline.git
 
@@ -59,13 +51,12 @@ chapter of the documentation.
 
     $ git checkout -b name-of-your-bugfix-or-feature
 
-   Now you can make your changes locally.
+   Make the changes locally.
 
-4. When you're done making changes, check that your changes pass a run
-   of `make gtest_all` (though note that the unit tests have been
-   broken recently so this won't work).
+4. Check that the changes pass a run of `make gtest_all` (note that
+   the unit tests have been broken recently, so this won't work).
 
-5. Commit your changes and push your branch to GitHub::
+5. Commit the changes and push the branch to GitHub::
 
     $ git add .
     $ git commit -m "Your detailed description of your changes."
@@ -77,7 +68,7 @@ chapter of the documentation.
 Pull Request Guidelines
 -----------------------
 
-Before you submit a pull request, check that it meets these guidelines:
+A pull request should meet these guidelines:
 
 1. The pull request should include tests.
 2. If the pull request adds functionality, the docs should be updated. 
@@ -87,26 +78,21 @@ Before you submit a pull request, check that it meets these guidelines:
 What to expect
 --------------
 
-Our development of ASP is neither continuous, nor as well-funded as we
-might like, and it is entirely possible that when you submit a PR
-(pull request), none of us will have the time to evaluate or integrate
-your PR.  If we don't, we'll try and communicate that with you via the
-PR.
+ASP development is neither continuous nor fully funded. A PR (pull
+request) may not get evaluated or integrated. If so, we will say that
+in the PR.
 
-For large contributions, it is likely that you, or your employer,
-will be retaining your copyrights, but releasing the contributions
-via an open-source license.  It must be compatible with the Apache-2
-license that ASP is distributed with, so that we can redistribute
-that contribution with ASP, give you credit, and make ASP even
-better!  Please contact us if you have a contribution of that nature, 
-so we can be sure to get all of the details right.
+For large contributions, the author or employer will likely retain
+the copyright but release the contribution under an open-source
+license. It must be compatible with the Apache-2 license of ASP, so
+that the contribution can be redistributed with ASP, with credit.
+Contact us about such a contribution to get the details right.
 
-For smaller contributions, where you (or your employer) are not
-concerned about retaining copyright (but we will give you credit!),
-you will need to fill out a Contributor License Agreement (CLA)
-if we plan to accept your PR.  The CLA assigns your copyright in
-your contribution to NASA, so that our NASA copyright statement
-remains true:
+For smaller contributions, where the author or employer is not
+concerned about retaining copyright (credit is still given), a
+Contributor License Agreement (CLA) must be filled out before the PR
+is accepted. The CLA assigns the copyright of the contribution to
+NASA, so that our NASA copyright statement remains true:
 
     Copyright (c) YEAR, United States Government as represented by the 
     Administrator of the National Aeronautics and Space Administration.

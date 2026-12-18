@@ -13,14 +13,14 @@ The detailed reasons for doing this, and a manual step-by-step
 walkthrough of what ``cam2map4stereo.py`` does is provided in the
 discussion on aligning images in the Tutorial.
 
-The ``cam2map4stereo.py`` is also useful for selecting a subsection and/or
-reduced resolution portion of the full image. You can inspect a raw camera
-geometry image in qview after you have run ``spiceinit`` on it, select the
-latitude and longitude ranges, and then use the ``--lat``, ``--lon``, and
-optionally ``--resolution`` options to pick out just the part you want.
+This program can also select a subsection and/or reduced resolution portion
+of the full image. Inspect a raw camera geometry image in qview after
+running ``spiceinit`` on it, select the latitude and longitude ranges, and
+pass them to the ``--lat`` and ``--lon`` options. Optionally, set
+``--resolution``.
 
-Use the ``--dry-run`` option the first few times to get an idea of what
-``cam2map4stereo.py`` does for you.
+Use the ``--dry-run`` option the first few times to see what
+``cam2map4stereo.py`` does.
 
 Command-line options for cam2map4stereo.py:
 

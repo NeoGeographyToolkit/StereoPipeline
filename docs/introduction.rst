@@ -87,8 +87,8 @@ to:
 
     stereo-pipeline-owner@lists.nasa.gov
 
-When you submit a bug report, it may be helpful to attach the logs
-output by ``parallel_stereo`` and other tools (:numref:`logging`).
+A bug report should include the logs written by ``parallel_stereo`` and
+other tools (:numref:`logging`).
 
 Typographical conventions
 -------------------------
@@ -104,9 +104,9 @@ prompt is a regular shell. An ``ISIS>`` prompt is an ISIS-enabled shell
 
     ISIS> pds2isis
 
-In a command, ``<value>`` is an argument you supply, ``[ ]`` marks optional
-items, ``a|b`` are alternatives, ``( )`` gives a default or note, and a trailing
-backslash continues the command on the next line::
+In a command, ``<value>`` is an argument to fill in, ``[ ]`` marks
+optional items, ``a|b`` are alternatives, ``( )`` gives a default or note,
+and a trailing backslash continues the command on the next line::
 
     point2dem [-h|--help] [-r moon|mars] [-s <float(default: 0.0)>] \
               [-o <output prefix>] <output prefix>-PC.tif
@@ -121,9 +121,8 @@ In general, use this reference:
   terrain data. *Earth and Space Science*, **5**.
   https://doi.org/10.1029/2018EA000409.
 
-If you are using ASP for application to Earth images, or need a
-reference which details the quality of output, then we suggest also
-referencing:
+For Earth images, or for a reference on the quality of the output, also
+cite:
 
   Shean, D. E., O. Alexandrov, Z. Moratto, B. E. Smith, I. R. Joughin, C.
   C. Porter, Morin, P. J. 2016. An automated, open-source pipeline for
@@ -131,37 +130,35 @@ referencing:
   high-resolution commercial stereo satellite imagery. *ISPRS Journal of
   Photogrammetry and Remote Sensing.* **116**.
 
-In addition to using the references above, in order to help you better
-cite the specific version of ASP that you are using in a work, as of ASP
-version 2.6.0, we have started using `Zenodo <https://zenodo.org>`__ to
-create digital object identifiers (DOIs) for each ASP release. For
-example, the DOI for version 2.6.2 is 10.5281/zenodo.3247734, and you
-can cite it like this:
+Each ASP release since version 2.6.0 has its own `Zenodo
+<https://zenodo.org>`__ digital object identifier (DOI), to cite the
+specific version that was used. For example, the DOI for version 2.6.2 is
+10.5281/zenodo.3247734, cited as:
 
   Beyer, Ross A., Oleg Alexandrov, and Scott McMichael. 2019.
   NeoGeographyToolkit/StereoPipeline: Ames Stereo Pipeline version 2.6.2.
   *Zenodo*. `DOI:
   10.5281/zenodo.3247734 <https://doi.org/10.5281/zenodo.3247734>`__.
 
-Of course, every new release of ASP will have its own unique DOI, and
-this link should always point to the `latest
-DOI <https://doi.org/10.5281/zenodo.598174>`__ for ASP.
+The `latest DOI <https://doi.org/10.5281/zenodo.598174>`__ link always
+points to the newest ASP release.
 
-If you publish a paper using ASP, please let us know. We'll cite your
-work in this document, in :numref:`papersusingasp`.
+Papers that use ASP are listed in :numref:`papersusingasp`. Let us know of
+any new ones.
 
 Warnings to users of the Ames Stereo Pipeline
 ---------------------------------------------
 
 Ames Stereo Pipeline is a research product. It may have bugs or incomplete
-features, and its APIs and command line options may change between releases. Use
-it at your own risk.
+features, and its APIs and command line options may change between
+releases. It comes with no warranty.
 
-The algorithms are robust, but the tools have many adjustable parameters, and
-even experienced operators can produce poor results. Inspect every product
-before relying on it, and watch for errors from poor input data or unsuitable
-settings. If you have concerns about a product, contact us (:numref:`get-help`).
-We can help improve it, or describe the limitations of the data.
+The algorithms are robust, but the tools have many adjustable parameters,
+and even experienced operators can produce poor results. Inspect every
+product before relying on it, and watch for errors from poor input data or
+unsuitable settings. For concerns about a product, contact us
+(:numref:`get-help`). We can help improve it, or describe the limitations
+of the data.
 
 See each release's NEWS file (:numref:`news`) for a summary of recent changes.
 

@@ -58,8 +58,8 @@ the ``stereo.default`` file is set to ``affineepipolar``, ``homography``,
 or ``epipolar``, respectively.
 
 The latter option, running ``cam2map``, ``cam2map4stereo.py``, or
-``mapproject`` must be carried out by the user prior to invoking the
-``parallel_stereo`` command. Map-projecting the images using ISIS eliminates any
+``mapproject``, must be done before invoking ``parallel_stereo``.
+Map-projecting the images using ISIS eliminates any
 unusual distortion in the image due to the unusual camera acquisition
 modes (e.g. pitching "ROTO" maneuvers during image acquisition for MOC,
 or highly elliptical orbits and changing line exposure times for the ,
@@ -75,36 +75,29 @@ images, which are exactly the features that the stereo correlation
 process is designed to detect.
 
 For this reason, we recommend map-projection for pre-alignment of most
-stereo pairs. Its only cost is longer triangulation times as more math
-must be applied to work back through the transforms applied to the
-images. In either case, the pre-alignment step is essential for
-performance because it ensures that the disparity search space is
-bounded to a known area. In both cases, the effects of pre-alignment are
-taken into account later in the process during triangulation, so you do
-not need to worry that pre-alignment will compromise the geometric
-integrity of your DEM.
+stereo pairs. Its only cost is longer triangulation times, as
+triangulation must undo the transforms applied to the images. In either
+case, pre-alignment is essential for performance because it bounds the
+disparity search space. Its effects are accounted for during
+triangulation, so it does not compromise the geometric integrity of the
+DEM.
 
-In some cases the pre-processing step may also normalize the pixel
-values in the left and right images to bring them into the same
-dynamic range. Various options in the ``stereo.default`` file affect
-whether or how normalization is carried out, including
-``individually-normalize`` and ``force-use-entire-range``. Although
-the defaults work in most cases, the use of these normalization
-steps can vary from data set to data set, so we recommend you refer
-to the examples in :numref:`examples` to see if these are necessary
-in your use case.
+The pre-processing step may also normalize the pixel values in the left
+and right images to the same dynamic range. This is controlled by
+``stereo.default`` options such as ``individually-normalize`` and
+``force-use-entire-range``. The defaults work in most cases. See the
+examples in :numref:`examples` for when these are needed.
 
-Finally, pre-processing can perform some filtering of the input
-images (as determined by ``prefilter-mode``) to reduce noise and
-extract edges in the images.  When active, these filters apply a
-kernel with a sigma of ``prefilter-kernel-width`` pixels that can
-improve results for noisy images (``prefilter-mode`` must be chosen
-carefully in conjunction with ``cost-mode``, see :numref:`stereodefault`).
-The pre-processing modes that extract image edges are useful for
-stereo pairs that do not have the same lighting conditions, contrast,
-and absolute brightness :cite:`Nishihara84practical`. We recommend
-that you use the defaults for these parameters to start with, and
-then experiment only if your results are sub-optimal.
+Finally, pre-processing can perform some filtering of the input images (as
+determined by ``prefilter-mode``) to reduce noise and extract edges in the
+images. When active, these filters apply a kernel with a sigma of
+``prefilter-kernel-width`` pixels that can improve results for noisy
+images (``prefilter-mode`` must be chosen carefully in conjunction with
+``cost-mode``, see :numref:`stereodefault`). The pre-processing modes that
+extract image edges are useful for stereo pairs that do not have the same
+lighting conditions, contrast, and absolute brightness
+:cite:`Nishihara84practical`. Start with the defaults for these
+parameters, and experiment only if the results are sub-optimal.
 
 .. _stereo_corr:
 
@@ -156,16 +149,15 @@ the previous lower resolution level of the pyramid
    the ``{H,V}_CORR_{MIN/MAX}`` parameters.
 
 Naive correlation itself is carried out by moving a small, rectangular
-template window from the from left image over the specified search
-region of the right image, as in :numref:`correlation_window`. The
-"best" match is determined by applying a cost function that compares the
-two windows. The location at which the window evaluates to the lowest
-cost compared to all the other search locations is reported as the
-disparity value. The ``cost-mode`` variable allows you to choose one of
-three cost functions, though we recommend normalized cross correlation
-:cite:`Menard97:robust`, since it is most robust to slight
-lighting and contrast variations between a pair of images. Try the
-others if you need more speed at the cost of quality.
+template window from the left image over the specified search region
+of the right image, as in :numref:`correlation_window`. The "best" match
+is determined by applying a cost function that compares the two windows.
+The location at which the window evaluates to the lowest cost compared to
+all the other search locations is reported as the disparity value. The
+``cost-mode`` variable selects one of three cost functions. We recommend
+normalized cross correlation :cite:`Menard97:robust`, since it is most
+robust to slight lighting and contrast variations between a pair of
+images. The others are faster, at the cost of quality.
 
 .. _d_sub:
 
@@ -296,10 +288,8 @@ More on the correlation process
 Debugging disparity map initialization
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Never will all pixels be successfully matched during stereo matching.
-Though a good chunk of the image should be correctly processed. If you
-see large areas where matching failed, this could be due to a variety of
-reasons:
+Not all pixels will be matched during stereo correlation, though most
+should be. Large areas where matching failed can have several causes:
 
 -  In regions where the images do not overlap, there should be no valid
    matches in the disparity map.
@@ -326,24 +316,17 @@ Pipeline does its best to automatically detect and eliminate these
 blunders, but the effectiveness of these outlier rejection strategies
 does vary depending on the quality of the input images.
 
-When tuning up your ``stereo.default`` file, you will find that it is
-very helpful to look at the raw output of the disparity map
-initialization step. This can be done using the ``disparitydebug`` tool,
-which converts the ``output_prefix-D.tif`` file into a pair of normal
-images that contain the horizontal and vertical components of disparity.
-You can open these in a standard image viewing application and see
-immediately which pixels were matched successfully, and which were not.
-Stereo matching blunders are usually also obvious when inspecting these
-images. With a good intuition for the effects of various
-``stereo.default`` parameters and a good intuition for reading the
-output of ``disparitydebug``, it is possible to quickly identify and
-address most problems.
+When tuning ``stereo.default``, it helps to look at the raw output of the
+disparity map initialization step. The ``disparitydebug`` tool converts
+the ``output_prefix-D.tif`` file into a pair of images with the horizontal
+and vertical components of disparity. These show which pixels were matched
+successfully, and which were not. Stereo matching blunders are usually
+also obvious in these images.
 
-If you are seeing too many holes in your disparity images, one option
-that may give good results is to increase the size of the correlation
-kernel used by ``stereo_corr`` with the ``--corr-kernel`` option.
-Increasing the kernel size will increase the processing time but should
-help fill in regions of the image where no match was found.
+If the disparity images have too many holes, increase the size of the
+correlation kernel with the ``--corr-kernel`` option of ``stereo_corr``.
+This increases the processing time but should help fill in regions where
+no match was found.
 
 .. figure:: images/correlation/stereo_corr_box_compare.png
    :name: corr-kernel-size-effect
@@ -387,21 +370,16 @@ like::
 
 The search range can also be set on the command line (:numref:`cmdline`).
 
-The exact values to use with this option you'll have to discover
-yourself. These four numbers represent the horizontal
-minimum boundary, vertical minimum boundary, horizontal maximum
-boundary, and finally the horizontal maximum boundary within which we
-will search for the disparity during correlation.
+These four numbers are the horizontal minimum, vertical minimum,
+horizontal maximum, and vertical maximum boundaries of the disparity
+search during correlation.
 
-It can be tricky to select a good search range. That's why the best
-way is to let ``parallel_stereo`` perform an automated determination.
-If you think that you can do a better estimate of the search range,
-take look at what search ranges ``stereo_corr`` prints in the log files
-in the output directory, and examine the intermediate disparity images
-using the ``disparitydebug`` program, to figure out which search
-directions can be expanded or contracted. The output images will
-clearly show good data or bad data depending on whether the search
-range is correct.
+Selecting a good search range can be tricky, so it is best to let
+``parallel_stereo`` determine it automatically. To refine it, check the
+search ranges that ``stereo_corr`` prints in the log files in the output
+directory, and examine the intermediate disparity images with
+``disparitydebug`` to see which search directions can be expanded or
+contracted. These images clearly show whether the search range is correct.
 
 The worst case scenario is to determine the search range manually. The
 aligned ``L.tif`` and ``R.tif`` images (:numref:`outputfiles`) can be
@@ -707,14 +685,12 @@ At this stage we can run the stereo program with map-projected images:
 
 Here we have used ``alignment-method none`` since ``cam2map4stereo.py``
 brought the two images into the same perspective and using the same
-resolution. If you invoke ``cam2map`` independently on the two images,
-without ``matchmap=true``, their resolutions may differ, and using an
-alignment method rather than ``none`` to correct for that is still
-necessary.
+resolution. If ``cam2map`` is invoked independently on the two images,
+without ``matchmap=true``, their resolutions may differ, and an alignment
+method other than ``none`` is still necessary.
 
-Now you may skip to chapter :numref:`nextsteps` which will discuss the
-``parallel_stereo`` program in more detail and the other tools in ASP.
-Or, you can continue reading below for more details on mapprojection.
+Chapter :numref:`nextsteps` discusses ``parallel_stereo`` in more detail
+and the other tools in ASP. Below are more details on mapprojection.
 
 Advanced discussion of mapprojection
 ------------------------------------
@@ -732,36 +708,31 @@ magnified up, and (2) that we are minimizing the file sizes to make
 processing in the Stereo Pipeline more efficient.
 
 Technically, the same end result could be achieved by using the
-``mocproc`` program alone, and using its ``map= M0100115.map.cub``
-option for the run of ``mocproc`` on ``E0201461.cub`` (it behaves
-identically to ``cam2map``). However, this would not allow for
-determining which of the two images had the worse resolution and
-extracting their minimum intersecting bounding box (see below).
-Furthermore, if you choose to conduct bundle adjustment (see
-:numref:`bundle_adjustment`) as a pre-processing step, you would
-do so between ``mocproc`` (as run above) and ``cam2map``.
+``mocproc`` program alone, and using its ``map= M0100115.map.cub`` option
+for the run of ``mocproc`` on ``E0201461.cub`` (it behaves identically to
+``cam2map``). However, this would not allow for determining which of the
+two images had the worse resolution and extracting their minimum
+intersecting bounding box (see below). Bundle adjustment
+(:numref:`bundle_adjustment`), if used as a pre-processing step, is done
+between ``mocproc`` (as run above) and ``cam2map``.
 
-The above procedure is in the case of two images which cover similar
-real estate on the ground. If you have a pair of images where one image
-has a footprint on the ground that is much larger than the other, only
-the area that is common to both (the intersection of their areas) should
-be kept to perform correlation (since non-overlapping regions don't
-contribute to the stereo solution). 
+The above procedure is for two images which cover similar real estate on
+the ground. If one image has a much larger ground footprint than the
+other, only the area common to both (the intersection of their areas)
+should be kept for correlation, since non-overlapping regions do not
+contribute to the stereo solution.
 
-ASP normally has no problem identifying the shared area and it still
-run well. Below we describe, for the adventurous user, some
-fine-tuning of this procedure.
+ASP normally identifies the shared area and runs well. Below is some
+optional fine-tuning of this procedure.
 
-If the image with the larger footprint size also happens to be the
-image with the better resolution (i.e. the image run through
-``cam2map`` second with the ``map=`` parameter), then the above
-``cam2map`` procedure with ``matchmap=true`` will take care of it just
-fine. Otherwise you'll need to figure out the latitude and longitude
-boundaries of the intersection boundary (with the ISIS ``camrange``
-program). Then use that smaller boundary as the arguments to the
-``MINLAT``, ``MAXLAT``, ``MINLON``, and ``MAXLON`` parameters of the
-first run of ``cam2map``. So in the above example, after ``mocproc``
-with ``Mapping= NO`` you'd do this:
+If the image with the larger footprint also has the better resolution
+(i.e. the image run through ``cam2map`` second with the ``map=``
+parameter), then the above ``cam2map`` procedure with ``matchmap=true``
+takes care of it. Otherwise, find the latitude and longitude boundaries of
+the intersection with the ISIS ``camrange`` program. Use these as the
+``MINLAT``, ``MAXLAT``, ``MINLON``, and ``MAXLON`` parameters of the first
+run of ``cam2map``. In the above example, after ``mocproc`` with
+``Mapping= NO``, run:
 
 ::
 
@@ -804,15 +775,13 @@ intersection to use as the boundaries for ``cam2map``:
      ISIS> cam2map from=E0201461.cub to=E0201461.map.cub \
              map=M0100115.map.cub matchmap=true
 
-You only have to do the boundaries explicitly for the first run of
+The boundaries need to be set explicitly only for the first run of
 ``cam2map``, because the second one uses the ``map=`` parameter to mimic
 the map-projection of the first. These two images are not radically
-different in spatial coverage, so this is not really necessary for these
-images, it is just an example.
+different in spatial coverage, so this is only an example.
 
-Again, unless you are doing something complicated, using the
-``cam2map4stereo.py`` (:numref:`cam2map4stereo.py`) will take care of
-all these steps for you.
+Normally ``cam2map4stereo.py`` (:numref:`cam2map4stereo.py`) takes care of
+all these steps.
 
 .. _local_alignment_issues:
 
@@ -844,9 +813,9 @@ If a run failed to complete, find the most recent output tile
 directories that were being worked on, based on modification time, and
 investigate one of them.
 
-In either case, given a candidate for a problematic tile, from the log
-file of ``stereo_corr`` in that tile's directory you can infer the full
-correlation command that failed. Re-run it, while appending the option::
+In either case, given a candidate for a problematic tile, the log file
+of ``stereo_corr`` in that tile's directory shows the full correlation
+command that failed. Re-run it, while appending the option::
 
     --local-alignment-debug
 

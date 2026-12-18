@@ -111,22 +111,16 @@ Setting options in the ``stereo.default`` file
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The ``parallel_stereo`` program can use a ``stereo.default`` file that
-contains settings that affect the stereo reconstruction process.  Its
-contents can be altered for your needs; details are found in
-:numref:`stereodefault`. You may find it useful to save multiple
-versions of the ``stereo.default`` file for various processing
-needs. If you do this, be sure to specify the desired settings file by
-invoking ``parallel_stereo`` with the ``-s`` option. If this option is
-not given, the ``parallel_stereo`` program will search for a file
-named ``stereo.default`` in the current working directory. If
-``parallel_stereo`` does not find ``stereo.default`` in the current
-working directory and no file was given with the ``-s`` option,
-``parallel_stereo`` will assume default settings and continue.
+contains settings that affect the stereo reconstruction process. Details are
+in :numref:`stereodefault`. Several versions of this file can be kept for
+different processing needs, with the desired one passed to
+``parallel_stereo`` via the ``-s`` option. Without ``-s``, the program looks
+for ``stereo.default`` in the current working directory. If not found there,
+it uses default settings.
 
 An example ``stereo.default`` file is available in the top-level
-directory of ASP. The actual file has a lot of comments to show you
-what options and values are possible. Here is a trimmed version of the
-important values in that file.
+directory of ASP. It has comments on the possible options and values. Here
+is a trimmed version of the important values in that file.
 
 ::
 
@@ -168,8 +162,8 @@ Stereo algorithms
 ^^^^^^^^^^^^^^^^^
 
 ASP can invoke several algorithms for doing stereo, some internally
-implemented, some collected from the community, and the user can add
-their own algorithms as well (:numref:`adding_algos`).
+implemented, some collected from the community. Other algorithms can be
+added as well (:numref:`adding_algos`).
 
 The list of algorithms is as follows. (See :numref:`stereo_algos_full`
 for a full discussion.) 
@@ -433,7 +427,7 @@ initial guess and reference terrain. It is a gap-free 200 m/pixel product that
 fuses MOLA altimetry with HRSC stereo, so it is finer than bare MOLA yet global.
 See :numref:`viking_ref_dem` for an example.
 
-Check, as before, if your DEM is relative to the areoid rather than an
+Check, as before, if the DEM is relative to the areoid rather than an
 ellipsoid (:numref:`conv_to_ellipsoid`). Some Mars DEMs may have an
 additional 190 meter vertical offset (such as the dataset
 ``molaMarsPlanetaryRadius0001.cub`` shipped with ISIS data), which can
@@ -454,8 +448,8 @@ less reliable).
 Conversion of initial guess terrain to ellipsoid heights
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-It is very important that your DEM be relative to a datum/ellipsoid (such as
-WGS84), and *not* to a geoid/areoid, such as EGM96 for Earth. Otherwise there
+The DEM must be relative to a datum/ellipsoid (such as WGS84), and *not* to a
+geoid/areoid, such as EGM96 for Earth. Otherwise there
 will be a systematic offset of several tens of meters between the images and the
 DEM, which can result in artifacts in mapprojection and stereo.
 
@@ -710,11 +704,9 @@ details.
 
 Not applying this conversion might not properly negate the parallax seen
 between the two images, though it will not corrupt the triangulation
-results. In other words, sometimes one may be able to ignore the
-vertical datums on the input but we do not recommend doing that. Also,
-you should note that the geoheader attached to those types of files
-usually does not describe the vertical datum they used. That can only be
-understood by careful reading of your provider's documents.
+results. Ignoring the vertical datum of the input is not recommended. The
+geoheader of such files usually does not describe the vertical datum. That
+can only be found in the provider's documents.
 
 .. figure:: images/examples/dg/Mapped.png
    :name: fig:dg-map-example
@@ -877,7 +869,7 @@ When the cameras are embedded in the images, the command is::
       run/run                     \
       ref_dem.tif
 
-If your cameras have been corrected with bundle adjustment
+If the cameras have been corrected with bundle adjustment
 (:numref:`bundle_adjust`), one should pass ``--bundle-adjust-prefix``
 to all ``mapproject`` and ``parallel_stereo`` invocations. See also
 :numref:`ba_pc_align` for when alignment was used as well.
@@ -1004,16 +996,13 @@ and debugging problems.  For example, as :numref:`p19-stereo-output`
 shows, a quick look at some of the TIFF files in the ``results/``
 directory provides some insight into the process.
 
-Perhaps the most accessible file for assessing the quality of your
-results is the good pixel image (``results/output-GoodPixelMap.tif``).
-If this file shows mostly good, gray pixels in the overlap area
-(the area that is white in both the ``results/output-lMask.tif``
-and ``results/output-rMask.tif`` files), then your results are just
-fine. If the good pixel image shows lots of failed data, signified
-by red pixels in the overlap area, then you need to go back and
-tune your ``stereo.default`` file until your results improve. This
-might be a good time to make a copy of ``stereo.default`` as you
-tune the parameters to improve the results.
+The most accessible file for assessing the quality of the results is the
+good pixel image (``results/output-GoodPixelMap.tif``). If it shows mostly
+good, gray pixels in the overlap area (the area that is white in both the
+``results/output-lMask.tif`` and ``results/output-rMask.tif`` files), the
+results are fine. Many red pixels in the overlap area signify failed data.
+Then tune the ``stereo.default`` file (a copy of it can be kept) until the
+results improve.
 
 .. _p19-disparity:
 
@@ -1040,29 +1029,28 @@ tune the parameters to improve the results.
 
 Whenever ``parallel_stereo``, ``point2dem``, and other executables are run, they
 create log files in given tool's results directory, containing a copy of the
-configuration file, the command that was run, your system settings, and tool's
-console output. This will help track what was performed so that others in the
-future can recreate your work.
+configuration file, the command that was run, the system settings, and the
+tool's console output. This makes it possible to recreate the work later.
 
 Another handy debugging tool is the ``disparitydebug`` program
-(:numref:`disparitydebug`), which allows you to generate viewable
+(:numref:`disparitydebug`), which generates viewable
 versions of the intermediate results from the stereo correlation
 algorithm. ``disparitydebug`` converts information in the disparity
 image files into two TIFF images that contain horizontal and vertical
 components of the disparity (i.e.  matching offsets for each pixel in
 the horizontal and vertical directions). There are actually three
 flavors of disparity map: the ``-D.tif``, the ``-RD.tif``, and
-``-F.tif``. You can run ``disparitydebug`` on any of them. Each shows
-the disparity map at the different stages of processing.
+``-F.tif``. The ``disparitydebug`` program can be run on any of them. Each
+shows the disparity map at a different stage of processing.
 
 ::
 
     disparitydebug results/output-F.tif
 
 If the output H and V files from ``disparitydebug`` look good, then the
-point cloud image is most likely ready for post-processing. You can
-proceed to make a mesh or a DEM by processing ``results/output-PC.tif``
-using the ``point2mesh`` or ``point2dem`` tools, respectively.
+point cloud image is most likely ready for post-processing. Make a mesh or
+a DEM from ``results/output-PC.tif`` with the ``point2mesh`` or ``point2dem``
+tools, respectively.
 
 :numref:`p19-disparity` shows the outputs of ``disparitydebug``.
 
@@ -1096,7 +1084,7 @@ If running on multiple machines, ensure the ``--nodes-list`` option is used
 With the default block-matching algorithm, ``--stereo-algorithm
 asp_bm``, the option ``--corr-timeout integer`` can be used to limit
 how long each 1024 |times| 1024 pixel tile can take. A good value here
-could be 300 (seconds) or more if your terrain is expected to have
+could be 300 (seconds) or more if the terrain is expected to have
 large height variations.
 
 With the ``asp_sgm`` or ``asp_mgm`` algorithms, set a value 
@@ -1251,9 +1239,9 @@ then be gridded with ``point2dem`` (:numref:`point2dem`) and compared to
 Validation and error metrics are discussed in :numref:`pc_align_validation`
 and :numref:`pc_align_error`.
 
-It is important to note here that there are two widely used Mars datums, and if
-your CSV file has, unlike above, the heights relative to a datum, the correct
-datum name must be specified via ``--datum``.  :numref:`molacmp` talks in more
+There are two widely used Mars datums. If the CSV file has, unlike above, the
+heights relative to a datum, the correct datum name must be specified via
+``--datum``.  :numref:`molacmp` talks in more
 detail about the Mars datums.
 
 See an illustration in :numref:`pc-align-fig`.
@@ -1342,9 +1330,8 @@ that are not aligned with each other.
 
 An example visualization is shown in :numref:`p19-osg`.
 
-If you already have a DEM and an ortho image (:numref:`builddem`),
-they can be used to build a mesh as well, in the same way as done
-above::
+A DEM and an ortho image (:numref:`builddem`) can be used to build a mesh
+as well, in the same way as done above::
 
      point2mesh --center results/output-DEM.tif results/output-DRG.tif
 
@@ -1433,9 +1420,8 @@ complete documentation is in :numref:`point2dem`.
 Orthorectification of an image from a different source
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-If you have already obtained a DEM, using ASP or some other approach,
-and have an image and camera pair which you would like to overlay on top
-of this terrain, use the ``mapproject`` tool (:numref:`mapproject`).
+To overlay an image and camera pair on top of an existing DEM, made with ASP
+or some other approach, use the ``mapproject`` tool (:numref:`mapproject`).
 
 .. _geoid_adj:
 
@@ -1467,14 +1453,12 @@ format for the interchange of 3-dimensional point cloud data. The tool
 Generating color hillshade maps
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Once you have generated a DEM file, you can use the ``colormap``
-(:numref:`colormap`) and ``hillshade`` (:numref:`hillshade`) programs to create
-colorized and/or shaded relief images.
+The ``colormap`` (:numref:`colormap`) and ``hillshade`` (:numref:`hillshade`)
+programs create colorized and/or shaded relief images from a DEM.
 
-To create a colorized version of the DEM, you need only specify the DEM
-file to use. The colormap is applied to the full range of the DEM, which
-is computed automatically. Alternatively you can specify your own min
-and max range for the color map.
+To create a colorized version of the DEM, only the DEM file is needed. The
+colormap is applied to the full range of the DEM, which is computed
+automatically. A custom min and max range can be specified instead.
 
 ::
 
@@ -1483,9 +1467,9 @@ and max range for the color map.
 See :numref:`colormap` for available colormap styles and illustrations
 for how they appear.
 
-To create a hillshade of the DEM, specify the DEM file to use. You can
-control the azimuth and elevation of the light source using the ``-a``
-and ``-e`` options.
+To create a hillshade of the DEM, specify the DEM file to use. The
+azimuth and elevation of the light source are set with the ``-a`` and
+``-e`` options.
 
 ::
 
@@ -1569,7 +1553,7 @@ Sometimes it may be convenient to see how the DEMs and orthoimages
 generated by ASP look on top of existing images in Google Earth. ASP
 provides a tool named ``image2qtree`` for that purpose. It creates
 multi-resolution image tiles and a metadata tree in KML format that can
-be loaded into Google Earth from your local hard drive or streamed from
+be loaded into Google Earth from a local hard drive or streamed from
 a remote server over the Internet.
 
 The ``image2qtree`` program can only be used on 8-bit image files with
@@ -1613,32 +1597,22 @@ https://github.com/nasa/DERT.
 Using Blender to visualize meshes
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The :ref:`point2mesh` program will create ``.obj`` and ``.mtl`` files
-that you can import directly into Blender (https://www.blender.org/).
-Remember that ``.obj`` files don't particularly have a way to
-specify 'units' but the 'units' of an ``.obj`` file written out by ASP
-are going to be 'meters.'  If you open a large .obj model created by
-ASP (like HiRISE), you'll need to remember to move the default
-viewpoint away from the origin, and extend the clipping distance to a
-few thousand (which will be a few kilometers), otherwise it may
-'appear' that the model hasn't loaded (because 
-your viewpoint is inside of it, and you can't see far enough).
+The :ref:`point2mesh` program creates ``.obj`` and ``.mtl`` files that can
+be imported directly into Blender (https://www.blender.org/). The ``.obj``
+format has no units, but the units of an ``.obj`` file written by ASP are
+meters. For a large model (like HiRISE), move the default viewpoint away
+from the origin and extend the clipping distance to a few thousand (a few
+kilometers). Otherwise the viewpoint is inside the model and it may appear
+not to have loaded.
 
-The default step size for :ref:`point2mesh` is 10, which only samples
-every 10th point, so you may want to read the documentation which
-talks more about the ``-s`` argument to :ref:`point2mesh`.  Depending on how
-big your model is, even that might be too small, and I'd be very
-cautious about using ``-s 1`` on a HiRISE model that isn't cropped
-somehow first.
+The default step size for :ref:`point2mesh` is 10, which samples every 10th
+point. See the ``-s`` option of :ref:`point2mesh`. Using ``-s 1`` on a
+HiRISE model that is not cropped first can produce a very large mesh.
 
-You can also use :ref:`point2mesh` to pull off this trick with
-terrain models you've already made (maybe with SOCET or something
-else).  Our :ref:`point2mesh` program certainly knows how to read
-our ASP ``*-PC.tif`` files, but it can also read GeoTIFFs.  So if
-you have a DEM as a GeoTIFF, or an ISIS cube which is a terrain
-model (you can use ``gdal_translate`` to convert them to GeoTIFFs),
-then you can run :ref:`point2mesh` on them to get ``.obj`` and
-``.mtl`` files.
+The :ref:`point2mesh` program can also read GeoTIFF DEMs, besides ASP
+``*-PC.tif`` files, so it works on terrain models made with other software
+(such as SOCET). An ISIS cube terrain model can be converted to GeoTIFF with
+``gdal_translate`` first.
 
 .. _meshlab:
 
@@ -1650,7 +1624,7 @@ MeshLab is another program that can view meshes in
 
   https://github.com/cnr-isti-vclab/meshlab/releases
 
-and can be installed and run in user's directory without needing
+and can be installed and run in a home directory without
 administrative privileges.
 
 Using QGIS to visualize terrain models
@@ -1660,13 +1634,12 @@ The free and open source geographic information system QGIS
 (https://qgis.org) as of version 3.0 has a 3D Map View feature that
 can be used to easily visualize perspective views of terrain models.
 
-After you use :ref:`point2dem` to create a terrain model (the
-``*-DEM.tif`` file), or both the terrain model and an ortho image
-via ``--orthoimage`` (the ``*-DRG.tif`` file), those files can be
-loaded as raster data files, and the 'New 3D Map View' under the
-View menu will create a new window, and by clicking on the wrench
-icon, you can set the DEM file as the terrain source, and are able
-to move around a perspective view of your terrain.
+The terrain model made by :ref:`point2dem` (the ``*-DEM.tif`` file), and
+optionally an ortho image made with ``--orthoimage`` (the ``*-DRG.tif``
+file), can be loaded as raster data files. The 'New 3D Map View' item under
+the View menu creates a new window. Clicking on the wrench icon sets the DEM
+file as the terrain source, and then the perspective view of the terrain can
+be moved around.
 
 .. _existing_terrain:
 
@@ -1708,7 +1681,7 @@ ICESat-2 or lidar points, it can be fit and subtracted with ``dem_detrend``
  
  - The ``jitter_solve`` program also has the option ``--reference-terrain``.
    This one is easier to use than the analogous ``bundle_adjust`` option, as the
-   unaligning of the disparity is done for the user on the fly
+   unaligning of the disparity is done on the fly
    (:numref:`jitter_ref_terrain`).
   
  - Low-resolution stereo disparity can be initialized from a DEM, with the

@@ -28,11 +28,11 @@ archive, and run the executables in the ``bin`` subdirectory as::
     tar xvf StereoPipeline-3.7.0-2026-06-07-x86_64-Linux.tar.bz2
     ./StereoPipeline-3.7.0-2026-06-07-x86_64-Linux/bin/stereo --help
 
-Adjust the tarball name for your OS and architecture (Intel or Arm). The result
-of the last command should be a help message.
+Adjust the tarball name for the OS and architecture (Intel or Arm). The last
+command should print a help message.
 
-To permanently add the ASP executable subdirectory to your PATH, add to your
-shell configuration (e.g., ``~/.bashrc``), a line similar to::
+To permanently add the ASP executable subdirectory to the PATH, add to the
+shell configuration (e.g., ``~/.bashrc``) a line similar to::
 
     export PATH="${PATH}":"/path/to/StereoPipeline/bin"
 
@@ -47,7 +47,7 @@ MacOS
 ~~~~~
 
 ASP is available for the Mac Intel and Mac Arm architectures. The installation
-steps are the same as for Linux. It is important to note that:
+steps are the same as for Linux. Note that:
 
 - An error may be shown about not being able to verify the developers. That can
   be overridden in the Privacy & Security settings of the system. Consider using 
@@ -105,8 +105,8 @@ Configure the conda channels::
     conda config --env --add channels usgs-astrogeology
     conda config --env --add channels nasa-ames-stereo-pipeline
 
-Do not skip doing each of these three, even if you think you already
-have some of these channels.
+Do not skip any of these three, even if some of these channels are
+already present.
 
 Run::
 
@@ -196,14 +196,14 @@ install ISIS and its data. Summary of the steps:
 #. `Fetch the ISIS data
    <https://github.com/DOI-USGS/ISIS3#the-isis-data-area>`_.
 
-#. Add the ISIS executables to your path:
+#. Add the ISIS executables to the path:
 
    - bash: ``export PATH="/path/to/isis/bin:${PATH}"``
    - csh:  ``setenv PATH "/path/to/isis/bin:${PATH}"``
 
-#. Set the ``ISISDATA`` environmental variable to point to where your
+#. Set the ``ISISDATA`` environmental variable to point to where the
    ISIS data was downloaded, per the installation link above. For
-   example, in the ``bash`` shell, this is done as follows::
+   example, in the ``bash`` shell::
   
      export ISISDATA="/path/to/isisdata"
    
@@ -251,9 +251,8 @@ algorithm (:numref:`stereo_alg_overview`), and if mapprojection is employed
 Common errors
 -------------
 
-Here are some errors you might see, and what it could mean. Treat these
-as templates for problems. In practice, the error messages might be
-slightly different.
+Here are some common errors and what they could mean. In practice, the
+error messages might be slightly different.
 
 ::
 
@@ -265,28 +264,28 @@ slightly different.
     **I/O ERROR** Unable to open [$ISISDATA/<Some/Path/Here>].
     Stereo step 0: Preprocessing failed
 
-You need to set up your ISIS environment or manually set the correct
-location for ``ISISDATA`` (:numref:`planetary_images`).
+Set up the ISIS environment or manually set the correct location for
+``ISISDATA`` (:numref:`planetary_images`).
 
 ::
 
     bash: stereo: command not found
 
-You need to add the ``bin`` directory of your deployed Stereo Pipeline
-installation to the environmental variable ``PATH``
-(:numref:`planetary_images`).
+Add the ``bin`` directory of the Stereo Pipeline installation to the
+environmental variable ``PATH`` (:numref:`planetary_images`).
 
 ::
 
     /bin/sh: camrange: command not found
 
-You need to add the ``bin`` directory of your ISIS installation to your path (:numref:`planetary_images`).
+Add the ``bin`` directory of the ISIS installation to the ``PATH``
+(:numref:`planetary_images`).
 
 ::
 
     Cache size (500 MB) is larger than the requested maximum cache size
 
-Consider increasing ``--cache-size-mb`` for your program.
+Consider increasing ``--cache-size-mb`` for the program.
 This also may be a sign of large input TIF images being stored
 in blocks as tall or as wide as the image. The storage scheme of
 an image can be examined with the ``gdalinfo -stats`` command,

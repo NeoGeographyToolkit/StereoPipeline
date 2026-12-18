@@ -41,11 +41,11 @@ lens distortion and transforms the solution from local to global coordinates by
 making use of additional input data.
 
 The ``camera_solve`` program only solves for the extrinsic camera parameters
-(camera position and orientation) and the user must provide intrinsic camera
-information, such as focal length, optical center, and distortion parameters.
+(camera position and orientation). The intrinsic camera information, such as
+focal length, optical center, and distortion parameters, must be provided.
 
 The ``camera_calibrate`` tool (see :numref:`camera_calibrate`) can solve for
-intrinsic parameters if you have access to the camera in question. 
+intrinsic parameters if the camera in question is available.
 
 The ``rig_calibrator`` (:numref:`rig_calibrator`) program can calibrate a rig
 with one more cameras based on data acquired in situ, without a calibration
@@ -168,18 +168,15 @@ camera model file::
    undistort_image AS15-M-0114_MED.tif metric_model.tsai \
      -o corrected_414.tif
 
-It is difficult to tell if the distortion model is correct by using this
-tool but it should be obvious if there are any gross errors in your
-camera model file such as incorrect units or missing parameters. In this
-case the tool will fail to run or will produce a significantly distorted
-image. For certain distortion models the ``undistort_image`` tool may
-take a long time to run.
+This tool cannot validate the distortion model, but it shows gross errors in
+the camera model file, such as incorrect units or missing parameters. Then the
+tool fails or produces a significantly distorted image. For certain distortion
+models ``undistort_image`` may take a long time to run.
 
-If your input images are not all from the same camera or were scanned
-such that the center point is not at the same pixel, you can run
-``camera_solve`` with one camera model file per input image. To do so
-pass a space-separated list of files surrounded by quotes to the
-``--calib-file`` option such as
+If the input images are not all from the same camera, or were scanned such
+that the center point is not at the same pixel, run ``camera_solve`` with one
+camera model file per input image. Pass a space-separated list of files in
+quotes to the ``--calib-file`` option, such as
 ``--calib-file "c1.tsai c2.tsai c3.tsai"``.
 
 Creation of cameras in an arbitrary coordinate system
@@ -388,8 +385,8 @@ Note that these images are RGB format which is not supported by all ASP
 tools. To use the files with ASP, first convert them to single channel
 images using a tool such as ImageMagick's ``convert``,
 ``gdal_translate``, or ``gdal_edit.py``. Different conversion methods
-may produce slightly different results depending on the contents of your
-input images. Some conversion command examples are shown below::
+may produce slightly different results depending on the contents of the
+input images.Some conversion command examples are shown below::
 
    convert rgb.jpg -colorspace Gray gray.jpg
    gdal_calc.py  --overwrite --type=Float32 --NoDataValue=-32768       \
@@ -402,8 +399,8 @@ than combining the three. This tool is shipped with ASP (:numref:`gdal_tools`).
 
 Obtaining ground control points for icy locations on Earth can be particularly
 difficult because they are not well surveyed or because the terrain shifts over
-time. This may force you to use estimated camera positions to convert the local
-camera models into global coordinates. These positions can be stored in a
+time. Then estimated camera positions can be used to convert the local camera
+models into global coordinates.These positions can be stored in a
 plain text file, one row per image, as the image name together with the camera
 longitude, latitude, and height above the datum. For IceBridge they can be read
 from the flight navigation data.
@@ -414,12 +411,11 @@ positions will not be well-defined.
 
 Another option which is useful when processing IceBridge data is the
 ``--position-filter-dist`` option for ``bundle_adjust`` (measured in meters).
-IceBridge data sets contain a large number of images and when processing many at
-once you can significantly decrease your processing time by using this option to
-limit interest-point matching to image pairs which are actually close enough to
-overlap. A good way to determine what distance to use is to examine the
-estimated camera positions and measure the distance between a pair of frames
-that are as far apart as you want to match.
+IceBridge data sets contain a large number of images. This option limits
+interest-point matching to image pairs that are close enough to overlap, which
+significantly decreases the processing time. To choose the distance, measure it
+between the estimated positions of the two farthest-apart frames that should be
+matched.
 
 Commands using these options may look like this::
 
@@ -486,11 +482,10 @@ that ``pc_align`` and ``point2dem`` can parse using the following option::
 
      --csv-format "5:lat 4:lon 6:height_above_datum"
 
-The LVIS lidar coverage is sparse compared to the image
-coverage and you will have difficulty getting a good registration unless
-the region has terrain features such as hills or you are registering
-very large point clouds that overlap with the lidar coverage across a
-wide area. Otherwise ``pc_align`` will simply slide the flat terrain to
+The LVIS lidar coverage is sparse compared to the image coverage. A good
+registration is hard to get unless the region has terrain features such as
+hills, or the registered point clouds are very large and overlap with the lidar
+coverage across a wide area.Otherwise ``pc_align`` will simply slide the flat terrain to
 an incorrect location to produce a low-error fit with the narrow lidar
 tracks. This test case was specifically chosen to provide strong terrain
 features to make alignment more accurate but ``pc_align`` still failed

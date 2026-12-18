@@ -8,8 +8,8 @@ Overview
 
 The ``camera_calibrate`` tool can generate camera models suitable for use by
 ``camera_solve`` (:numref:`camera_solve`), and other ASP tools. This program
-only solves for intrinsic camera parameters. To obtain the camera pose you
-should use ``camera_solve``. 
+only solves for intrinsic camera parameters. To obtain the camera pose, use
+``camera_solve``.
 
 This tool is a wrapper around the `OpenCV camera calibration
 <https://docs.opencv.org/4.x/dc/dbb/tutorial_py_calibration.html>`_ software,
@@ -46,28 +46,25 @@ How to use
         <num inner horizontal corners>          \
         <image wildcard>
 
-When you run the tool, three camera model files will be created in the output
-folder: ``solve_cam_params.txt``, ``vw_cam_params.tsai``, and
-``ocv_cam_params.yml``. The first file can be used as a camera calibration file
-for ``camera_solve``. The second file is a pinhole camera format that
-is recognized by ASP but remember that the extrinsic parameters were not solved
-for so ASP is limited in what it can do with the camera file. The last file
-contains the camera information as formatted by the OpenCV calibration tool. 
+The tool writes three camera model files in the output folder:
+``solve_cam_params.txt``, ``vw_cam_params.tsai``, and ``ocv_cam_params.yml``.
+The first is a camera calibration file for ``camera_solve``. The second is in
+the ASP pinhole format. Its extrinsics are not solved for, so ASP can do
+little with it. The last file is the OpenCV calibration output.
 
-If you use the first file as an input to ``camera_solve`` you must remember to
-replace the wildcard image path in the file with the one to the images you want
-to use solve for (as opposed to the checkerboard images).
+When passing the first file to ``camera_solve``, replace the wildcard image
+path in it with the path to the images to solve for (not the checkerboard
+images).
 
-In order to use this tool you must provide multiple images of the same
-checkerboard pattern acquired with the camera you wish to calibrate. When
-calling the tool you must specify the number of *inner* square corners contained
-in your checkerboard pattern (width and height can be swapped) so that OpenCV
-knows what to look for. 
+The inputs are multiple images of the same checkerboard pattern acquired with
+the camera to calibrate. Specify the number of *inner* square corners in the
+checkerboard pattern (width and height can be swapped) so that OpenCV knows
+what to look for.
 
-You must also specify an image wildcard path such as ``"checkers/image*.jpg"``.
-This must be in quotes so that the wildcard is not expanded before it is passed
-to the tool. If you do not provide the ``--box-size`` parameter, the output
-calibration numbers will be unitless.
+Also specify an image wildcard path such as ``"checkers/image*.jpg"``. It must
+be in quotes so that the wildcard is not expanded before it is passed to the
+tool. Without the ``--box-size`` parameter, the output calibration numbers are
+unitless.
 
 Command-line options
 ~~~~~~~~~~~~~~~~~~~~
