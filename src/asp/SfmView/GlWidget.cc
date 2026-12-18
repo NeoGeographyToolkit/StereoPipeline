@@ -105,8 +105,8 @@ void GlWidget::mousePressEvent(QMouseEvent *event) {
   e.type = sfm::MOUSE_EVENT_PRESS;
   e.button = (sfm::MouseButton)event->button();
   e.button_mask = event->buttons();
-  e.x = event->localPos().x() * this->device_pixel_ratio;
-  e.y = event->localPos().y() * this->device_pixel_ratio;
+  e.x = event->position().x() * this->device_pixel_ratio;
+  e.y = event->position().y() * this->device_pixel_ratio;
   this->context->mouse_event(e);
   this->repaint_async();
 }
@@ -117,8 +117,8 @@ void GlWidget::mouseReleaseEvent(QMouseEvent *event) {
   e.type = sfm::MOUSE_EVENT_RELEASE;
   e.button = (sfm::MouseButton)event->button();
   e.button_mask = event->buttons();
-  e.x = event->localPos().x() * this->device_pixel_ratio;
-  e.y = event->localPos().y() * this->device_pixel_ratio;
+  e.x = event->position().x() * this->device_pixel_ratio;
+  e.y = event->position().y() * this->device_pixel_ratio;
   this->context->mouse_event(e);
   this->repaint_async();
 }
@@ -129,8 +129,8 @@ void GlWidget::mouseMoveEvent(QMouseEvent *event) {
   e.type = sfm::MOUSE_EVENT_MOVE;
   e.button = (sfm::MouseButton)event->button();
   e.button_mask = event->buttons();
-  e.x = event->localPos().x() * this->device_pixel_ratio;
-  e.y = event->localPos().y() * this->device_pixel_ratio;
+  e.x = event->position().x() * this->device_pixel_ratio;
+  e.y = event->position().y() * this->device_pixel_ratio;
   this->context->mouse_event(e);
   this->repaint_async();
 }
