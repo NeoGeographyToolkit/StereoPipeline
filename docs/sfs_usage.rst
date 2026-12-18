@@ -123,10 +123,9 @@ If the problem is parallelized using ``parallel_sfs``, the exposures
 are found just once, over the entire DEM, rather than for each tile.
 The exposures can be optimized while solving for the DEM.
 
-It is important to note that the default Lunar-Lambertian model may
-not be the right choice for other planetary bodies, hence some
-research may be needed to decide the correct model for your
-application.
+The default Lunar-Lambertian model may not be the right choice for
+other planetary bodies. Some research may be needed to decide the
+correct model.
 
 .. _fetch_lro_images:
 
@@ -192,7 +191,7 @@ CSM models instead of the ISIS ones in all the tools outlined below
 (``parallel_bundle_adjust``, ``parallel_stereo``, ``mapproject``, and
 ``parallel_sfs``). The SfS DEMs obtained with these two methods were observed to
 differ by several millimeters at most, on average, but an evaluation may be
-necessary for your particular case.
+necessary for each particular case.
 
 This will work only for the datasets with original dimensions, so
 not together with the ``reduce`` or ``crop`` commands.
@@ -329,12 +328,12 @@ This creates a DEM clip of size 456 |times| 410 pixels.
 
 The ``point2dem`` program auto-determines the DEM resolution (grid
 size), as an estimate of the image *ground sample distance
-(GSD)*. This is the optimal resolution to run SfS at. If creating your
-input DEM some other way, it is strongly suggested to use a DEM grid
-size not too different from the GSD, in order to get the best
-quality. The ``mapproject`` program (:numref:`mapproject`), when
-invoked with no input grid size, computes the grid size as the image
-GSD, and that value can then be used when creating the input SfS DEM.
+(GSD)*. This is the optimal resolution to run SfS at. If creating the
+input DEM some other way, use a DEM grid size not too different from
+the GSD, for best quality. The ``mapproject`` program
+(:numref:`mapproject`), when invoked with no input grid size, computes
+the grid size as the image GSD, and that value can then be used when
+creating the input SfS DEM.
 
 If this DEM has holes, those can be filled in ``dem_mosaic``
 (:numref:`dem_mosaic_extrapolate`). 
@@ -901,9 +900,8 @@ there exist images close to each other in the image list that overlap
 and have similar enough illumination, which resulted in all
 images being tied together.
 
-The user is strongly cautioned that the difficulty of getting things
-right and figuring out what went wrong greatly increases with dataset
-complexity.
+The difficulty of getting things right and figuring out what went
+wrong greatly increases with dataset complexity.
 
 It is strongly suggested to first try SfS on a site of size perhaps
 2000 x 2000 pixels, with a dozen carefully inspected images with

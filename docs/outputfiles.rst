@@ -512,7 +512,7 @@ Easting, northing, height above datum
 For projected measurements, the format is along the lines of ``'1:easting
 2:northing 3:height_above_datum'`` (in meters), and a PROJ or WKT string must be
 set via ``--csv-srs`` to interpret the easting and northing values. This may
-need to be adjusted for your specific fields and their order.
+need to be adjusted for the specific fields and their order.
 
 As an illustration, align a DEM to such a file with ``pc_align``
 (:numref:`pc_align`)::

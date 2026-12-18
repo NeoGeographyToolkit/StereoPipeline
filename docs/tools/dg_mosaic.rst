@@ -100,7 +100,7 @@ Command-line options for dg_mosaic:
 
 --ignore-inconsistencies
     Ignore the fact that some of the files to be mosaicked have
-    inconsistent EPH/ATT values. Do this at your own risk.
+    inconsistent EPH/ATT values. Use with caution.
 
 --preview
     Render a small 8 bit png of the input for preview.

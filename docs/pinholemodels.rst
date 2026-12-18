@@ -594,9 +594,9 @@ the current file format, also with the extension ``.tsai``, which only
 supported the TSAI lens distortion model. Existing files in that format
 can still be used by ASP.
 
-Note that the ``orbitviz`` tool can be useful for checking the
-formatting of ``.tsai`` files you create and to estimate the position
-and orientation. To inspect the orientation use the optional ``.dae``
+The ``orbitviz`` tool can be useful for checking the formatting of
+newly created ``.tsai`` files and to estimate the position and
+orientation. To inspect the orientation use the optional ``.dae``
 model file input option and observe the rotation of the 3D model.
 
 .. _pinholemath:

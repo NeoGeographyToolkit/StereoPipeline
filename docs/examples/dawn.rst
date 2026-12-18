@@ -29,7 +29,7 @@ A different example (using CSM cameras) is in :numref:`csm_frame`.
 Commands
 ~~~~~~~~
 
-First you must download and unzip the Dawn FC images from PDS from
+Download and unzip the Dawn FC images from PDS from
 https://sbib.psi.edu/data/PDS-Vesta/pds-vesta.html::
 
     wget https://sbib.psi.edu/data/PDS-Vesta/HAMO/img-1A/FC21A0010191_11286212239F1T.IMG.gz

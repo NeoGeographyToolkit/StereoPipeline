@@ -90,9 +90,9 @@ customizations can be done as follows.
    instance and consume memory (:numref:`parallel_stereo`).
 
 -  The ``--corr-memory-limit-mb`` parameter limits the number of megabytes
-   of memory that can be used by SGM/MGM. This limit is per-process. To
-   be safe, make sure that you have more RAM available than the value of
-   this parameter multiplied by the number of processes.
+   of memory that can be used by SGM/MGM. This limit is per-process. The
+   available RAM should exceed the value of this parameter multiplied by
+   the number of processes.
 
 -  See :numref:`ps_tiling` regarding tiling and padding.
 
@@ -100,8 +100,8 @@ Each process spawned by ``parallel_stereo`` can use multiple threads with
 ``threads-singleprocess`` without affecting the stereo results.
 
 When SGM or MGM is specified, certain stereo parameters have their
-default values replaced with values that will work with SGM. You can
-still manually specify these options.
+default values replaced with values that will work with SGM. These
+options can still be set manually.
 
 -  ``cost-mode`` (default 4). Mean absolute distance (MAD)
    (``cost-mode <= 2``) usually does not work well. The census transform
@@ -131,27 +131,26 @@ still manually specify these options.
    output from the SGM algorithm and are especially useful in
    suppressing image artifacts in low-texture portions of the image. A
    median filter size of 3 and a texture filter size of 11 are good
-   starts but the best values will depend on your input images. The
-   ``texture-smooth-scale`` parameter will have to be adjusted to taste,
-   but a range of 0.13 to 0.15 is typical for icy images. These values
-   are enabled by default and must be manually disabled. If your images
-   have good texture throughout it may be best to disable these filters.
+   starts but the best values depend on the input images. The
+   ``texture-smooth-scale`` parameter needs tuning, but a range of 0.13
+   to 0.15 is typical for icy images. These filters are enabled by
+   default and must be manually disabled. For images with good texture
+   throughout it may be best to disable them.
 
 -  The ``prefilter-mode`` setting is ignored when using SGM.
 
 -  If ``--subpixel-mode`` is not set, or is set to a value between 7 and 12,
    SGM/MGM performs subpixel interpolation during the stereo correlation step
-   and does no additional work in the stereo refinement step. This means that
-   after the long SGM processing time you do not need to follow it up with a
-   slow subpixel option. In this case ``--subpixel-kernel`` has no effect, as
-   these modes do not use a subpixel kernel. 
+   and does no additional work in the stereo refinement step. No slow
+   subpixel option is needed after the long SGM processing time. In this
+   case ``--subpixel-kernel`` has no effect, as these modes do not use a
+   subpixel kernel.
 
-   If desired, you can specify a subpixel mode (with value between 1
-   and 4) to force those subpixel operations to be performed after the
-   default SGM subpixel method. This can remove some staircasing and
-   other artifacts. It is suggested that in this case subpixel mode 3
-   be used which is somewhat less accurate than subpixel mode 2 but
-   faster.
+   A subpixel mode with value between 1 and 4 can be set to force those
+   subpixel operations to be performed after the default SGM subpixel
+   method. This can remove some staircasing and other artifacts. In this
+   case subpixel mode 3 is suggested. It is somewhat less accurate than
+   subpixel mode 2 but faster.
 
 .. figure:: images/correlation/icebridge_example_crop.png
    :name: corr-sgm-example
@@ -262,7 +261,7 @@ By default, ASP uses::
     MEDIAN=1 CENSUS_NCC_WIN=5 USE_TRUNCATED_LINEAR_POTENTIALS=1 TSGM=3 \
       -s vfit -t census -O 8
 
-These are adjusted depending on which ones the user chooses to override.
+Any of these that are explicitly set are overridden.
 
 The ``CENSUS_NCC_WIN`` parameter is one of the more notable parameters,
 as it determines the size of the window to use for correlation, so it
@@ -389,9 +388,8 @@ If an invocation as follows is used::
     --stereo-algorithm "opencv_sgbm -block_size 7"
 
 ASP will use the earlier values for all the options except
-``-block_size`` which will be set to 7. Hence, the user can explicitly
-specify options whose values are desired to be different than the
-default choices.
+``-block_size`` which will be set to 7. Hence, any option can be
+explicitly set to a value different than the default.
 
 See an illustration in :numref:`stereo_alg_fig`.
 
@@ -452,10 +450,9 @@ SGBM options
     filtering. Otherwise, set it somewhere in the 50 - 200 range.
 
 -speckle_range (default = 32):
-    Maximum disparity variation within each connected component. If
-    you do speckle filtering, set the parameter to a positive value,
-    it will be implicitly multiplied by 16. Normally, 1 or 2 is good
-    enough.
+    Maximum disparity variation within each connected component. For
+    speckle filtering, set the parameter to a positive value. It will be
+    implicitly multiplied by 16. Normally, 1 or 2 is good enough.
 
 .. _libelas:
 
@@ -498,10 +495,10 @@ The algorithm options, and their defaults, as used by ASP, are as
 follows.
 
 -disp_min (default = 0):
-    Minimum disparity (ASP estimates this unless the user overrides it).
+    Minimum disparity (ASP estimates this unless it is set explicitly).
 
 -disp_max (default = 255):
-    Maximum disparity (ASP estimates this unless the user overrides it).
+    Maximum disparity (ASP estimates this unless it is set explicitly).
 
 -support_threshold (default = 0.85):
     Maximum uniqueness ratio (best vs. second-best support match).
@@ -609,7 +606,7 @@ In addition ASP, automatically calculates and passes to ``msmw``
 values for the ``-m`` and ``-M`` options which correspond to
 estimated minimum and maximum disparity values.
 
-Any options explicitly specified by the user, such as::
+Any options explicitly specified, such as::
 
     --stereo-algorithm "msmw -x 7 -y 7"
 

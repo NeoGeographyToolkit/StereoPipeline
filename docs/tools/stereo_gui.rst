@@ -500,7 +500,7 @@ but some rigid and a bit awkward conventions are used, to be able to
 display all those points at the same time.
 
 For image i, the match file must contain the matches from image i-1 to
-i, or from image 0 to i. You can provide these match files to
+i, or from image 0 to i. These match files can be provided to
 ``stereo_gui`` by conforming to its naming convention
 (``output-prefix-fname1__fname2.match``, :numref:`ba_match_files`) or
 by selecting them from the GUI when prompted. All match files must
@@ -515,11 +515,10 @@ Run::
 (the last string is the output prefix). Select viewing of interest
 point matches.
 
-If one of the match files fails to load or does not contain
-enough match points, the missing points will be added to an
-arbitrary position and flagged as invalid. You must either validate
-these points by manually moving them to the correct position or else
-delete them.
+If one of the match files fails to load or does not contain enough
+match points, the missing points will be added to an arbitrary position
+and flagged as invalid. Either validate these points by manually moving
+them to the correct position or delete them.
 
 .. _stereo_gui_nvm:
 

@@ -159,4 +159,4 @@ license information for any third-party software or check the
 `THIRDPARTYLICENSES
 <https://github.com/NeoGeographyToolkit/StereoPipeline/blob/master/THIRDPARTYLICENSES.rst>`_
 file. In addition, various pieces of ASP depend on additional
-third-party libraries that the user is expected to have installed.
+third-party libraries that must be installed separately.

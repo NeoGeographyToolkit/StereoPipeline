@@ -48,7 +48,7 @@ To add a colorbar and axes, use ``stereo_gui`` (:numref:`colorize`).
    <https://matplotlib.org/stable/tutorials/colors/colormaps.html>`_).
 
 
-Using your own colormap
+Using a custom colormap
 ^^^^^^^^^^^^^^^^^^^^^^^
 
 Both this tool and ``stereo_gui`` (:numref:`stereo_gui`) accept a

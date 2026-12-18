@@ -37,26 +37,24 @@ to a file on disk (:numref:`ba_out_files`). To find good stereo pairs, one can
 run bundle adjustment on a large set of images and pick a pair with a decent
 convergence angle.
 
-Although images do not need to be mapprojected before running the
-``parallel_stereo`` program, we recommend that you do run ``cam2map`` (or
-``cam2map4stereo.py``) beforehand, especially for image pairs that
-contain large topographic variation (and therefore large disparity
-differences across the scene, e.g., Valles Marineris). mapprojection is
-especially necessary when processing HiRISE images. This removes the
-large disparity differences between HiRISE images and leaves only the
-small detail for the Stereo Pipeline to compute. Remember that ISIS can
-work backwards through a mapprojection when applying the camera model,
-so the geometric integrity of your images will not be sacrificed if you
-mapproject first.
+Although images do not need to be mapprojected before running
+``parallel_stereo``, we recommend running ``cam2map`` (or
+``cam2map4stereo.py``) beforehand, especially for image pairs with large
+topographic variation (and therefore large disparity differences across
+the scene, e.g., Valles Marineris). Mapprojection is especially necessary
+for HiRISE images. It removes the large disparity differences between
+HiRISE images and leaves only the small detail for the Stereo Pipeline to
+compute. ISIS can work backwards through a mapprojection when applying the
+camera model, so mapprojecting first does not sacrifice the geometric
+integrity of the images.
 
 An alternative way of mapprojection, that applies to non-ISIS images
 as well, is with the ``mapproject`` tool (:numref:`mapproj-example`).
 
 Excessively noisy images will not correlate well, so images should be
-photometrically calibrated in whatever fashion suits your purposes. If
-there are photometric problems with the images, those photometric
-defects can be misinterpreted as topography.
+photometrically calibrated as appropriate. Photometric defects in the
+images can be misinterpreted as topography.
 
-Remember, in order for ``parallel_stereo`` to process stereo pairs in
-ISIS cube format, the images must have had SPICE data associated by
-running ISIS's ``spiceinit`` program run on them first.
+For ``parallel_stereo`` to process stereo pairs in ISIS cube format, the
+images must first have SPICE data attached by running ISIS's ``spiceinit``
+program on them.

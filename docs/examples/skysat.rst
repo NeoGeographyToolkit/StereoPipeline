@@ -422,8 +422,8 @@ an example for the first image::
      '+proj=stere +lat_0=39.4702 +lon_0=253.908 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m' \
      ref_dem.tif v1.tif v1.tsai v1_map.tif 
 
-Notice that we used above a longitude and latitude around the area of
-interest. This will need to be modified for your specific example.
+The longitude and latitude above are near the area of interest. Modify
+them for other sites.
 
 Bundle adjustment
 ~~~~~~~~~~~~~~~~~
@@ -433,7 +433,7 @@ We will take care of this using bundle adjustment. We will invoke this
 tool twice. In the first call we will make the cameras self-consistent.
 This may move them somewhat, though the ``--tri-weight`` constraint 
 that is used below should help. In the second call we will try to 
-bring the back to the original location.
+bring them back to the original location.
 
 ::
 
@@ -468,7 +468,7 @@ bring the back to the original location.
        v[1-4].tif ba/run-v[1-4].tsai v[1-4].gcp \
        -o ba/run
 
-The ``--auto-overlap-params`` option used earlier is useful a very large
+The ``--auto-overlap-params`` option used earlier is useful when a very large
 number of images is present and a preexisting DEM of the area is available,
 which need not be perfectly aligned with the cameras. It can be used
 to determine each camera's footprint, and hence, which cameras overlap.
@@ -481,10 +481,10 @@ twice. The intermediate cameras from the first run were called
 ``ba/run-v[1-4].tsai``.
 
 Here we use ``--ip-per-image 20000`` to create a lot of interest points.
-This will help with alignment later. It is suggested that the user study
-all these options and understand what they do. We also used
-``--robust-threshold 10`` to force the solver to work the bigger errors.
-That is necessary since the initial cameras could be pretty inaccurate.
+This will help with alignment later. Study these options to understand what
+they do. We also used ``--robust-threshold 2`` to force the solver to work
+the bigger errors. That is necessary since the initial cameras could be
+pretty inaccurate.
 
 It is very important to examine the residual file named::
 

@@ -4,7 +4,7 @@ The .vwrc configuration file
 ============================
 
 Vision Workbench, the image processing library that ASP builds on, reads
-an optional configuration file named ``.vwrc`` in the user's home
+an optional configuration file named ``.vwrc`` in the home
 directory. This is an advanced setting, used mostly for diagnostics, such
 as turning on detailed logging for a given subsystem (:numref:`logging`).
 
@@ -84,7 +84,7 @@ Performance settings
 
 ``default_num_threads`` (default: the number of cores)
    This sets the maximum number of threads that can be used for
-   rendering. When stereo's ``subpixel_rfne`` is running you may notice
+   rendering. When stereo's ``subpixel_rfne`` is running there may be
    two more threads than this value, one holding ``main()``'s execution
    and one optional thread acting as the interface to the file driver.
 
@@ -121,10 +121,9 @@ Performance settings
    file storage is known as the 'system cache' and its max size is
    dictated by ``system_cache_size``. The default value is 1 GB.
 
-   Setting this value too high can cause your application to crash. It
-   is usually recommend to keep this value around 1/4 of the maximum
-   available memory on the system. The units of this property is in
-   bytes.
+   Setting this value too high can cause the application to crash. Keep
+   it around 1/4 of the maximum available memory on the system. The
+   units are bytes.
 
    All tools shipped with ASP have the option ``--cache-size-mb`` to
    override the value of ``system_cache_size``. Its default value is
@@ -132,8 +131,8 @@ Performance settings
 
    The recommendations for these values are based on use of the block
    matching algorithm in ASP. When using memory intensive algorithms
-   such as SGM you may wish to lower some of these values (such as the
-   cache size) to leave more memory available for the algorithm to use.
+   such as SGM, lower some of these values (such as the cache size) to
+   leave more memory available for the algorithm.
 
 .. _logging:
 
@@ -148,7 +147,7 @@ shown above.
 Several of the tools in Stereo Pipeline, including ``parallel_stereo``,
 automatically append the information displayed in the console to a log
 file in the current output directory. These logs contain in addition
-some data about your system and settings, which may be helpful in
+some data about the system and settings, which may be helpful in
 resolving problems with the tools (:numref:`outputfiles`).
 
 It is also possible to specify a global log file to which all tools will

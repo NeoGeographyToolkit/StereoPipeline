@@ -55,19 +55,16 @@ epipolar-threshold <double (default: unspecified)>
     Maximum distance in pixels from the epipolar line to search for
     matches for each interest point. Due to the way ASP finds matches,
     reducing this value can actually increase the number of interest
-    points detected. If image alignment seems to be working well but
-    you are not getting enough interest points to get a good search
-    range estimate, try setting this value to a small number, perhaps
-    in the low double digits.
+    points detected. If image alignment works well but there are not
+    enough interest points for a good search range estimate, set this
+    value to a small number, perhaps in the low double digits.
 
 ip-inlier-factor <double (default: 0.2)>
     A higher factor will result in more interest points, but perhaps also more
-    outliers and a bigger search range. It is important to note that this
-    parameter overlaps somewhat in scope and effect with
-    ``--epipolar-threshold`` and sometimes not both are active. It is suggested
-    to experiment with both, as well as with ``--ip-uniqueness-threshold``
-    below, which has a different justification but also somewhat similar
-    effects.
+    outliers and a bigger search range. This parameter overlaps somewhat in
+    scope and effect with ``--epipolar-threshold``, and sometimes not both
+    are active. Experiment with both, and with ``--ip-uniqueness-threshold``
+    below, which has a different justification but similar effects.
 
 ip-uniqueness-threshold <double (default: 0.8)>
     A higher threshold will result in more interest points, but perhaps
@@ -155,9 +152,8 @@ alignment-method (= affineepipolar, local_epipolar, homography, epipolar, none)
     tie-points between images using a feature matching. Tie points are
     stored in a ``*.match`` file that is used to compute a linear
     homography transformation of the right image so that it closely
-    matches the left image. Note: the user may exercise more control
-    over this process by using the ``ipfind`` and
-    ``ipmatch`` tools.
+    matches the left image. The ``ipfind`` and ``ipmatch`` tools give
+    more control over this process.
 
     When ``alignment-method`` is set to ``epipolar``, ``parallel_stereo`` will
     apply a 3D transform to both images so that their epipolar lines will
@@ -211,9 +207,9 @@ Other pre-processing options
 force-use-entire-range
     By default, the Stereo Pipeline will normalize ISIS images so that
     their maximum and minimum channel values are :math:`\pm`\ 2
-    standard deviations from a mean value of 1.0. Use this option if
-    you want to *disable* normalization and force the raw values to
-    pass directly to the stereo correlations algorithms.
+    standard deviations from a mean value of 1.0. Use this option to
+    *disable* normalization and pass the raw values directly to the
+    stereo correlation algorithms.
 
     For example, if the ISIS ``histeq`` tool has already been used to
     normalize the images, then use this option to disable
@@ -227,11 +223,10 @@ individually-normalize
 
     This option forces each image to be normalized to its own maximum
     and minimum valid pixel value. This is useful in the event that
-    images have different and non-overlapping dynamic ranges. You can
-    sometimes tell when this option is needed: after a failed stereo
-    attempt one of the rectified images (``*-L.tif`` and ``*-R.tif``)
-    may be either mostly white or black. Activating this option may
-    correct this problem.
+    images have different and non-overlapping dynamic ranges. A sign that
+    this option is needed: after a failed stereo attempt one of the
+    rectified images (``*-L.tif`` and ``*-R.tif``) may be either mostly
+    white or black. Activating this option may correct this problem.
 
     Note: Photometric calibration and image normalization are steps
     that can and should be carried out beforehand using ISIS's own
@@ -567,9 +562,8 @@ min-xcorr-level (*integer*) (default = 0)
     When using the cross-correlation check controlled by
     xcorr-threshold, this parameter sets the minimum pyramid resolution
     level that the check will be performed at. By default the check
-    will be performed at every resolution level but you may wish to
-    increase this value to save time by not doubling up on processing
-    the largest levels.
+    is performed at every resolution level. Increase this value to save
+    time by not doubling up on processing the largest levels.
 
     Currently this feature is not enabled when using the default
     block-matching correlation method. In that case the cross
@@ -690,15 +684,15 @@ subpixel-mode (*integer*) (default = auto)
     2-4 and if selected (with SGM/MGM) will be the only subpixel mode performed.
     They interpolate between the SGM/MGM integer results and should produce
     reasonable values. The default blend method for SGM/MGM is a custom
-    algorithm that should work well but you may find that one of the other
-    options is better for your data. For these modes ``subpixel-kernel`` is
-    ignored, as they do not use a subpixel kernel.
+    algorithm that should work well, but one of the other options may be
+    better for some data. For these modes ``subpixel-kernel`` is ignored,
+    as they do not use a subpixel kernel.
 
     Subpixel modes 1-4 can be used in conjunction with SGM/MGM. In this
     case subpixel mode 12 will be used first, followed by the selected
-    subpixel mode. Depending on your data this may produce better results
-    than using just the SGM/MGM only methods. You may get bad artifacts
-    combining mode 1 with SGM/MGM.
+    subpixel mode. Depending on the data, this may produce better results
+    than the SGM/MGM only methods. Combining mode 1 with SGM/MGM may
+    produce bad artifacts.
 
     | 0 - no subpixel refinement
     | 1 - parabola fitting 

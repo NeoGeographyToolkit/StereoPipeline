@@ -19,10 +19,10 @@ Install dependencies
 All dependencies for the *latest development version* of ASP are available as
 `binary tarballs
 <https://github.com/NeoGeographyToolkit/BinaryBuilder/releases/>`_. Download the
-ones for your platform: ``asp_deps_p1.tar.gz``, also
+ones for the current platform: ``asp_deps_p1.tar.gz``, also
 ``asp_deps_p2.tar.gz`` if present, and ``python_isis10.tar.gz``.
 
-Set the parent directory of your conda environments (adjust as needed)::
+Set the parent directory of the conda environments (adjust as needed)::
 
     envParent=$HOME/miniconda3/envs
 
@@ -297,8 +297,8 @@ StereoPipeline repos. Example::
   git push origin <asp version> # commit to your branch
   git push god    <asp version> # commit to main branch
 
-(Here it is assumed that ``origin`` points to your own fork and ``god``
-points to the parent repository.)
+(Here ``origin`` points to a personal fork and ``god`` points to the
+parent repository.)
 
 If more commits were made and it is desired to apply this tag to a
 different commit, first remove the existing tag with::

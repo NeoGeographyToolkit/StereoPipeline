@@ -3,19 +3,17 @@
 Tips and tricks
 ===============
 
-Here we summarize, in one place, some insights in how to get the most
-from ASP, particularly the highest quality results in the smallest
-amount of time.
+These are some insights on getting the highest quality results from ASP
+in the least amount of time.
 
--  Ask for help or if you have questions. We're always glad to share
-   what we know, implement suggestions, and fix issues (:numref:`get-help`).
+-  Ask for help with questions. We are glad to share what we know,
+   implement suggestions, and fix issues (:numref:`get-help`).
 
--  Use the GUI (:numref:`stereo_gui`) to get
-   comfortable with ASP on a small region and to tune parameters
-   (:numref:`stereo_gui`). A solution specific to ISIS
-   images is to crop your stereo pair (using the ISIS ``crop`` command being
-   careful to retain SPICE information, or ``cam2map4stereo.py`` for map-projected
-   images) to a small region of interest.
+-  Use the GUI (:numref:`stereo_gui`) to get comfortable with ASP on a
+   small region and to tune parameters (:numref:`stereo_gui`). For ISIS
+   images, crop the stereo pair to a small region of interest (using the
+   ISIS ``crop`` command while retaining SPICE information, or
+   ``cam2map4stereo.py`` for map-projected images).
 
 -  The highest quality results with ASP can be obtained with
    map-projected images (:numref:`mapproj-example`).
@@ -73,23 +71,21 @@ amount of time.
    images, the ISIS ``reduce`` command can be used, while for DigitalGlobe/Maxar 
    data one can invoke the ``dg_mosaic`` tool (:numref:`dg_mosaic`,
    though note that this tool may introduce
-   aliasing). With subsampling, you are trading resolution for speed, so
-   this probably only makes sense for debugging or "previewing" 3D
-   terrain. That said, subsampling will tend to increase the signal to
-   noise ratio, so it may also be helpful for obtaining 3D terrain out
-   of noisy, low quality images.
+   aliasing). Subsampling trades resolution for speed, so it makes sense
+   mostly for debugging or "previewing" 3D terrain. It also tends to
+   increase the signal to noise ratio, which can help with noisy, low
+   quality images.
 
 -  Photometric calibration (using the ISIS tools) can be used to improve
    the input images and hence get higher quality stereo results.
 
--  If your images have missing or inaccurate camera pose information, and they
-   were acquired with frame (pinhole cameras), such data can be solved for using
-   structure-from-motion and bundle adjustment (:numref:`sfm`).
+-  If the images have missing or inaccurate camera pose information, and
+   they were acquired with frame (pinhole cameras), such data can be solved
+   for using structure-from-motion and bundle adjustment (:numref:`sfm`).
 
 -  Shape-from-shading (:numref:`sfs`) can be used to
    further increase the level of detail of a DEM obtained from stereo,
    though this is a computationally expensive process and its results
    are not easy to validate.
 
-We'll be happy to add here more suggestions from community's accumulated
-wisdom on using ASP.
+We are happy to add more suggestions from the community.

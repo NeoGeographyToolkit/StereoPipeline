@@ -27,8 +27,8 @@ models in world coordinates. This method is not as accurate as using
 ground control points but it may be easier to use. To do this, use the
 ``--camera-positions`` parameter to ``bundle_adjust`` via the
 ``--bundle-adjust-params`` option similar to the example line below. If
-you see the camera models shifting too far from their starting positions,
-try using the ``--camera-weight`` option to restrain their movement.
+the camera models shift too far from their starting positions, use the
+``--camera-weight`` option to restrain their movement.
 
 This tool will generate two .tsai camera model files in the output
 folder per input image. The first file, appended with .tsai, is in a

@@ -157,8 +157,8 @@ separate camera file.
 If desired to refine the intrinsics, including the focal length and lens
 distortion, one has to produce CSM cameras (:numref:`cam_gen_frame`).
 
-Ensure the correct datum is passed for your planet, if a DEM is not used on
-input. For example: ``--datum D_MARS``. 
+If a DEM is not used on input, pass the correct datum for the planet.
+For example: ``--datum D_MARS``. 
 
 The ``--height-above-datum`` option will not be used if the input DEM covers the
 image ground footprint.

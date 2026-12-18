@@ -56,36 +56,33 @@ them.
        "http://hirise-pds.lpl.arizona.edu/PDS/EDR/ESP/ORB_029400_029499/ESP_029421_2300/" \
        -A "*RED*IMG"
 
-Alternately, you can pass the ``--download-folder`` option to
-``hiedr2mosaic.py`` and pass in the URL of the web page containing the
-EDR files as the only positional argument. This will cause the tool to
-first download all of the RED CCD images to the specified folder and
-then continue with processing.
+Alternately, pass the ``--download-folder`` option to
+``hiedr2mosaic.py``, with the URL of the web page containing the EDR
+files as the only positional argument. The tool will first download all
+of the RED CCD images to the specified folder and then continue with
+processing.
 
 ::
 
      hiedr2mosaic.py --download-folder hirise_example/ \
        http://hirise-pds.lpl.arizona.edu/PDS/EDR/ESP/ORB_029400_029499/ESP_029421_2300/
 
-Assuming you downloaded the files manually, go to the directory
-containing the files. You can run the ``hiedr2mosaic.py`` program
-without any arguments to view a short help statement, with the ``-h``
-option to view a longer help statement, or just run the program on the
-EDR files like so::
+If the files were downloaded manually, go to the directory containing
+them. Run ``hiedr2mosaic.py`` without arguments to view a short help
+statement, with the ``-h`` option to view a longer help statement, or
+run it on the EDR files like so::
 
        hiedr2mosaic.py *.IMG
 
-If you have more than one observation's worth of EDRs in that directory,
-then limit the program to just one observation's EDRs at a time, e.g.
-``hiedr2mosaic.py PSP_001513_1655*IMG``. If you run into problems, try
-using the ``-k`` option to retain all of the intermediary image files to
-help track down the issue. The ``hiedr2mosaic.py`` program will create a
-single mosaic file with the extension ``.mos_hijitreged.norm.cub``. Be
-warned that the operations carried out by ``hiedr2mosaic.py`` can take
-many hours to complete on the very large HiRISE images.
+If the directory has EDRs from more than one observation, process one
+observation at a time, e.g. ``hiedr2mosaic.py PSP_001513_1655*IMG``. To
+debug problems, use the ``-k`` option to retain all intermediary image
+files. The ``hiedr2mosaic.py`` program will create a single mosaic file
+with the extension ``.mos_hijitreged.norm.cub``. Processing can take
+many hours on the very large HiRISE images.
 
-If you get any errors, make sure you have ISIS and its data installed, and the
-environmental variable ``ISISDATA`` is set (:numref:`planetary_images`).
+On errors, check that ISIS and its data are installed, and the
+environment variable ``ISISDATA`` is set (:numref:`planetary_images`).
 
 An example of using ASP with HiRISE data is included in the
 ``examples/HiRISE`` directory (just type 'make' there).
