@@ -1089,7 +1089,7 @@ example, with the angle on the right, in degrees::
    :alt: Polar plot of Sun azimuth angles.
    :width: 50%
 
-   Polar plot of the Sun azimuth angles (0° at North, measured clockwise), one
+   Polar plot of the Sun azimuth angles (0 degrees at North, measured clockwise), one
    dot per image, for a set of 430 LRO NAC images over a Lunar South Pole site.
    Gaps in illumination coverage are easy to spot. Produced with
    ``plot_sfs_azimuth.py`` from the `SfsPipeline repository

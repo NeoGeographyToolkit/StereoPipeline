@@ -58,8 +58,8 @@ If none of these are applicable, in the latest ASP (:numref:`release`),
 3.4.0 and earlier, the default projection was geographic.
 
 For Earth, with the WGS84 datum, the auto-determined projection is UTM
-with an auto-computed zone, except for latitudes above 84° North and below 80°
-South, where the `NSDIC polar stereographic projections
+with an auto-computed zone, except for latitudes above 84 degrees North and
+below 80 degrees South, where the `NSDIC polar stereographic projections
 <https://nsidc.org/data/user-resources/help-center/guide-nsidcs-polar-stereographic-projection>`_
 are used.
 
@@ -340,9 +340,9 @@ being discussed. By default, ``point2dem`` returns planetary radius
 values in meters. These are often large numbers that are difficult to
 deal with. If you use the ``-r mars`` option, the output terrain model
 will be in meters of elevation with reference to the IAU reference
-spheroid for Mars: 3,396,190 m. So if a post would have a radius value
-of 3,396,195 m, in the model returned with the ``-r mars`` option, that
-pixel would just be 5 m.
+spheroid for Mars: 3,396,190 m. So if a post would have a radius value
+of 3,396,195 m, in the model returned with the ``-r mars`` option, that
+pixel would just be 5 m.
 
 You may want to compare the output to MOLA data. MOLA data is released
 in three 'flavors', namely: Topography, Radius, and Areoid. The MOLA
@@ -350,7 +350,7 @@ Topography data product that most people use is just the MOLA Radius
 product with the MOLA Areoid product subtracted. Additionally, it is
 important to note that all of these data products have a reference value
 subtracted from them. The MOLA reference value is NOT the IAU reference
-value, but 3,396,000 m.
+value, but 3,396,000 m.
 
 In order to compare with the MOLA data, you can do one of two different
 things. You could operate purely in radius space, and have ``point2dem``

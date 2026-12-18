@@ -17,7 +17,7 @@ The ``cam2map4stereo.py`` is also useful for selecting a subsection
 and/or reduced resolution portion of the full image. You can inspect a
 raw camera geometry image in qview after you have run ``spiceinit`` on
 it, select the latitude and longitude ranges, and then use
-``cam2map4stereo.py``\ ’s ``--lat``, ``--lon``, and optionally
+``cam2map4stereo.py``\ 's ``--lat``, ``--lon``, and optionally
 ``--resolution`` options to pick out just the part you want.
 
 Use the ``--dry-run`` option the first few times to get an idea of what
@@ -55,7 +55,7 @@ Command-line options for cam2map4stereo.py:
 
 -n, --dry-run
     Make calculations, and print the ``cam2map`` command that would
-    be executed, but don’t actually run it.
+    be executed, but don't actually run it.
 
 --prefix <path>
     Make all output files use this prefix. Default: no prefix.

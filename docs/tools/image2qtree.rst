@@ -26,7 +26,7 @@ Command-line options for image2qtree:
 
 --force-wgs84
     Use WGS84 as the input images' geographic coordinate systems,
-    even if they’re not (old behavior).
+    even if they're not (old behavior).
 
 --pixel-scale <factor (default: 1)>
     Scale factor to apply to pixels.

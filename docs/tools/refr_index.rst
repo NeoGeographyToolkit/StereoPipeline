@@ -84,7 +84,7 @@ The salinity is measured in parts per thousand (ppt). Typical seawater has a
 salinity of 35 ppt and freshwater has a salinity of 0 ppt.
 
 The temperature is measured in degrees Celsius. The model expects values
-between 0°C and 30°C.
+between 0 and 30 degrees Celsius.
 
 .. _refr_model:
 
