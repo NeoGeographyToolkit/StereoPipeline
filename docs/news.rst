@@ -3,8 +3,22 @@
 News and development history
 ============================
 
-Changes since last release
---------------------------
+RELEASE 3.8.0, December 21, 2026
+--------------------------------
+
+Platforms and dependencies:
+
+  * Pre-built binaries are available for Linux Intel, Linux ARM64, macOS
+    Intel, and macOS ARM64 (:numref:`release`). The Linux builds need glibc 2.17
+    or newer, on both architectures.
+  * Ships with custom-built conda packages of ISIS (development version as of
+    2026-12-07), ALE 2.0.0, USGSCSM 2.1.0, OpenCV 4.12.0 with the SURF
+    detector, and the structure-from-motion and meshing libraries, on the
+    ``nasa-ames-stereo-pipeline`` channel. Their build string starts with
+    ``ngt3.8.0`` (:numref:`conda_intro`).
+  * Uses GDAL 3.12.2, PROJ 9.7.1, PDAL 2.10.0, and Python 3.13.
+  * USGSCSM changed how the SAR camera model (MiniRF) stores times, so SAR CSM
+    camera files saved with ASP 3.7.0 or earlier must be created again.
 
 New features:
   * Added a pipeline for creating terrain models from TGO CaSSIS pushframe images
@@ -323,8 +337,7 @@ stereo_gui (:numref:`stereo_gui`):
 camera_solve (:numref:`camera_solve`):
   * Can now handle float (or other non-8-bit) images. Internally each image is
     normalized with a robust median +/- 2*nmad stretch, as used elsewhere in ASP,
-    and scaled to the range each detector expects (SIFT and AKAZE). Available in
-    the next conda release.
+    and scaled to the range each detector expects (SIFT and AKAZE).
   * With ``--threads 1`` the solved cameras are reproducible. Theia no longer
     seeds parts of the solver from the clock or depends on thread timing.
 

@@ -3,7 +3,7 @@
 Building and releasing ASP
 ==========================
 
-This chapter will describe how ASP can be built from source and with conda, how
+This chapter describes how ASP can be built from source and with conda, how
 to build the documentation, and how to prepare a new ASP release. This is
 focused towards the developer. Users should read instead the installation guide
 in :numref:`installation`.
@@ -135,6 +135,9 @@ Create an environment with the build tools::
       conda-build anaconda-client
     conda activate tools
 
+Use ``conda-build`` 26 or newer. Two builds running at the same time on one
+machine must use separate ``--croot`` directories.
+
 Build a package from its feedstock::
 
     conda build                     \
@@ -146,11 +149,13 @@ Build a package from its feedstock::
 Build the packages in the order of their dependencies, as each must find in the
 channel the ones it needs. For example, ALE comes before USGSCSM and ISIS, and
 VisionWorkbench comes before ASP. Build on each platform natively. The Linux
-ARM64 packages can be built in a Docker container on an ARM64 Mac.
+ARM64 packages can be built in a Docker container on an ARM64 Mac. On Linux,
+check the glibc version each package needs (:numref:`asp_glibc`).
 
 Before uploading, check that a new environment with the new packages can be
-created and that their tools run. Then upload each package to the channel, one
-file per call::
+created and that their tools run. The local output folder can serve as a
+channel for that, with ``-c file://$HOME/asp_channel``. Then upload each package
+to the channel, one file per call::
 
     anaconda upload -u nasa-ames-stereo-pipeline \
       ~/asp_channel/<platform>/<package file>
@@ -161,15 +166,19 @@ A package can then be installed as::
       -c nasa-ames-stereo-pipeline \
       -c conda-forge               \
       -n myEnv                     \
-      myPackage=myVersion=myBuild
+      myPackage=myVersion=*myBuild*
+
+Start a partial build string with ``*``, as in ``*ngt3.8.0_*``. Conda 25.1 does
+not expand a trailing ``*`` alone on the command line.
 
 To list all packages in the channel, do::
 
     conda search -c nasa-ames-stereo-pipeline --override-channels
 
-To remove a package from the channel, run::
+To remove one file of a package from the channel, run::
 
-    anaconda remove nasa-ames-stereo-pipeline/myPackage/myVersion
+    anaconda remove -f \
+      nasa-ames-stereo-pipeline/myPackage/myVersion/<platform>/<file>
 
 .. _asp_glibc:
 
@@ -250,7 +259,7 @@ The ``docs`` directory contains the root of the documentation. Running
 ``make html`` there will create the HTML version of the documentation in the
 ``_build`` subdirectory.
 
-Building the PDF documentation is no longer supported. 
+Building the PDF documentation is no longer supported.
 
 If the documentation builds well locally but fails to update on the web, see the
 `cloud build status page
@@ -261,7 +270,7 @@ If the documentation builds well locally but fails to update on the web, see the
 Releasing a new version of ASP
 ------------------------------
 
-This section is for ASP maintainers.
+This section is for ASP maintainers. The steps are in the order they are done.
 
 Update the version number
 ~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -278,20 +287,35 @@ Update the documentation
 
 Search all documentation for the old version numbers for ASP and ISIS and
 replace them with the new version numbers. This includes files in the base
-directory, not just in ``docs``.
+directory, not just in ``docs``. In particular, update in
+``docs/installation.rst`` the tarball names, the versions of the custom-built
+packages, and the conda install command.
 
-Update NEWS.rst. Add the release date on top, along the lines of prior releases
-(see further down in that file). This file must have a detailed log of all
+The release notes are in ``docs/news.rst`` (the file ``NEWS.rst`` in the base
+directory only points to it). This file must have a detailed log of all
 changes, especially those that result in changed behavior or options, and it
-should be incrementally updated as changes are made during development.
+should be incrementally updated as changes are made during development. Rename
+its top section, ``Changes since last release``, to ``RELEASE x.y.z, <Month>
+<Day>, <Year>``, as for prior releases. Start it with a short ``Platforms and
+dependencies`` list, with the supported platforms, the versions of the major
+dependencies (ISIS, ALE, USGSCSM, GDAL, PDAL, Python), and any compatibility
+change they bring.
 
-Update the copyright year in the README.rst and docs/conf.py files.
+Update the copyright year in the ``README.rst`` and ``docs/conf.py`` files.
+
+Build the documentation (:numref:`build_asp_doc`) and fix any warnings.
+
+Test the release commit
+~~~~~~~~~~~~~~~~~~~~~~~
+
+The daily build and test run (:numref:`build_binaries`) must pass on all four
+platforms for the commit that will be tagged, in both repositories.
 
 Commit and tag
 ~~~~~~~~~~~~~~
 
 Commit all changes. Tag the release in *both* the VisionWorkbench and
-StereoPipeline repos. Example:: 
+StereoPipeline repos. Example::
 
   git tag <asp version>
   git push origin <asp version> # commit to your branch
@@ -300,8 +324,11 @@ StereoPipeline repos. Example::
 (Here ``origin`` points to a personal fork and ``god`` points to the
 parent repository.)
 
-If more commits were made and it is desired to apply this tag to a
-different commit, first remove the existing tag with::
+If more commits were made and it is desired to apply this tag to a different
+commit, first remove the existing tag with the commands below. Do this only
+before the GitHub release is created (:numref:`zenodo`).
+
+::
 
   git tag -d <asp version>
   git push origin :refs/tags/<asp version>
@@ -311,9 +338,18 @@ Build ASP with conda
 ~~~~~~~~~~~~~~~~~~~~
 
 In ``visionworkbench-feedstock`` and ``stereopipeline-feedstock``, set the new
-version, which is also the tag the source is fetched from, and the versions of
-the other packages built by the maintainers. Build and upload VisionWorkbench,
-then ASP (:numref:`conda_build`).
+version, which is also the tag the source is fetched from, so the tags must be
+pushed first. Check that the versions and build strings of the other packages
+built by the maintainers, as pinned in these recipes, are the ones in the
+channel, on all platforms. Build VisionWorkbench, install it in the
+``asp_deps`` environment or a test environment, then build ASP
+(:numref:`conda_build`).
+
+Before uploading, install ASP from the local output folder into a new
+environment on each platform, and run the test suite (:numref:`asp_tests`)
+against it. The full suite is run on at least one platform, and a smaller set of
+tests on the others, to catch any library loading or linking problem. Upload
+VisionWorkbench and ASP for all platforms only after that.
 
 .. _build_binaries:
 
@@ -322,10 +358,12 @@ Building self-contained binaries
 
 In addition to creating a conda package, it is also convenient to ship a
 zipped package having all ASP tools and needed libraries (this includes the ISIS
-libraries but not the ISIS tools). 
+libraries but not the ISIS tools).
 
 Such a build is created for each release and also daily. These are posted on the
-GitHub release page (:numref:`release`). 
+GitHub release page (:numref:`release`). The tarballs of the daily build made
+from the tagged commit can be uploaded to the release, as the version is set in
+the source.
 
 ASP uses a custom build system. It can be downloaded with ``git`` from:
 
@@ -371,10 +409,12 @@ used by ``sparse_disp`` (:numref:`sparse_disp`). Use the same versions as in
 with the shipped ``gdal`` library. Run, for example::
 
     conda create -c conda-forge -n python_isis10 \
-      python=3.13.13 numpy=2.4.6 scipy=1.17.1 gdal=3.12.2
+      python=3.13.18 numpy=2.5.5 scipy=1.18.1 gdal=3.12.2
 
-Note that different versions may be needed for Linux and OSX. The ``conda list``
-command within the ``asp_deps`` environment looks up the desired versions.
+The ``conda list`` command within the ``asp_deps`` environment shows the
+versions to use. Pin only these four packages. On Linux, set
+``CONDA_OVERRIDE_GLIBC`` first (:numref:`asp_glibc`). The name of this
+environment is historical and is not tied to the ISIS version.
 
 Package the build
 ~~~~~~~~~~~~~~~~~
@@ -390,6 +430,8 @@ Building and packaging should be done separately for each platform (Linux
 x86_64, Linux ARM64, macOS Intel, macOS ARM64). On Linux, check the glibc
 version the tarball needs (:numref:`asp_glibc`).
 
+.. _asp_tests:
+
 Test ASP
 ~~~~~~~~
 
@@ -399,24 +441,21 @@ read carefully and some variables adjusted.
 
 The `StereoPipeline test suite
 <https://github.com/NeoGeographyToolkit/StereoPipelineTest>`_ is run. It has
-comprehensive tests for the ASP tools.
+comprehensive tests for the ASP tools. It is run with ``pytest``, and a
+configuration file sets the location of the ASP tools to test.
 
 This functionality creates the daily builds, which are then
-uploaded to the GitHub release page (:numref:`release`). 
-
-Prepare the documentation
-~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Follow the instructions in :numref:`build_asp_doc`.
+uploaded to the GitHub release page (:numref:`release`).
 
 Push the release to GitHub
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Create a release on `GitHub
 <https://github.com/NeoGeographyToolkit/StereoPipeline/releases>`_. Use the tag
-for the current release. Add to the release notes a link to the appropriate
-NEWS section of the documentation (:numref:`news`). *Only after this save
-the release.* 
+for the current release. Name it ``Ames Stereo Pipeline <asp version>``. In
+the release notes, add a link to the NEWS section for this release
+(:numref:`news`) and to the installation page (:numref:`installation`). *Only
+after this save the release.*
 
 *Do not delete and recreate the release* (:numref:`zenodo`). It is fine to
 upload the binaries after a release is created, and delete and re-upload them.
@@ -432,7 +471,7 @@ Example::
     StereoPipeline-<asp version>-<date>-arm64-OSX.tar.bz2; do
 
     gh release upload <asp version> $file \
-      -R git@github.com:NeoGeographyToolkit/StereoPipeline.git
+      -R NeoGeographyToolkit/StereoPipeline
   done
 
 Alternatively, these can be uploaded from a web browser.
@@ -460,12 +499,12 @@ https://zenodo.org/badge/latestdoi/714891 (which will always point to the
 'latest' DOI) and find there this release's URL. Put it at the top of
 `README.rst
 <https://github.com/NeoGeographyToolkit/StereoPipeline/blob/master/README.rst>`_,
-in the appropriate ``target`` field. 
+in the appropriate ``target`` field.
 
 *Increment the version in the image field right above that.*
 
-Add this link also to the NEWS.rst page, under the section name for the current
-release.
+Add this link also to ``docs/news.rst``, as a ``DOI:`` line under the section
+name for the current release.
 
 Push this update to GitHub. The new commit will be after the tag for the
 release, but that is not an issue. It is best to not change the tag after
@@ -484,3 +523,6 @@ Post-release work
 In anticipation of the next feature release, increment the version number in
 ``src/CMakeLists.txt`` in *both* the VisionWorkbench and ASP repositories, and
 append ``-alpha`` to it. See https://semver.org for guidance on versions.
+
+Add a new ``Changes since last release`` section at the top of
+``docs/news.rst``.

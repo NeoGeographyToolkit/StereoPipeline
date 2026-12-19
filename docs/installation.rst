@@ -25,11 +25,11 @@ Choose either the latest build (recommended) or a stable release from:
 No installation steps or administrative rights are necessary.  Extract the
 archive, and run the executables in the ``bin`` subdirectory as::
 
-    tar xvf StereoPipeline-3.7.0-2026-06-07-x86_64-Linux.tar.bz2
-    ./StereoPipeline-3.7.0-2026-06-07-x86_64-Linux/bin/stereo --help
+    tar xvf StereoPipeline-3.8.0-2026-12-21-x86_64-Linux.tar.bz2
+    ./StereoPipeline-3.8.0-2026-12-21-x86_64-Linux/bin/stereo --help
 
 Adjust the tarball name for the OS and architecture (Intel or Arm). The last
-command should print a help message.
+command should print a help message. The Linux builds need glibc 2.17 or newer.
 
 To permanently add the ASP executable subdirectory to the PATH, add to the
 shell configuration (e.g., ``~/.bashrc``) a line similar to::
@@ -41,7 +41,7 @@ effect.
 
 The latest additions are documented in :numref:`news`.
 
-See note on custom-built packages for ASP 3.7.0 in :numref:`conda_intro`.
+See the note on custom-built packages for ASP 3.8.0 in :numref:`conda_intro`.
 
 MacOS
 ~~~~~
@@ -73,16 +73,19 @@ installation steps are the same as for Linux.
 Conda-based installation
 ------------------------
 
-The ASP 3.7.0 release (June 2026) can be installed via conda, together with ISIS
-10.0.0 (:numref:`planetary_images`) for Linux Intel, Linux Arm, Mac Intel,
-and Mac Arm.
+The ASP 3.8.0 release (December 2026) can be installed via conda, together with
+ISIS (:numref:`planetary_images`), for Linux Intel, Linux Arm, Mac Intel, and
+Mac Arm.
 
-This ASP release ships with *custom-built conda packages* of ISIS
-(``isis=10.0.0=asp*``), and also for ALE, USGSCSM, and SpiceQL, hosted on the
-``nasa-ames-stereo-pipeline`` channel. These provide fixes for bugs that are not
-yet part of the official releases of those packages. These are based on the
-latest dev source as of 2026-06-04. The ``asp`` build string distinguishes them
-from the official USGS and conda-forge releases.
+This ASP release ships with *custom-built conda packages* of ISIS, ALE,
+USGSCSM, OpenCV, and other libraries, hosted on the
+``nasa-ames-stereo-pipeline`` channel. These have fixes that are not yet part
+of the official releases of those packages. ISIS is the development version as
+of 2026-12-07 (``isis=2026.12.07``), between ISIS 10.0 and 10.1. OpenCV
+includes the SURF interest point detector. The build string of these packages
+starts with ``ngt3.8.0`` (ngt stands for NeoGeographyToolkit, the GitHub
+organization that hosts ASP), which distinguishes them from the official USGS
+and conda-forge releases. The ``stereo-pipeline`` package pins each of them.
 
 To install ``conda``, see:
 
@@ -99,41 +102,20 @@ on Linux, and analogously on OSX. Use the suggested::
 
 directory for installation. 
 
-Configure the conda channels::
-
-    conda config --env --add channels conda-forge
-    conda config --env --add channels usgs-astrogeology
-    conda config --env --add channels nasa-ames-stereo-pipeline
-
-Do not skip any of these three, even if some of these channels are
-already present.
-
-Run::
-
-    conda config --show channels
-
-to ensure that the order of channels is::
-
-    - nasa-ames-stereo-pipeline
-    - usgs-astrogeology
-    - conda-forge
-
-*Not having the channels in this order is likely to result in failure to install
-ASP.* Do not use the ``defaults`` channel.
-
 Install ASP with the commands::
 
     conda config --set channel_priority flexible
     conda create -n asp            \
+      --override-channels          \
       -c nasa-ames-stereo-pipeline \
-      -c usgs-astrogeology         \
       -c conda-forge               \
-      stereo-pipeline=3.7.0
+      stereo-pipeline=3.8.0
 
-This will create a new environment named ``asp`` and install ASP 3.7.0 together
-with *custom-built* ISIS 10.0.0 and all other dependencies.
+This creates a new environment named ``asp`` and installs ASP 3.8.0 together
+with the *custom-built* ISIS and all other dependencies. Only these two
+channels are needed. The ``defaults`` channel must not be used.
 
-The priority setting is set to ``flexible``, as otherwise conda can get confused 
+The priority setting is set to ``flexible``, as otherwise conda can get confused
 if the same package (even with old versions) exists in more than one channel.
   
 Note that the *latest build* (:numref:`release`) may have more features and
@@ -145,15 +127,14 @@ Environment setup
 Run::
 
   conda activate asp
-  
-and set::
-
-    export ISISROOT=$CONDA_PREFIX
 
 in any new shell. Activating the environment puts the ASP binaries in the path
-and initializes several environment variables, such as ``PROJ_DATA`` and
-``GDAL_DATA``. It does not set ``ISISROOT``, so the export above is required.
-The ISIS-based tools fail without it.
+and initializes several environment variables, such as ``ISISROOT``,
+``PROJ_DATA``, and ``GDAL_DATA``. The ISIS-based tools fail without
+``ISISROOT``. If the tools are invoked without activating the environment,
+set it with::
+
+    export ISISROOT=/path/to/env
 
 Check if the ``stereo`` command is found by running::
 
