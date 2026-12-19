@@ -14,8 +14,8 @@ Platforms and dependencies:
   * Ships with custom-built conda packages of ISIS (development version as of
     2026-12-07), ALE 2.0.0 and USGSCSM 2.1.0 with a handful of upstream fixes
     on top, OpenCV 4.12.0 with the SURF detector, and the structure-from-motion
-    and meshing libraries, on the ``nasa-ames-stereo-pipeline`` channel. Their build string starts with
-    ``ngt3.8.0`` (:numref:`conda_intro`).
+    and meshing libraries, on the ``nasa-ames-stereo-pipeline`` channel. Their
+    build string starts with ``ngt3.8.0`` (:numref:`conda_intro`).
   * Uses GDAL 3.12.2, PROJ 9.7.1, PDAL 2.10.0, and Python 3.13.
 
 New features:
