@@ -8,9 +8,9 @@ RELEASE 3.8.0, December 19, 2026
 
 Platforms and dependencies:
 
-  * Pre-built binaries are available for Linux Intel, Linux ARM64, macOS
-    Intel, and macOS ARM64 (:numref:`release`). The Linux builds need glibc 2.17
-    or newer, on both architectures.
+  * Conda packages and self-contained binary tarballs are available for Linux
+    Intel, Linux ARM64, macOS Intel, and macOS ARM64 (:numref:`conda_intro`,
+    :numref:`release`). The Linux builds need glibc 2.17 or newer.
   * Ships with custom-built conda packages of ISIS (development version as of
     2026-12-07), ALE 2.0.0, USGSCSM 2.1.0, OpenCV 4.12.0 with the SURF
     detector, and the structure-from-motion and meshing libraries, on the
