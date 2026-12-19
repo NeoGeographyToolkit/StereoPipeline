@@ -1155,7 +1155,7 @@ void handleBaArgs(int argc, char *argv[], asp::BaOptions& opt) {
      "bounds on the parameter values, not ratios relative to the initial values. Values "
      "must be in min max pairs and are applied in the order [focal length, optical center, "
      "other intrinsics] until all of the limits are used. Check the documentation to "
-     "determine how many intrinsic parameters are used for your cameras.")
+     "determine how many intrinsic parameters each camera model has.")
     ("min-distortion",
      po::value(&opt.min_distortion)->default_value(0.0),
      "Distortion parameters that are optimized and that are smaller in magnitude than this "

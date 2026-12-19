@@ -393,7 +393,7 @@ def main():
             parser.add_option("--stop-at-no-proj", dest="stop_no_proj", action="store_true",
                               help="Process the IMG files only to have SPICE attached. This allows jigsaw to happen")
             parser.add_option("--resume-at-no-proj", dest="resume_no_proj", action="store_true",
-                              help="Pick back up after spiceinit has happened or jigsaw. This was noproj uses your new camera information")
+                              help="Restart processing using the results from --stop-at-no-proj. This way noproj uses the new camera information.")
             parser.add_option("-t", "--threads", dest="threads",
                               help="Number of threads to use.",type="int")
             parser.add_option("-m", "--match", dest="match",type="int",

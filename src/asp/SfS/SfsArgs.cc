@@ -70,7 +70,7 @@ void handleSfsArgs(int argc, char *argv[], SfsOptions& opt) {
   ("initial-dem-constraint-weight",
   po::value(&opt.initial_dem_constraint_weight)->default_value(0),
    "A larger value will try harder to keep the SfS-optimized DEM closer to the initial "
-   "guess DEM. A value between 0.0001 and 0.001 may work, unless your initial DEM is "
+   "guess DEM. A value between 0.0001 and 0.001 may work, unless the initial DEM is "
    "very unreliable.")
   ("bundle-adjust-prefix",
   po::value(&opt.bundle_adjust_prefix),

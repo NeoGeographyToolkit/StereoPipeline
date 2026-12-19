@@ -223,7 +223,7 @@ void handle_arguments(int argc, char *argv[], Options& opt) {
     ("output-prefix,o", po::value(&opt.output_prefix),
      "Specify the output prefix.")
     ("center", po::bool_switch(&opt.center)->default_value(false),
-     "Let the origin be the midpoint of the bounding box of the cloud. Use this option if you are experiencing numerical precision issues.")
+     "Let the origin be the midpoint of the bounding box of the cloud. Use this option if there are numerical precision issues.")
     ("precision", po::value(&opt.precision)->default_value(17),
      "How many digits of precision to save.");
   
