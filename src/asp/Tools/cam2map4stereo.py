@@ -186,8 +186,8 @@ def main():
         for lonGroupName in lonGroupNames:
             image1 = camrange( args[0], lonGroupName, options)
             image2 = camrange( args[1], lonGroupName, options)
-            lonRange = float(max(image1.maxlon, image2.maxlon)) - \
-                       float(min(image1.minlon, image2.minlon))
+            lonRange = max(float(image1.maxlon), float(image2.maxlon)) - \
+                       min(float(image1.minlon), float(image2.minlon))
             if lonRange >= 360.0:
                 print("With lonGroupName = " + lonGroupName + " found a longitude range of " + \
                       str(lonRange) + ". Will try the next group from: " + (" ".join(lonGroupNames)))
@@ -200,11 +200,12 @@ def main():
             
         mapout = ImgInfo()
 
-        mapout.minlat     = max( image1.minlat,     image2.minlat )
-        mapout.maxlat     = min( image1.maxlat,     image2.maxlat )
-        mapout.minlon     = max( image1.minlon,     image2.minlon )
-        mapout.maxlon     = min( image1.maxlon,     image2.maxlon )
-        mapout.resolution = max( image1.resolution, image2.resolution )
+        # getkey returns strings. Compare them as numbers.
+        mapout.minlat     = str(max(float(image1.minlat),     float(image2.minlat)))
+        mapout.maxlat     = str(min(float(image1.maxlat),     float(image2.maxlat)))
+        mapout.minlon     = str(max(float(image1.minlon),     float(image2.minlon)))
+        mapout.maxlon     = str(min(float(image1.maxlon),     float(image2.maxlon)))
+        mapout.resolution = str(max(float(image1.resolution), float(image2.resolution)))
 
         if( options.resolution ): mapout.resolution = options.resolution
         if( options.lat ):
