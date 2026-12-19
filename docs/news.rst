@@ -14,22 +14,20 @@ Platforms and dependencies:
     Intel, Linux ARM64, macOS Intel, and macOS ARM64 (:numref:`conda_intro`,
     :numref:`release`). The Linux builds need glibc 2.17 or newer.
   * Ships with custom-built conda packages of ISIS (development version as of
-    2026-12-07), ALE 2.0.0 and USGSCSM 2.1.0 with a handful of upstream fixes
-    on top, OpenCV 4.12.0 with the SURF detector, and the structure-from-motion
-    and meshing libraries, on the ``nasa-ames-stereo-pipeline`` channel. Their
-    build string starts with ``ngt3.8.0`` (:numref:`conda_intro`).
+    2026-12-07), ALE 2.0.0 and USGSCSM 2.1.0 with a handful of upstream fixes on
+    top, OpenCV 4.12.0 with the SURF detector, Theia (structure from motion),
+    VoxBlox, TexRecon, libpointmatcher, and other libraries
+    (:numref:`conda_intro`).
   * Uses GDAL 3.12.2, PROJ 9.7.1, PDAL 2.10.0, and Python 3.13.
 
 New features:
   * Added a pipeline for creating terrain models from TGO CaSSIS pushframe images
     (:numref:`cassis`).
-  * Support the SPOT 1, 2, 3, and 4 HRV linescan cameras (:numref:`spot14`).
-  * Added an example for bathymetry with aerial images (:numref:`aerial_bathymetry`).
   * Added a program for load-balanced multi-pair stereo and DEM merge
     (:numref:`multi_stereo`).
-  * Added an example for Viking Orbiter (:numref:`viking`).
-  * Added an example for the Clementine NIR camera (:numref:`clementine`).
-  * Added an example for Chandrayaan-1 M3 (:numref:`chandrayaan1`).
+  * Support the SPOT 1, 2, 3, and 4 HRV linescan cameras (:numref:`spot14`).
+  * Added the AKAZE, BRISK, and KAZE interest point detection methods to
+    ``parallel_stereo``, ``bundle_adjust``, etc. (:numref:`stereodefault`).
   * Added ``glint_correct``, to remove sun glint from a visible band for
     shallow-water bathymetry (:numref:`glint_correct`).
   * Added ``dem_detrend``, to remove a smooth spatial bias from a DEM using
@@ -38,73 +36,77 @@ New features:
   * ``wv_correct``: added built-in CCD artifact corrections for the WorldView-3
     green multispectral band (band 3), for a few TDI levels and scan
     directions (:numref:`wv_correct`).
-  * Added the AKAZE, BRISK, and KAZE interest point detection methods to
-    ``parallel_stereo``, ``bundle_adjust``, etc. (:numref:`stereodefault`).
+  * Added an example for bathymetry with aerial images (:numref:`aerial_bathymetry`).
+  * Added an example for Chandrayaan-1 M3 (:numref:`chandrayaan1`).
+  * Added an example for Viking Orbiter (:numref:`viking`).
+  * Added an example for the Clementine NIR camera (:numref:`clementine`).
 
 bundle_adjust (:numref:`bundle_adjust`):
-  * Added a documentation section on OHRC-LRO NAC coregistration
-    (:numref:`ohrc_nac_coreg`).
-  * Added ``--gcp-robust-threshold``, to apply a robust cost function to the
-    ground control point (GCP) residuals.
-  * Added the option ``--ip-match-radius``. For mapprojected images, drops
-    interest points with no ground-consistent counterpart before matching,
-    removing spurious matches when the overlap is small
-    (:numref:`bundle_adjust`).
-  * The GCP report (``{output-prefix}-gcp-report.csv``) was reorganized to give,
-    for each optimized GCP, the ground-plane and height offset from its input
-    position, as done for the camera position and triangulated point changes
-    (:numref:`ba_gcp_report`).
-  * Added ``--heights-from-dem-list``, to constrain the triangulated points
-    against several sites.
-  * Added ``--max-gcp-to-tri-points-ratio``, to reduce the ground control points
-    to at most this ratio times the triangulated point count, for large networks
-    (:numref:`gcp_vs_tri`).
-  * When bathymetry is modeled, the ``pointmap.csv`` report files flag each
-    non-GCP triangulated point as water or land (:numref:`ba_err_per_point`).
-  * Bug fix for ``--auto-overlap-params`` when a ground footprint cannot be
-    computed.
-  * The ``--transform-cameras-with-shared-gcp`` camera initialization is now
-    robust to outlier GCP (:numref:`bundle_adjust`).
-  * Added the equisolid, stereographic, and orthographic fisheye lens
-    distortion models (:numref:`pinhole_distortion`).
   * Intrinsics are now optimized directly, as the provided values, rather than
     as multiplicative factors, so a parameter seeded at zero, such as optical
     bar velocity or lens distortion, can be solved (:numref:`floatingintrinsics`).
   * The ``--min-distortion`` default is now 0, so distortion is optimized from
     its provided value, and ``--intrinsics-limits`` now bounds absolute parameter
     values rather than ratios (:numref:`bundle_adjust`).
-  * For optical bar cameras, individual parameters can be controlled, such as
-    ``motion_compensation_factor`` (:numref:`kh9_controls`).
-  * For optical bar cameras, the velocity can be shared across all cameras of a
-    block with ``--intrinsics-to-share velocity`` (:numref:`kh9_controls`).
-  * Cameras sharing intrinsics with different initial values is now an error.
-    Override with ``--copy-shared-intrinsics`` (:numref:`ba_share_intrinsics`).
-  * Bug fix: for optical bar cameras with a velocity vector, the solved camera
-    orientation now rotates the start and end poses together (while still
-    allowing the end pose to float separately if desired). The start pose is now
-    also read correctly for right-to-left scans.
+  * Added the equisolid, stereographic, and orthographic fisheye lens
+    distortion models (:numref:`pinhole_distortion`).
   * When optimizing intrinsics per sensor, ``--intrinsics-to-share`` selects
     which intrinsics are shared within each sensor. The rest are per camera,
     such as the optical center for images of different sizes
     (:numref:`ba_share_intrinsics`).
-  * The options ``--transform-cameras-using-gcp``,
-    ``--transform-cameras-with-shared-gcp``, and ``--init-camera-using-gcp``
-    now fail for non-pinhole cameras, where they had no effect.
-  * Bug fix: with ``--camera-position-uncertainty``, a user-set
-    ``--parameter-tolerance`` is no longer capped at 1e-10 (:numref:`ba_options`).
-  * Added the option ``--function-tolerance``, to stop when the relative
-    decrease in the cost function is less than this (:numref:`ba_options`).
+  * For optical bar cameras, individual parameters can be controlled, such as
+    ``motion_compensation_factor`` (:numref:`kh9_controls`).
+  * For optical bar cameras, the velocity can be shared across all cameras of a
+    block with ``--intrinsics-to-share velocity`` (:numref:`kh9_controls`).
+  * Bug fix: for optical bar cameras with a velocity vector, the solved camera
+    orientation now rotates the start and end poses together (while still
+    allowing the end pose to float separately if desired). The start pose is now
+    also read correctly for right-to-left scans.
+  * For optical bar cameras, the solved motion of each camera is saved
+    (:numref:`ba_optical_bar_motion`).
+  * The optical bar camera model can have a different pixel pitch along columns
+    and rows (:numref:`panoramic`).
+  * Added ``--gcp-robust-threshold``, to apply a robust cost function to the
+    ground control point (GCP) residuals.
   * Added ``--use-neu-gcp-error``, to apply GCP sigmas along local North/East/Up
     axes in meters instead of ECEF X/Y/Z axes (:numref:`ba_options`).
   * A GCP file can record the frame of its sigmas with a ``# sigma_frame:``
     line. It is checked against ``--use-neu-gcp-error`` (:numref:`ba_use_gcp`).
+  * Added ``--heights-from-dem-list``, to constrain the triangulated points
+    against several sites.
+  * Added ``--max-gcp-to-tri-points-ratio``, to reduce the ground control points
+    to at most this ratio times the triangulated point count, for large networks
+    (:numref:`gcp_vs_tri`).
+  * Added the option ``--ip-match-radius``. For mapprojected images, drops
+    interest points with no ground-consistent counterpart before matching,
+    removing spurious matches when the overlap is small
+    (:numref:`bundle_adjust`).
+  * Added the option ``--function-tolerance``, to stop when the relative
+    decrease in the cost function is less than this (:numref:`ba_options`).
+  * The ``--transform-cameras-with-shared-gcp`` camera initialization is now
+    robust to outlier GCP (:numref:`bundle_adjust`).
+  * The GCP report (``{output-prefix}-gcp-report.csv``) was reorganized to give,
+    for each optimized GCP, the ground-plane and height offset from its input
+    position, as done for the camera position and triangulated point changes
+    (:numref:`ba_gcp_report`).
+  * The log has the cost per constraint type before and after optimization
+    (:numref:`ba_cost_per_type`).
+  * When bathymetry is modeled, the ``pointmap.csv`` report files flag each
+    non-GCP triangulated point as water or land (:numref:`ba_err_per_point`).
+  * Added a documentation section on OHRC-LRO NAC coregistration
+    (:numref:`ohrc_nac_coreg`).
+  * Cameras sharing intrinsics with different initial values is now an error.
+    Override with ``--copy-shared-intrinsics`` (:numref:`ba_share_intrinsics`).
+  * The options ``--transform-cameras-using-gcp``,
+    ``--transform-cameras-with-shared-gcp``, and ``--init-camera-using-gcp``
+    now fail for non-pinhole cameras, where they had no effect.
   * Bug fix: GCP no longer inherit the ``--heights-from-dem-robust-threshold``
     robust loss when ``--heights-from-dem`` is set and
     ``--gcp-robust-threshold`` is not.
-  * The log has the cost per constraint type before and after optimization
-    (:numref:`ba_cost_per_type`).
-  * For optical bar cameras, the solved motion of each camera is saved
-    (:numref:`ba_optical_bar_motion`).
+  * Bug fix: with ``--camera-position-uncertainty``, a user-set
+    ``--parameter-tolerance`` is no longer capped at 1e-10 (:numref:`ba_options`).
+  * Bug fix for ``--auto-overlap-params`` when a ground footprint cannot be
+    computed.
 
 parallel_stereo (:numref:`parallel_stereo`):
   * Added the ``--mapproject`` option, to mapproject the raw input images onto a
@@ -113,33 +115,18 @@ parallel_stereo (:numref:`parallel_stereo`):
     (:numref:`ps_mapproject`).
   * Added the ``--point2dem-options`` option, to create a DEM from the point
     cloud at the end of the run (:numref:`ps_point2dem`).
-  * Expanded the KH-9 panoramic camera example (:numref:`kh9`) in light of
-    recent processing best practices (addition of anchor points, gcp robust
-    threshold, camera position controls with CSM cameras).
-  * Expanded the Chandrayaan-2 examples to ensure reproducibility
-    (:numref:`chandrayaan2`).
-  * Added the option ``--ortho-bathy-mask``, to use a single georeferenced
-    land/water mask for bathymetry instead of the separate left and right
-    masks (:numref:`bathy_stereo_run`).
-  * Error propagation (``--propagate-errors``) is now supported together with
-    bathymetry, in both ``parallel_stereo`` and ``bundle_adjust``
-    (:numref:`error_prop_bathy`).
-  * Robustified the local epipolar alignment: a tile with too few interest
-    points is retried once with expanded boxes and proportionally more interest
-    points, reducing holes in the disparity (:numref:`stereodefault`).
-  * Fixed a failure in SGM/MGM correlation when a tile has no valid search
-    range (:numref:`stereodefault`).
-  * A tile with no valid low-resolution disparity is now searched over the
-    disparity range of the full image, rather than around zero. A tile whose
-    search range does not overlap with ``--corr-search-limit`` now gets an empty
-    disparity, rather than failing the run (:numref:`stereodefault`).
   * Added GPU correlator plugins (:numref:`gpu_plugins`).
   * Added the ``mgm_multi`` stereo algorithm, the multiscale flavor of MGM
     (:numref:`mgm_multi`).
-  * The minimum number of interest point matches is now set with
-    ``--min-matches``, for consistency with other tools. The older option
-    ``--min-num-ip`` is kept for backward compatibility
-    (:numref:`stereodefault`).
+  * Error propagation (``--propagate-errors``) is now supported together with
+    bathymetry, in both ``parallel_stereo`` and ``bundle_adjust``
+    (:numref:`error_prop_bathy`).
+  * Added the option ``--ortho-bathy-mask``, to use a single georeferenced
+    land/water mask for bathymetry instead of the separate left and right
+    masks (:numref:`bathy_stereo_run`).
+  * Robustified the local epipolar alignment: a tile with too few interest
+    points is retried once with expanded boxes and proportionally more interest
+    points, reducing holes in the disparity (:numref:`stereodefault`).
   * Added the option ``--ip-match-radius``. For mapprojected images, drops
     interest points with no ground-consistent counterpart before matching,
     removing spurious matches when the overlap is small
@@ -147,30 +134,29 @@ parallel_stereo (:numref:`parallel_stereo`):
   * Option ``--skip-image-normalization`` now accepts any GDAL-supported input
     image format, including ``.vrt``. It works with ``--cost-mode`` 3 and 4
     (:numref:`stereodefault`).
+  * A tile with no valid low-resolution disparity is now searched over the
+    disparity range of the full image, rather than around zero. A tile whose
+    search range does not overlap with ``--corr-search-limit`` now gets an empty
+    disparity, rather than failing the run (:numref:`stereodefault`).
+  * Added the option ``--skip-tile-logs``, to not write the per-tile log and
+    resource usage files (:numref:`ps_options`).
+  * The minimum number of interest point matches is now set with
+    ``--min-matches``, for consistency with other tools. The older option
+    ``--min-num-ip`` is kept for backward compatibility
+    (:numref:`stereodefault`).
+  * Reduced the number of symlinks used to help with file count bloat.
+  * Fixed a failure in SGM/MGM correlation when a tile has no valid search
+    range (:numref:`stereodefault`).
   * Fixed a cleanup-only run (``--entry-point 6``) leaving tile subdirectories
     on disk when the job size or build differed from the original run
     (:numref:`entrypoints`).
-  * Reduced the number of symlinks used to help with file count bloat.
-  * Added the option ``--skip-tile-logs``, to not write the per-tile log and
-    resource usage files (:numref:`ps_options`).
-
+  * Expanded the KH-9 panoramic camera example (:numref:`kh9`) in light of
+    recent processing best practices (addition of anchor points, gcp robust
+    threshold, camera position controls with CSM cameras).
+  * Expanded the Chandrayaan-2 examples to ensure reproducibility
+    (:numref:`chandrayaan2`).
 
 jitter_solve (:numref:`jitter_solve`):
-  * Added ``--gcp-robust-threshold``, to apply a robust cost function to the
-    ground control point (GCP) residuals.
-  * Added ``--cost-function``, to choose the robust cost function type, as in
-    ``bundle_adjust``.
-  * Added ``--max-num-tri-points``, ``--max-gcp-to-tri-points-ratio``, and
-    ``--max-anchor-points-to-tri-points-ratio``, to balance and bound the number
-    of triangulated points, ground control points, and anchor points for large
-    networks (:numref:`jitter_anchor_points`).
-  * Added the option ``--orientation-uncertainty`` (:numref:`jitter_options`).
-  * Print the cost of each constraint type and its percent of the total, before
-    and after optimization (:numref:`jitter_cost_per_type`).
-  * The GCP report was reorganized to match ``bundle_adjust``, giving the
-    ground-plane and height offset of each optimized GCP from its input position
-    (:numref:`ba_gcp_report`).
-  * Added the option ``--fixed-image-list``.
   * Added orbital constraints for linescan cameras (:numref:`jitter_orbit`).
   * Added ``--orbit-along-track-uncertainty``, to also constrain the camera
     positions along the orbit, with one offset per camera and one stretch rate
@@ -189,25 +175,40 @@ jitter_solve (:numref:`jitter_solve`):
     (:numref:`jitter_rig`).
   * Added an example of modeling ASTER as a rig, for 20 consecutive scenes
     (:numref:`aster_rig`).
-  * Added ``--heights-from-dem-list``, to constrain the triangulated points
-    against several sites.
-  * The ``--anchor-weight`` option is deprecated in favor of
-    ``--anchor-dem-uncertainty`` (:numref:`jitter_anchor_points`).
-  * Bugfix: The anchor DEM uncertainty (``--anchor-dem-uncertainty``) was
-    documented as being in meters but was applied internally in pixels. It is
-    now applied in meters (:numref:`jitter_anchor_points`).
   * Made the solver about two to three times faster on large problems, by
     optimizing the pixel reprojection cost function and reading the match files
     in parallel.
+  * Bugfix: The anchor DEM uncertainty (``--anchor-dem-uncertainty``) was
+    documented as being in meters but was applied internally in pixels. It is
+    now applied in meters (:numref:`jitter_anchor_points`).
+  * Added the option ``--orientation-uncertainty`` (:numref:`jitter_options`).
+  * Added ``--gcp-robust-threshold``, to apply a robust cost function to the
+    ground control point (GCP) residuals.
+  * Added ``--use-neu-gcp-error``, to apply GCP sigmas along North/East/Up
+    axes in meters instead of ECEF X/Y/Z axes (:numref:`jitter_options`).
+  * Added ``--cost-function``, to choose the robust cost function type, as in
+    ``bundle_adjust``.
+  * Added ``--max-num-tri-points``, ``--max-gcp-to-tri-points-ratio``, and
+    ``--max-anchor-points-to-tri-points-ratio``, to balance and bound the number
+    of triangulated points, ground control points, and anchor points for large
+    networks (:numref:`jitter_anchor_points`).
+  * Added ``--heights-from-dem-list``, to constrain the triangulated points
+    against several sites.
+  * Added the option ``--fixed-image-list``.
+  * Added the option ``--function-tolerance``, to stop when the relative
+    decrease in the cost function is less than this (:numref:`jitter_options`).
+  * Print the cost of each constraint type and its percent of the total, before
+    and after optimization (:numref:`jitter_cost_per_type`).
+  * The GCP report was reorganized to match ``bundle_adjust``, giving the
+    ground-plane and height offset of each optimized GCP from its input position
+    (:numref:`ba_gcp_report`).
   * The camera position uncertainty constraint uses the analytical cost function
     (:numref:`ba_cam_constraints`).
+  * The ``--anchor-weight`` option is deprecated in favor of
+    ``--anchor-dem-uncertainty`` (:numref:`jitter_anchor_points`).
   * Bug fix: with ``--camera-position-uncertainty``, a user-set
     ``--parameter-tolerance`` is no longer capped at 1e-10
     (:numref:`jitter_options`).
-  * Added the option ``--function-tolerance``, to stop when the relative
-    decrease in the cost function is less than this (:numref:`jitter_options`).
-  * Added ``--use-neu-gcp-error``, to apply GCP sigmas along North/East/Up
-    axes in meters instead of ECEF X/Y/Z axes (:numref:`jitter_options`).
 
 sfs (:numref:`sfs`):
   * Added the `SfsPipeline repository
@@ -248,20 +249,20 @@ cam_gen (:numref:`cam_gen`):
     while keeping the pose and other intrinsics fixed. For a cube, the focal
     length, optical center, and pose are read from the cube directly
     (:numref:`csm_refit_dist`).
-  * Added ``--vendor esri`` to create cameras from a vendor exterior orientation
-    format (:numref:`aerial_bathymetry`).
-  * Removed the obsolete ``--parse-eci`` option.
+  * Added ``--optical-bar-preset``, to write the design motion of a KH-9, KH-4B,
+    or KH-4A optical bar camera. The optical center of such a camera can be set
+    (:numref:`cam_gen_opticalbar`).
   * Added ``--linescan-crop`` to crop a linescan camera to a range of lines, and
     remove the positions and orientations not needed for these lines
     (:numref:`cam_gen_linescan_crop`).
   * Added ``--linescan-intrinsics-from``, to give a linescan camera the intrinsics
     of another camera of the same sensor (:numref:`cam_gen_linescan_intrinsics`).
-  * Added ``--optical-bar-preset``, to write the design motion of a KH-9, KH-4B,
-    or KH-4A optical bar camera. The optical center of such a camera can be set
-    (:numref:`cam_gen_opticalbar`).
+  * Added ``--vendor esri`` to create cameras from a vendor exterior orientation
+    format (:numref:`aerial_bathymetry`).
   * Bug fix for ``--refine-camera`` with optical bar cameras that use velocity
     modeling. The final pose and the velocity now move together with the camera
     pose (:numref:`cam_gen_opticalbar`).
+  * Removed the obsolete ``--parse-eci`` option.
 
 sparse_disp (:numref:`sparse_disp`):
   * Added the ability to produce subpixel-level match files (parabola subpixel)
@@ -270,12 +271,12 @@ sparse_disp (:numref:`sparse_disp`):
   * Added four per-match quality metrics: ``parabola_curvature`` and
     ``cramer_rao`` (:numref:`sparse_disp_uncertainty`), and ``peak_ratio`` and
     ``snr`` (:numref:`sparse_disp_quality_metrics`).
+  * Fixed a bug that placed each match about 12 pixels from its template center.
+  * The ``scipy`` and ``gdal`` Python modules that ``sparse_disp`` needs are now
+    shipped with ASP, so this program works out of the box.
   * The Fourier transforms used in correlation now go through ``scipy`` instead
     of the optional ``pyFFTW`` module. Measurements showed identical results and
     no speed loss.
-  * The ``scipy`` and ``gdal`` Python modules that ``sparse_disp`` needs are now
-    shipped with ASP, so this program works out of the box.
-  * Fixed a bug that placed each match about 12 pixels from its template center.
 
 corr_eval (:numref:`corr_eval`):
   * Added the ``parabola_curvature`` and ``cramer_rao`` metrics, a per-pixel
@@ -316,19 +317,19 @@ n_align (:numref:`n_align`):
     ``--copc-read-all`` options, as in ``pc_align``.
 
 stereo_gui (:numref:`stereo_gui`):
-  * Added the ``--background`` option (:numref:`stereo_gui`).
+  * Uses GDAL overviews (gdaladdo) to speed up access. These are stored next
+    to each image, or in a directory set with ``--pyramid-cache-dir``
+    (:numref:`gui_pyr`).
   * Added ``--output-image``, to render the images to a file without GUI
     (:numref:`stereo_gui`).
   * Added ``--color-hillshade``, to display a colorized hillshade
     (:numref:`colorize`).
+  * Added ``--opacity``, to blend overlaid images (:numref:`opacity`).
   * The colorized hillshade view uses the chosen ``--colormap-style``
     (:numref:`colorize`).
-  * Added ``--opacity``, to blend overlaid images (:numref:`opacity`).
-  * Uses GDAL overviews (gdaladdo) to speed up access. These are stored next
-    to each image, or in a directory set with ``--pyramid-cache-dir``
-    (:numref:`gui_pyr`).
   * Added the ``terrain``, ``ocean``, ``gist_earth``, and ``gist_stern``
     colormaps to the ``colormap`` tool and ``stereo_gui`` (:numref:`colormap`).
+  * Added the ``--background`` option (:numref:`stereo_gui`).
   * Reduced-resolution images for processing should be made with
     ``gdal_translate -r average`` rather than ``stereo_gui`` pyramid files
     (:numref:`resizing_images`).
@@ -370,12 +371,17 @@ Misc:
     ASP put them half a pixel up and to the left of that. The same holds for
     the outputs of ``dem_mosaic``, ``mapproject``, and ``point2dem`` with
     ``--gdal-tap``, when their input has this tag.
-  * The ``hillshade`` tool, and the hillshaded and colorized-hillshaded views in
-    ``stereo_gui``, now compute the surface normal with Horn's method, as in
-    ``gdaldem`` (:numref:`hillshade_algorithm`). This replaces a one-sided
-    difference.
-  * Fixed a bug with very long input image names when creating ``.match`` and
-    ``.vwip`` file names (:numref:`match_file_naming`).
+  * ``pc_align``, ``n_align``, ``point2dem``, ``stereo``, and
+    ``parallel_stereo`` now accept GDAL virtual file system paths, such as
+    ``/vsicurl/``, ``/vsis3/``, ``/vsizip/``, etc., so an input image, cloud, or
+    DEM can be read without fully fetching or extracting it
+    (:numref:`vsi_paths`).
+  * Removed the built-in multiview mode of ``stereo`` and ``parallel_stereo``
+    (passing more than two images at once). Use ``multi_stereo`` instead
+    (:numref:`multi_stereo`).
+  * By default each tool uses as many threads as there are cores. When a tool
+    launches others as parallel processes, the per-process thread count is
+    balanced against the number of processes (:numref:`vwrc`).
   * Added ``--mapproj-geolocation-uncertainty``, to keep stereo from failing on
     mapprojected images with some misregistration and very little overlap
     (:numref:`stereodefault-pprc`).
@@ -387,26 +393,19 @@ Misc:
   * The reader for DigitalGlobe/WorldView camera XML now handles the new
     namespaced Vantor/Maxar ISD metadata, with ``lv1b:`` and ``isdc:`` tag
     prefixes (:numref:`dg_tutorial`).
-  * ``pc_align``, ``n_align``, ``point2dem``, ``stereo``, and
-    ``parallel_stereo`` now accept GDAL virtual file system paths, such as
-    ``/vsicurl/``, ``/vsis3/``, ``/vsizip/``, etc., so an input image, cloud, or
-    DEM can be read without fully fetching or extracting it
-    (:numref:`vsi_paths`).
+  * The ``hillshade`` tool, and the hillshaded and colorized-hillshaded views in
+    ``stereo_gui``, now compute the surface normal with Horn's method, as in
+    ``gdaldem`` (:numref:`hillshade_algorithm`). This replaces a one-sided
+    difference.
   * ASP no longer depends on PCL directly. It writes the ``.pcd`` and ``.ply``
     files of ``pc_filter`` and ``rig_calibrator`` itself, with the same
     output as before. A build with ``USE_ISIS=OFF`` works again, and the
     ``ASP_STEREO_ONLY`` CMake option builds only the stereo tools.
-  * Removed the built-in multiview mode of ``stereo`` and ``parallel_stereo``
-    (passing more than two images at once). Use ``multi_stereo`` instead
-    (:numref:`multi_stereo`).
-  * By default each tool uses as many threads as there are cores. When a tool
-    launches others as parallel processes, the per-process thread count is
-    balanced against the number of processes (:numref:`vwrc`).
-  * Moved the ``.vwrc`` configuration file to its own page (:numref:`vwrc`).
+  * Fixed a bug with very long input image names when creating ``.match`` and
+    ``.vwip`` file names (:numref:`match_file_naming`).
   * Removed the historical IceBridge processing scripts. The general-purpose
     ``ortho2pinhole`` tool is kept (:numref:`ortho2pinhole`).
-  * The optical bar camera model can have a different pixel pitch along columns
-    and rows (:numref:`panoramic`).
+  * Moved the ``.vwrc`` configuration file to its own page (:numref:`vwrc`).
   * USGSCSM changed how the SAR camera model (MiniRF) stores times, so SAR CSM
     camera files saved with ASP 3.7.0 or earlier must be created again.
 

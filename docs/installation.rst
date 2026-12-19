@@ -77,15 +77,13 @@ The ASP 3.8.0 release (December 2026) can be installed via conda, together with
 ISIS (:numref:`planetary_images`), for Linux Intel, Linux Arm, Mac Intel, and
 Mac Arm.
 
-This ASP release ships with *custom-built conda packages* of ISIS, ALE,
-USGSCSM, OpenCV, and other libraries, hosted on the
-``nasa-ames-stereo-pipeline`` channel. These have fixes that are not yet part
-of the official releases of those packages. ISIS is the development version as
-of 2026-12-07 (``isis=2026.12.07``), between ISIS 10.0 and 10.1. OpenCV
-includes the SURF interest point detector. The build string of these packages
-starts with ``ngt3.8.0`` (ngt stands for NeoGeographyToolkit, the GitHub
-organization that hosts ASP), which distinguishes them from the official USGS
-and conda-forge releases. The ``stereo-pipeline`` package pins each of them.
+This ASP release ships with *custom-built conda packages* of ISIS, ALE, USGSCSM,
+OpenCV, and other libraries, hosted on the ``nasa-ames-stereo-pipeline``
+channel. These have fixes that are not yet part of the official releases of
+those packages. ISIS is the development version as of 2026-12-07
+(``isis=2026.12.07``), between ISIS 10.0 and 10.1. OpenCV includes the SURF
+interest point detector. The build string of these packages starts with
+``ngt3.8.0`` (ngt stands for NeoGeographyToolkit).
 
 To install ``conda``, see:
 
