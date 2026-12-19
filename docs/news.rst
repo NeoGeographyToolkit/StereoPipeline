@@ -12,9 +12,9 @@ Platforms and dependencies:
     Intel, Linux ARM64, macOS Intel, and macOS ARM64 (:numref:`conda_intro`,
     :numref:`release`). The Linux builds need glibc 2.17 or newer.
   * Ships with custom-built conda packages of ISIS (development version as of
-    2026-12-07), ALE 2.0.0, USGSCSM 2.1.0, OpenCV 4.12.0 with the SURF
-    detector, and the structure-from-motion and meshing libraries, on the
-    ``nasa-ames-stereo-pipeline`` channel. Their build string starts with
+    2026-12-07), ALE 2.0.0 and USGSCSM 2.1.0 with a handful of upstream fixes
+    on top, OpenCV 4.12.0 with the SURF detector, and the structure-from-motion
+    and meshing libraries, on the ``nasa-ames-stereo-pipeline`` channel. Their build string starts with
     ``ngt3.8.0`` (:numref:`conda_intro`).
   * Uses GDAL 3.12.2, PROJ 9.7.1, PDAL 2.10.0, and Python 3.13.
 
