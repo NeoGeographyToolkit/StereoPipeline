@@ -25,8 +25,8 @@ Choose either the latest build (recommended) or a stable release from:
 No installation steps or administrative rights are necessary.  Extract the
 archive, and run the executables in the ``bin`` subdirectory as::
 
-    tar xvf StereoPipeline-3.8.0-2026-12-21-x86_64-Linux.tar.bz2
-    ./StereoPipeline-3.8.0-2026-12-21-x86_64-Linux/bin/stereo --help
+    tar xvf StereoPipeline-3.8.0-2026-12-19-x86_64-Linux.tar.bz2
+    ./StereoPipeline-3.8.0-2026-12-19-x86_64-Linux/bin/stereo --help
 
 Adjust the tarball name for the OS and architecture (Intel or Arm). The last
 command should print a help message. The Linux builds need glibc 2.17 or newer.

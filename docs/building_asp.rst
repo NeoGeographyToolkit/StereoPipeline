@@ -136,7 +136,10 @@ Create an environment with the build tools::
     conda activate tools
 
 Use ``conda-build`` 26 or newer. Two builds running at the same time on one
-machine must use separate ``--croot`` directories.
+machine must use separate ``--croot`` directories. On Linux, a recipe must list
+``patchelf`` in its build requirements. Conda-build uses it to set the library
+search paths of the built programs, and without it the build fails at the
+packaging step, after the full compile.
 
 Build a package from its feedstock::
 
@@ -180,6 +183,9 @@ To remove one file of a package from the channel, run::
     anaconda remove -f \
       nasa-ames-stereo-pipeline/myPackage/myVersion/<platform>/<file>
 
+Give the exact file name, one file per call. Never use a pattern, as it can
+match the packages of earlier releases, which must be kept.
+
 .. _asp_glibc:
 
 The glibc version on Linux
@@ -202,6 +208,12 @@ or an unpacked tarball. It fails if a package requires a newer glibc, or if a
 library or program uses a newer one.
 
 On macOS, set ``CONDA_OVERRIDE_OSX=11.0`` for the same reason.
+
+A recipe sets the glibc version with ``{{ stdlib('c') }}``, which puts the
+2.17 sysroot in the build environment only. A recipe that lists the compilers
+in the host environment must also pin ``sysroot_linux-64 2.17`` (or
+``sysroot_linux-aarch64 2.17``) there. Otherwise the programs can need the
+newer glibc of the default sysroot.
 
 .. _deps_tarballs:
 

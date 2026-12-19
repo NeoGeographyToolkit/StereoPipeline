@@ -3,7 +3,7 @@
 News and development history
 ============================
 
-RELEASE 3.8.0, December 21, 2026
+RELEASE 3.8.0, December 19, 2026
 --------------------------------
 
 Platforms and dependencies:
