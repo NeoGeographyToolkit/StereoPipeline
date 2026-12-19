@@ -53,8 +53,6 @@ Additional arguments can be passed in on this line to ``run.sh``,
 which can be accessed from within that script as ``$1``, ``$2``, etc.,
 per bash shell conventions.
 
-Learn what each of the above options does and adjust them as needed.
-
 SLURM
 ~~~~~
 
@@ -87,7 +85,7 @@ With SLURM, a script as follows can work::
    # Delete the temporary list of nodes
    /bin/rm -fv $nodesList
  
-As before, adjust the options and values above as needed.
+Adjust the options above as needed.
 
 Ensure the option ``--nodes-list`` is set, otherwise only the head node
 will be used.
