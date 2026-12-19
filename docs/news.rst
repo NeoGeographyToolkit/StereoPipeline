@@ -17,8 +17,6 @@ Platforms and dependencies:
     ``nasa-ames-stereo-pipeline`` channel. Their build string starts with
     ``ngt3.8.0`` (:numref:`conda_intro`).
   * Uses GDAL 3.12.2, PROJ 9.7.1, PDAL 2.10.0, and Python 3.13.
-  * USGSCSM changed how the SAR camera model (MiniRF) stores times, so SAR CSM
-    camera files saved with ASP 3.7.0 or earlier must be created again.
 
 New features:
   * Added a pipeline for creating terrain models from TGO CaSSIS pushframe images
@@ -408,6 +406,8 @@ Misc:
     ``ortho2pinhole`` tool is kept (:numref:`ortho2pinhole`).
   * The optical bar camera model can have a different pixel pitch along columns
     and rows (:numref:`panoramic`).
+  * USGSCSM changed how the SAR camera model (MiniRF) stores times, so SAR CSM
+    camera files saved with ASP 3.7.0 or earlier must be created again.
 
 RELEASE 3.7.0, June 2026
 ------------------------
