@@ -6,6 +6,8 @@ News and development history
 RELEASE 3.8.0, December 19, 2026
 --------------------------------
 
+DOI: https://doi.org/10.5281/zenodo.25428293
+
 Platforms and dependencies:
 
   * Conda packages and self-contained binary tarballs are available for Linux

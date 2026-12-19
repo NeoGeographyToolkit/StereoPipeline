@@ -507,8 +507,10 @@ Do not just rename the latest automatically uploaded daily build, as that will
 create an incorrect Zenodo link.
 
 Wait for Zenodo to mint the link for this release, then visit the Zenodo page at
-https://zenodo.org/badge/latestdoi/714891 (which will always point to the
-'latest' DOI) and find there this release's URL. Put it at the top of
+https://doi.org/10.5281/zenodo.598174 (which always points to the latest
+version, and lists all versions) and find there this release's URL. The daily
+builds get their own DOI too, so pick the one whose version is the release tag.
+Put it at the top of
 `README.rst
 <https://github.com/NeoGeographyToolkit/StereoPipeline/blob/master/README.rst>`_,
 in the appropriate ``target`` field.

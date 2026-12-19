@@ -3,10 +3,10 @@ Ames Stereo Pipeline (ASP)
 ==========================
 
 .. image:: https://zenodo.org/badge/DOI/latest.svg
-   :target: https://zenodo.org/badge/latestdoi/714891
+   :target: https://doi.org/10.5281/zenodo.598174
 
-.. image:: https://zenodo.org/badge/DOI/Version%203.7.0.svg
-   :target: https://zenodo.org/records/20596670
+.. image:: https://zenodo.org/badge/DOI/Version%203.8.0.svg
+   :target: https://zenodo.org/records/25428293
 
 .. image:: https://readthedocs.org/projects/stereopipeline/badge/?version=latest
    :target: https://stereopipeline.readthedocs.io/en/latest/?badge=latest
