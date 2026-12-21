@@ -120,7 +120,8 @@ and :math:`t` are 0.0154 and 10 degrees for KH-9, and 0.01321 and 15.23
 degrees for KH-4B. It is zero for KH-4A, as the design value is not known. The
 velocity points along the ground track, found from the direction of the scan
 axis and the rotation of the Earth. The fitted camera center becomes the one at
-mid-scan. The sample file must have a velocity line (``velocity = 0 0 0`` is
+mid-scan. With ``--refine-camera``, the camera is then refined again with this
+motion. The sample file must have a velocity line (``velocity = 0 0 0`` is
 fine).
 
 For fitting a CSM linescan camera to an Optical Bar camera, see

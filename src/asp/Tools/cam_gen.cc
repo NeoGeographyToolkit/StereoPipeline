@@ -907,6 +907,24 @@ void formCamera(Options & opt, vw::GeoReference & geo,
                             opt.cam_height, opt.cam_weight, opt.cam_ctr_weight, geo.datum(),
                             verbose, out_cam);
 
+  // The preset motion changes the rays, so refine again with it
+  if (opt.camera_type == "opticalbar" && opt.optical_bar_preset != "") {
+    vw::OpticalBarModel * ob_cam = (vw::OpticalBarModel*)out_cam.get();
+    asp::applyOpticalBarPreset(opt.optical_bar_preset, opt.optical_bar_camera,
+                               geo.datum(), *ob_cam);
+    if (opt.refine_camera) {
+      vw::fitOpticalBar(xyz_vec, opt.cam_height, opt.cam_weight, opt.cam_ctr_weight,
+                        geo.datum(), opt.pixel_values, *ob_cam);
+      std::vector<double> errors;
+      for (size_t it = 0; it < xyz_vec.size(); it++) {
+        vw::Vector2 pix(opt.pixel_values[2*it], opt.pixel_values[2*it+1]);
+        errors.push_back(norm_2(ob_cam->point_to_pixel(xyz_vec[it]) - pix));
+      }
+      vw_out() << "Median pixel projection error in the camera refined with the "
+               << "preset motion: " << vw::median_in_place(errors) << "\n";
+    }
+  }
+
   return;
 }
 
@@ -1227,9 +1245,6 @@ int main(int argc, char * argv[]) {
     }
 
     if (opt.camera_type == "opticalbar") {
-        if (opt.optical_bar_preset != "")
-          asp::applyOpticalBarPreset(opt.optical_bar_preset, opt.optical_bar_camera,
-                                     geo.datum(), *((vw::OpticalBarModel*)out_cam.get()));
         vw::Vector3 llh
          = geo.datum().cartesian_to_geodetic(out_cam->camera_center(Vector2()));
         vw_out() << "Output camera center lon, lat, and height above datum: "

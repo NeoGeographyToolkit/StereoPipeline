@@ -3,6 +3,15 @@
 News and development history
 ============================
 
+Changes since last release
+--------------------------
+
+cam_gen (:numref:`cam_gen`):
+  * With ``--optical-bar-preset`` and ``--refine-camera``, refine the camera
+    again after the preset motion is applied. Before, the motion was added
+    after the fit, so the camera could be off by over a hundred pixels at the
+    ends of the scan.
+
 RELEASE 3.8.0, December 19, 2026
 --------------------------------
 
