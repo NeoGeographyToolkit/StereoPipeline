@@ -132,6 +132,11 @@ package uploaded to the channel is never overwritten. To replace one, remove it
 and upload a build with a higher number. After a removal, skip a few numbers, as
 a cached copy of the removed package may otherwise be picked up.
 
+Ceres must be built with both SuiteSparse and LAPACK, as some ``conda-forge``
+builds have neither. OpenCV must have the contrib and nonfree modules, for SURF
+interest points. The ``conda-forge`` OpenCV lacks nonfree, so the maintainers
+build their own.
+
 .. _packages_to_build:
 
 Building a package
@@ -361,15 +366,19 @@ In ``visionworkbench-feedstock`` and ``stereopipeline-feedstock``, set the new
 version, which is also the tag the source is fetched from, so the tags must be
 pushed first. Check that the versions and build strings of the other packages
 built by the maintainers, as pinned in these recipes, are the ones in the
-channel, on all platforms. Build VisionWorkbench, install it in the
-``asp_deps`` environment or a test environment, then build ASP
-(:numref:`conda_build`).
+channel, on all platforms. Build VisionWorkbench, then ASP
+(:numref:`conda_build`). Do not install them in the ``asp_deps`` environment,
+which must not have VisionWorkbench or ASP files (:numref:`deps_tarballs`).
 
 Before uploading, install ASP from the local output folder into a new
 environment on each platform, and run the test suite (:numref:`asp_tests`)
 against it. The full suite is run on at least one platform, and a smaller set of
 tests on the others, to catch any library loading or linking problem. Upload
 VisionWorkbench and ASP for all platforms only after that.
+
+After the upload, on each platform, install ASP with the exact command in
+:numref:`conda_intro`, and check that the tools start, before announcing the
+release.
 
 .. _build_binaries:
 
@@ -536,8 +545,8 @@ Announce the release
 ~~~~~~~~~~~~~~~~~~~~
 
 Send an announcement of the new release to the `mailing list
-<https://groups.google.com/forum/\#!forum/ames-stereo-pipeline-support>`_, with
-a link to the NEWS section for the current release from the documentation.
+<https://groups.google.com/forum/\#!forum/ames-stereo-pipeline-support>`_ and
+to ``stereo-pipeline@lists.nasa.gov``, with a link to the GitHub release page.
 
 Post-release work
 ~~~~~~~~~~~~~~~~~
