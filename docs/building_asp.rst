@@ -119,6 +119,14 @@ The list of these packages is in the ``meta.yaml`` file of
 ``stereopipeline-feedstock``. It pins each of them by version and build string,
 so that conda does not pick a ``conda-forge`` package of the same name.
 
+The versions of the common dependencies, such as GDAL, PROJ, Boost, Qt, and
+OpenCV, follow ISIS. The starting point is the list of dependencies of the
+latest ISIS conda package (``usgs-astrogeology`` channel, possibly its ``dev``
+label). The dependencies of ASP and of the other packages built here are added
+on top, without changing the ISIS versions. This set is checked with a dry-run
+solve (``conda create --dry-run``) on all four platforms before any package is
+built. Otherwise conda may fail to install the packages together.
+
 The build string has the form ``ngt<asp version>_<platform>_<number>``. A
 package uploaded to the channel is never overwritten. To replace one, remove it
 and upload a build with a higher number. After a removal, skip a few numbers, as
