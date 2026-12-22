@@ -12,6 +12,13 @@ cam_gen (:numref:`cam_gen`):
     after the fit, so the camera could be off by over a hundred pixels at the
     ends of the scan.
 
+parallel_bundle_adjust (:numref:`parallel_bundle_adjust`):
+  * Normalize the images before interest point detection for all detection
+    methods, as ``bundle_adjust`` does. Before, this was done only for the
+    OpenCV methods, so with the default method the interest points could differ
+    from the ones in ``bundle_adjust``, and were less reliable for low-contrast
+    images.
+
 RELEASE 3.8.0, December 19, 2026
 --------------------------------
 
