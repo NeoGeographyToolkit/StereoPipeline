@@ -587,6 +587,255 @@ def lucas_kanade_refine(T_filt, S_filt, KW, template_size, off_x, off_y, dx, dy,
             return dx, dy, True
     return dx, dy, True
 
+def phase_congruency(img, nscale=4, norient=6, min_wavelength=3.0, mult=2.1,
+                     sigma_onf=0.55, k=2.0, cutoff=0.5, g=10.0, eps=1e-4):
+
+    # Phase congruency (Kovesi, 2003) of a 2D image, with log-Gabor filters at
+    # nscale scales and norient orientations, noise compensation from the
+    # smallest scale, and the frequency-spread weighting. Returns the phase
+    # congruency amplitude (Ye et al. 2017, eq. 6 and 7, with the mean phase taken
+    # per orientation, as in Kovesi), and the orientation in degrees in [0, 360)
+    # from the odd-symmetric responses projected on the axes (Ye et al., eq. 8).
+    rows, cols = img.shape
+    F = np.fft.fft2(img)
+    fy = np.fft.fftfreq(rows)[:, None]
+    fx = np.fft.fftfreq(cols)[None, :]
+    radius = np.sqrt(fx * fx + fy * fy)
+    radius[0, 0] = 1.0
+    # The angle is measured with y up, so a positive angle turns counterclockwise
+    theta = np.arctan2(-fy, fx)
+    sintheta = np.sin(theta)
+    costheta = np.cos(theta)
+    # Low-pass Butterworth filter, to keep the log-Gabor filters away from the
+    # corners of the frequency plane
+    lowpass = 1.0 / (1.0 + (radius / 0.45) ** 30)
+    log_gabor = []
+    for s in range(nscale):
+        fo = 1.0 / (min_wavelength * mult ** s)
+        lg = np.exp(-(np.log(radius / fo)) ** 2 / (2.0 * np.log(sigma_onf) ** 2))
+        lg = lg * lowpass
+        lg[0, 0] = 0.0
+        log_gabor.append(lg)
+
+    total_energy = np.zeros((rows, cols))
+    total_sum_an = np.zeros((rows, cols))
+    or_a = np.zeros((rows, cols))
+    or_b = np.zeros((rows, cols))
+    for o in range(norient):
+        angl = o * np.pi / norient
+        # Angular spread, a raised cosine
+        ds = sintheta * np.cos(angl) - costheta * np.sin(angl)
+        dc = costheta * np.cos(angl) + sintheta * np.sin(angl)
+        dtheta = np.abs(np.arctan2(ds, dc))
+        dtheta = np.minimum(dtheta * norient / 2.0, np.pi)
+        spread = (np.cos(dtheta) + 1.0) / 2.0
+
+        sum_e = np.zeros((rows, cols))
+        sum_o = np.zeros((rows, cols))
+        sum_an = np.zeros((rows, cols))
+        max_an = np.zeros((rows, cols))
+        e_list = []
+        o_list = []
+        tau = 0.0
+        for s in range(nscale):
+            eo = np.fft.ifft2(F * log_gabor[s] * spread)
+            e = np.real(eo)
+            od = np.imag(eo)
+            an = np.sqrt(e * e + od * od)
+            sum_an += an
+            sum_e += e
+            sum_o += od
+            max_an = np.maximum(max_an, an)
+            e_list.append(e)
+            o_list.append(od)
+            if s == 0:
+                # Noise: the smallest-scale amplitude is Rayleigh distributed
+                tau = np.median(an) / np.sqrt(np.log(4.0))
+
+        # Orientation of phase congruency: the odd responses projected on the axes
+        or_a += sum_o * np.cos(angl)
+        or_b += sum_o * np.sin(angl)
+
+        # Mean phase vector for this orientation
+        x_energy = np.sqrt(sum_e * sum_e + sum_o * sum_o) + eps
+        mean_e = sum_e / x_energy
+        mean_o = sum_o / x_energy
+        energy = np.zeros((rows, cols))
+        for s in range(nscale):
+            e = e_list[s]
+            od = o_list[s]
+            energy += e * mean_e + od * mean_o - np.abs(e * mean_o - od * mean_e)
+
+        # Noise threshold from the expected noise energy
+        total_tau = tau * (1.0 - (1.0 / mult) ** nscale) / (1.0 - 1.0 / mult)
+        noise_mean = total_tau * np.sqrt(np.pi / 2.0)
+        noise_sigma = total_tau * np.sqrt((4.0 - np.pi) / 2.0)
+        T = noise_mean + k * noise_sigma
+        energy = np.maximum(energy - T, 0.0)
+
+        # Weighting by the frequency spread
+        width = (sum_an / (max_an + eps)) / nscale
+        weight = 1.0 / (1.0 + np.exp((cutoff - width) * g))
+        total_energy += weight * energy
+        total_sum_an += sum_an
+
+    pc = total_energy / (total_sum_an + eps)
+    orient = np.degrees(np.arctan2(or_b, or_a)) % 360.0
+    return pc, orient
+
+def phase_field(img, noData, pad=32):
+
+    # Phase congruency amplitude and orientation of an image, with no-data
+    # pixels filled by the median before filtering and given zero amplitude after.
+    # The image is mirror-padded by pad pixels, so the periodic FFT filtering does
+    # not wrap the borders. Returns (amplitude, orientation, valid), or None.
+    img = np.float64(img)
+    valid = img > noData
+    if not valid.any():
+        return None
+    img = np.where(valid, img, np.median(img[valid]))
+    pc, orient = phase_congruency(np.pad(img, pad, mode='reflect'))
+    pc = pc[pad:-pad, pad:-pad]
+    orient = orient[pad:-pad, pad:-pad]
+    return (np.where(valid, pc, 0.0), orient, valid)
+
+class PhaseFieldTile:
+
+    # The phase field of a region of an image, computed once and cut into the
+    # windows of many matches, as in the fast scheme of Ye et al. 2017. The region
+    # covers all the windows plus a margin of real image data, so the filtering
+    # near a window border sees the true neighborhood.
+    def __init__(self, source, user_nodata, c0, r0, c1, r1, margin=32):
+        self.c0 = int(c0) - margin
+        self.r0 = int(r0) - margin
+        nc = int(c1) - self.c0 + margin
+        nr = int(r1) - self.r0 + margin
+        buf = im_subset(0, 0, 0, 0, source, user_nodata, pad_val=source.noData)
+        buf.setBounds(self.c0, self.r0, nc, nr, update=1)
+        field = phase_field(buf.z[0, :, :], buf.noData, pad=8)
+        # The block descriptors of the region, indexed by block top-left pixel
+        self.desc = None
+        if field is not None:
+            self.desc = np.float32(hopc_block_descriptors(field))
+
+    def window(self, c0, r0, nc, nr, block=12):
+        # The block descriptors for the blocks inside a window of nc x nc pixels,
+        # zero outside the region
+        if self.desc is None:
+            return None
+        out = np.zeros((nr - block + 1, nc - block + 1, self.desc.shape[2]),
+                       dtype=self.desc.dtype)
+        (sr0, sr1, dr0, dr1, vr) = match_range(self.r0, self.desc.shape[0], int(r0),
+                                               out.shape[0])
+        (sc0, sc1, dc0, dc1, vc) = match_range(self.c0, self.desc.shape[1], int(c0),
+                                               out.shape[1])
+        if vr & vc:
+            out[dr0:dr1, dc0:dc1] = self.desc[sr0:sr1, sc0:sc1]
+        return out
+
+    @staticmethod
+    def fits(c0, r0, c1, r1, margin=32, max_pixels=4e6):
+        # Keep the region small enough that its descriptors fit in memory
+        return (c1 - c0 + 2 * margin) * (r1 - r0 + 2 * margin) <= max_pixels
+
+def hopc_block_descriptors(field, cell=4, cells=3, nbins=8):
+
+    # Dense block-HOPC descriptors (Ye et al. 2017, sec. II-D and II-F). For each
+    # pixel p, the block of cells x cells cells of cell x cell pixels with top-left
+    # corner p gets a histogram of the phase congruency orientation in [0, 180)
+    # for each cell, with nbins bins. Votes are weighted by the phase congruency
+    # amplitude and a Gaussian window over the block, and are split by trilinear
+    # interpolation (between adjacent cells in x and y, and adjacent bins). The
+    # block vector is L2-normalized. Returns an array of shape
+    # (rows - block + 1, cols - block + 1, cells * cells * nbins). The input is
+    # the phase field (amplitude, orientation, valid) from phase_field().
+    pc, orient, valid = field
+    ang = orient % 180.0
+    # Linear interpolation between the two nearest bin centers, circular
+    bw = 180.0 / nbins
+    pos = ang / bw - 0.5
+    b0 = np.floor(pos).astype(int)
+    w1 = pos - b0
+    b1 = (b0 + 1) % nbins
+    b0 = b0 % nbins
+    W = np.zeros((nbins,) + pc.shape)
+    for b in range(nbins):
+        W[b] = pc * ((b0 == b) * (1.0 - w1) + (b1 == b) * w1)
+
+    # Spatial kernels, one per cell: a Gaussian over the block (sigma half the
+    # block width, as in HOG) times the bilinear weight to the cell center
+    block = cell * cells
+    u = np.arange(block) + 0.5
+    gauss = np.exp(-((u - block / 2.0) ** 2) / (2.0 * (0.5 * block) ** 2))
+    centers = (np.arange(cells) + 0.5) * cell
+    wcell = [np.maximum(0.0, 1.0 - np.abs(u - c) / cell) for c in centers]
+    kern1d = [gauss * w for w in wcell]
+
+    # Each kernel is separable, so correlate along rows, then along columns
+    out_r = pc.shape[0] - block + 1
+    out_c = pc.shape[1] - block + 1
+    desc = np.zeros((out_r, out_c, cells * cells * nbins))
+    for i in range(cells):
+        ky = kern1d[i]
+        rows_corr = np.zeros((nbins, out_r, pc.shape[1]))
+        for v in range(block):
+            rows_corr += ky[v] * W[:, v:v + out_r, :]
+        for j in range(cells):
+            kx = kern1d[j]
+            acc = np.zeros((nbins, out_r, out_c))
+            for v in range(block):
+                acc += kx[v] * rows_corr[:, :, v:v + out_c]
+            for b in range(nbins):
+                desc[:, :, (i * cells + j) * nbins + b] = acc[b]
+    norm = np.sqrt(np.sum(desc * desc, axis=2, keepdims=True)) + 1e-10
+    return desc / norm
+
+def hopc_ncc_surface(dT, dS, KW, template_size, search_range_x,
+                     search_range_y, cell=4, cells=3, nbins=8):
+
+    # HOPCncc (Ye et al. 2017, eq. 9) of the template at [KW:KW+t, KW:KW+t] of the
+    # template window against each position in the search window at
+    # [KW:KW+sy, KW:KW+sx] of the search window. The inputs are the block
+    # descriptors of the two windows, from hopc_block_descriptors(). The
+    # template descriptor collects the block-HOPC descriptors of the blocks in the
+    # template at an interval of half a block (fast scheme, sec. II-F). Entry
+    # (r, c) of the result is for the template top-left at (r, c) in the search
+    # window, the same layout as the NCC surface. Returns None if not computable.
+    block = cell * cells
+    step = block // 2
+    t = template_size
+    ry = search_range_y - t
+    rx = search_range_x - t
+    if ry < 3 or rx < 3 or t < block:
+        return None
+
+    if dT is None or dS is None:
+        return None
+
+    # Per-pixel sums of the search descriptors and of their squares
+    dS_sum = dS.sum(axis=2)
+    dS_sq = (dS * dS).sum(axis=2)
+    offs = np.arange(0, t - block + 1, step)
+    tvec = []
+    num = np.zeros((ry, rx))
+    ssum = np.zeros((ry, rx))
+    ssq = np.zeros((ry, rx))
+    for oy in offs:
+        for ox in offs:
+            tv = dT[KW + oy, KW + ox, :]
+            tvec.append(tv)
+            r0, c0 = KW + oy, KW + ox
+            num += dS[r0:r0 + ry, c0:c0 + rx, :] @ tv
+            ssum += dS_sum[r0:r0 + ry, c0:c0 + rx]
+            ssq += dS_sq[r0:r0 + ry, c0:c0 + rx]
+    tvec = np.concatenate(tvec)
+    n = float(tvec.size)
+    tmean = tvec.mean()
+    tvar = np.sum((tvec - tmean) ** 2)
+    svar = ssq - ssum * ssum / n
+    den = np.sqrt(np.maximum(tvar * svar, 1e-30))
+    return (num - tmean * ssum) / den
+
 def background_box(result, ij, radius=3):
     # Return a boolean mask of the correlation surface with a (2*radius+1) box
     # around the peak ij set to False, so the rest is the "background" (the peak's
@@ -767,7 +1016,8 @@ def write_match_geopackage(gpkg_file, mx, my, sx, sy, t_gt, s_gt,
 
 def run_one_block(template_size, KW, min_template_sigma, Xc, Yc,
                   search_range_x, search_range_y, dx0, dy0, T_img, S_img, noData,
-                  subpixel_mode=0, metric="cramer_rao", off_x=0, off_y=0):
+                  subpixel_mode=0, metric="cramer_rao", off_x=0, off_y=0,
+                  similarity="ncc", hopc_fields=None):
 
     # Do template matching for a single block in the left image. The values
     # off_x, off_y are the position of T_img[0, 0] minus that of S_img[0, 0], in
@@ -783,8 +1033,23 @@ def run_one_block(template_size, KW, min_template_sigma, Xc, Yc,
     # Run the feature match.
     TT = T_filt[KW:template_size+KW,  KW:template_size+KW ]
     SS = S_filt[KW:search_range_y+KW, KW:search_range_x+KW]
+    if similarity == "hopc":
+        # Structural similarity of the phase congruency descriptors, over the full
+        # search window at full resolution
+        # The block descriptors of the two windows, cut from a tile if precomputed
+        if hopc_fields is not None:
+            dT, dS = hopc_fields
+        else:
+            fT = phase_field(T_img, noData)
+            fS = phase_field(S_img, noData)
+            dT = None if fT is None else hopc_block_descriptors(fT)
+            dS = None if fS is None else hopc_block_descriptors(fS)
+        result = hopc_ncc_surface(dT, dS, KW, template_size,
+                                  search_range_x, search_range_y)
+        if result is None:
+            return(-3., Xc, Yc, 0., np.nan, np.nan, 0.0)
     # If the search image is large, do an initial search at 2x lower resolution
-    if (SS.shape[0] > 32+TT.shape[0]) or (SS.shape[1] >32+TT.shape[1]):
+    elif (SS.shape[0] > 32+TT.shape[0]) or (SS.shape[1] >32+TT.shape[1]):
         low_res_template = TT[1:-1:2, 1:-1:2]
         low_res_image    = SS[1:-1:2, 1:-1:2]
         template_matcher = TemplateMatch(low_res_template) # Perform template search
@@ -803,12 +1068,13 @@ def run_one_block(template_size, KW, min_template_sigma, Xc, Yc,
             dy0 = dy0+ijC[0]
             SS  = SS[t_yr[0]:t_yr[1], t_xr[0]:t_xr[1]]
 
-    template_matcher = TemplateMatch(TT)
-    result = template_matcher(SS)
+    if similarity != "hopc":
+        template_matcher = TemplateMatch(TT)
+        result = template_matcher(SS)
 
-    # trim off edges of result
-    result=result[int(template_size/2):int(SS.shape[0]-template_size/2),
-                  int(template_size/2):int(SS.shape[1]-template_size/2)]
+        # trim off edges of result
+        result=result[int(template_size/2):int(SS.shape[0]-template_size/2),
+                      int(template_size/2):int(SS.shape[1]-template_size/2)]
 
     ij  = np.unravel_index(np.argmax(result), result.shape)
     ijC = ij-np.array([result.shape[0]/2, result.shape[1]/2])
@@ -870,7 +1136,7 @@ def run_blocks(param):
 
     (Tfile, Sfile, processes, xgi, ygi, these_ind, template_size, search_range_xy_i,
      dxy0_i, XYc_i, min_template_sigma, user_nodata, subpixel_mode, metric,
-     lr_tol) = param
+     lr_tol, similarity) = param
     matcher = fft_matcher(Tfile, Sfile, processes, user_nodata)
 
     KW=matcher.KW
@@ -901,6 +1167,26 @@ def run_blocks(param):
     if lr_tol > 0:
         RT_buffer=im_subset(0, 0, 0, 0, matcher.S_sub, user_nodata, pad_val=matcher.S_sub.noData)
         RS_buffer=im_subset(0, 0, 0, 0, matcher.T_sub, user_nodata, pad_val=matcher.T_sub.noData)
+
+    # With hopc, compute the phase field once over the region holding all the
+    # template windows, and once over the region holding all the search windows
+    T_tile = None
+    S_tile = None
+    if similarity == "hopc" and len(XYc_i) > 0:
+        rdx = np.round(dxy0_i[:, 0])
+        rdy = np.round(dxy0_i[:, 1])
+        tb = (np.min(XYc_i[:, 0] - (template_size/2-1) - KW),
+              np.min(XYc_i[:, 1] - (template_size/2-1) - KW),
+              np.max(XYc_i[:, 0] + template_size/2 + KW) + 1,
+              np.max(XYc_i[:, 1] + template_size/2 + KW) + 1)
+        sb = (np.min(XYc_i[:, 0] + rdx - (search_range_xy_i[:, 0]/2-1) - KW),
+              np.min(XYc_i[:, 1] + rdy - (search_range_xy_i[:, 1]/2-1) - KW),
+              np.max(XYc_i[:, 0] + rdx + search_range_xy_i[:, 0]/2 + KW) + 1,
+              np.max(XYc_i[:, 1] + rdy + search_range_xy_i[:, 1]/2 + KW) + 1)
+        # A region too large for memory falls back to per-window computation
+        if PhaseFieldTile.fits(*tb) and PhaseFieldTile.fits(*sb):
+            T_tile = PhaseFieldTile(matcher.T_sub, user_nodata, *tb)
+            S_tile = PhaseFieldTile(matcher.S_sub, user_nodata, *sb)
 
     for Xc, Yc, search_range_x, search_range_y, dx0, dy0 in \
           zip(XYc_i[:,0], XYc_i[:,1], search_range_xy_i[:,0], search_range_xy_i[:,1], dxy0_i[:,0],dxy0_i[:,1]):
@@ -933,9 +1219,14 @@ def run_blocks(param):
         S_img=S_buffer.z[0,:,:]
         if np.mean(S_img<=S_buffer.noData) > .25: # bail if > 25% 0
             continue
+        hopc_fields = None
+        if T_tile is not None:
+            hopc_fields = (T_tile.window(t_xr[0], t_yr[0], T_img.shape[1], T_img.shape[0]),
+                           S_tile.window(s_xr[0], s_yr[0], S_img.shape[1], S_img.shape[0]))
         out = run_one_block(template_size, KW, min_template_sigma, Xc, Yc, int(search_range_x),
                             int(search_range_y), dx0, dy0, T_img, S_img, T_buffer.noData,
-                            subpixel_mode, metric, t_xr[0]-s_xr[0], t_yr[0]-s_yr[0])
+                            subpixel_mode, metric, t_xr[0]-s_xr[0], t_yr[0]-s_yr[0],
+                            similarity, hopc_fields)
 
         if lr_tol > 0 and out[0] > 0:
             # Left-right check. Match the right image content at the found offset
@@ -960,7 +1251,8 @@ def run_blocks(param):
                     rev_mode = 20
                 rev = run_one_block(template_size, KW, None, Xc+rdx, Yc+rdy,
                                     int(search_range_x), int(search_range_y), -rdx, -rdy,
-                                    RT_img, RS_img, RT_buffer.noData, rev_mode, metric)
+                                    RT_img, RS_img, RT_buffer.noData, rev_mode, metric,
+                                    similarity=similarity)
                 ok = (rev[0] > 0 and
                       np.hypot(rev[4] + out[4], rev[5] + out[5]) <= lr_tol)
             if not ok:
@@ -1010,6 +1302,7 @@ class fft_matcher(object):
         self.subpixel_mode = 0 # off by default; main sets it from the option
         self.metric = "cramer_rao" # main sets it from the --metric option
         self.lr_tol = -1.0 # main sets it from --left-right-tol, off if not positive
+        self.similarity = "ncc" # main sets it from --cost-mode
         self.T_ds   = gdal.Open(Tfile, gdalconst.GA_ReadOnly)
         self.T_band = self.T_ds.GetRasterBand(1)
         self.S_ds   = gdal.Open(Sfile, gdalconst.GA_ReadOnly)
@@ -1076,7 +1369,8 @@ class fft_matcher(object):
             these_ind = np.array(np.nonzero(these)).ravel()
             param = (self.Tfile, self.Sfile, self.processes, xgi.copy(), ygi.copy(), these_ind.copy(),
                      template_size, search_range_xy.copy(), dxy0.copy(), XYc.copy(), min_template_sigma,
-                     self.user_nodata, self.subpixel_mode, self.metric, self.lr_tol)
+                     self.user_nodata, self.subpixel_mode, self.metric, self.lr_tol,
+                     self.similarity)
             TaskParams.append(param)
 
         if self.processes > 1: # Run using multiple processes
@@ -1397,6 +1691,8 @@ def main():
                       help="The number of processes to use (%default)")
     parser.add_option("--subpixel-mode",        dest="subpixel_mode", default=0, type="int",
                       help="Sub-pixel refinement of the correlation peak. 0 = none, the peak stays at the integer location (as used for the low-resolution seed). 20 = fit a parabola along each axis through the peak and its neighbors and use its vertex, giving sub-pixel matches. This is not the same as stereo subpixel mode 1. 21 = as 20, then a Lucas-Kanade refinement of the shift. 22 = as 21, with an affine template. See the manual (%default)")
+    parser.add_option("--cost-mode",            dest="cost_mode", default="ncc", type="string",
+                      help="The cost function for template matching, given as a number or a name. 2 or ncc: normalized cross-correlation of the Laplacian of Gaussian filtered images. 5 or hopc: normalized cross-correlation of histograms of the orientation of phase congruency, which is robust to non-linear intensity differences between images from different sensors. With hopc the full search range is searched at full resolution, so it should be small. A template of 100 is recommended. The numbers agree with the stereo --cost-mode. See the manual (%default)")
     parser.add_option("--left-right-tol",       dest="lr_tol", default=-1.0, type="float",
                       help="If positive, match each found location in the second image back to the first, and keep the match only if the two offsets agree within this many pixels. See the manual (%default)")
     parser.add_option("--metric",               dest="metric", default="cramer_rao", type="string",
@@ -1427,6 +1723,18 @@ def main():
         asp_system_utils.raise_error('Invalid value for --metric: %s. Expecting '
                                      'parabola_curvature, cramer_rao, peak_ratio, or snr.'
                                      % options.metric, code=2)
+
+    # The cost mode may be given as a number (as in stereo) or a name
+    cost_modes = {'2': 'ncc', 'ncc': 'ncc', '5': 'hopc', 'hopc': 'hopc'}
+    cost_mode = options.cost_mode.strip().lower()
+    if cost_mode not in cost_modes:
+        asp_system_utils.raise_error('Invalid value for --cost-mode: %s. Expecting '
+                                     '2 (ncc) or 5 (hopc).' % options.cost_mode, code=2)
+    similarity = cost_modes[cost_mode]
+    if similarity == 'hopc' and options.subpixel_mode in [21, 22]:
+        asp_system_utils.raise_error('Subpixel modes 21 and 22 work on the image '
+                                     'intensities, so they cannot be used with '
+                                     '--cost-mode hopc. Use mode 20.', code=2)
 
     if options.subpixel_mode not in [0, 20, 21, 22]:
         asp_system_utils.raise_error('Invalid value for --subpixel-mode: %d. Expecting '
@@ -1515,6 +1823,7 @@ def main():
     matcher.subpixel_mode = options.subpixel_mode
     matcher.metric        = options.metric
     matcher.lr_tol        = options.lr_tol
+    matcher.similarity    = similarity
 
     # Define the initial search points
     # ??

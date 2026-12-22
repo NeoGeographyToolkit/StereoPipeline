@@ -141,6 +141,68 @@ removed about 2% of the matches between optical and lidar images. That halved th
 share of errors above 1 pixel, and reduced the 99th percentile error from 5.6 to
 1.1 pixels. The check adds 35% to 85% to the run time.
 
+.. _sparse_disp_cost_mode:
+
+Cost mode
+^^^^^^^^^
+
+The option ``--cost-mode`` sets how a template is compared with the second
+image. It accepts a number or a name. The numbers agree with the stereo
+``--cost-mode`` (:numref:`stereodefault`).
+
+- 2 or ``ncc`` (default): normalized cross-correlation (NCC) of the Laplacian of
+  Gaussian filtered images.
+- 5 or ``hopc``: the histogram of orientated phase congruency (HOPC) of
+  :cite:`ye2017hopc`, for images from different sensors.
+
+NCC fails when the two images have unrelated brightness, as for an optical image
+and a lidar DSM, or images with a strong non-linear radiometric difference.
+
+With HOPC, per pixel, an edge strength that does not depend on brightness or
+contrast is found with the phase congruency of :cite:`kovesi1999phase`, along
+with its orientation. These are summarized by orientation histograms over small
+blocks, and the NCC of these descriptors is the similarity. Edges are compared
+rather than intensities, so the two images only need to share structure, such
+as streets and building outlines.
+
+Example::
+
+    sparse_disp left.tif right.tif run/run \
+      --cost-mode hopc --template 100      \
+      --xsearch 140 --ysearch 140          \
+      --coarse 50 --fine 50                \
+      --subpixel-mode 20 --save-match-file
+
+With HOPC the full search range is searched at full resolution, so it should be
+small. A template of 100 pixels is recommended. Only subpixel modes 0 and 20 are
+supported, as modes 21 and 22 refine on intensities.
+
+HOPC was first tested on a 600 x 600 pixel NAIP image matched to a copy of
+itself shifted by (3.3, -2.6) pixels, with 64 pixel templates. With only the
+shift, NCC was correct (within 1 pixel) for 91% of the points and HOPC for 100%.
+When the copy was also given a smooth illumination field, a tone curve that
+inverts brightness over part of its range, and noise, NCC was correct for 8% of
+the points and HOPC for 98%, with a median error below 0.05 pixels.
+
+It was also tested with a PlanetScope NIR image mapprojected at 3 m, matched to
+lidar products on the same grid, over 4.5 km of urban area, with 100 pixel
+templates. A dense correlation of the image against the lidar intensity was the
+reference. A match was considered correct when within 1 pixel of it.
+
+======================  ============  =============
+Second image            NCC correct   HOPC correct
+======================  ============  =============
+Lidar intensity         100%          98%
+Lidar DSM               30%           61%
+DSM hillshade           0%            46%
+======================  ============  =============
+
+So HOPC helps when the images are from different modalities. When they look
+alike, NCC is preferred: it was about twice as precise (normalized median
+absolute deviation of 0.13 vs 0.23 pixels) and 12 times faster. HOPC needs edges,
+so it fails in featureless areas, and many wrong matches remain against a DSM.
+Filtering of outliers is still needed (see also ``--left-right-tol``).
+
 .. _sparse_disp_match:
 
 Match files
@@ -348,6 +410,13 @@ Command-line options
     If positive, match each found location in the second image back to the first,
     and keep the match only if the two offsets agree within this many pixels. See
     :numref:`sparse_disp_subpixel`.
+
+--cost-mode <string (default: ncc)>
+    The cost function for template matching, as a number or a name. 2 or
+    ``ncc`` = normalized cross-correlation of the filtered images. 5 or
+    ``hopc`` = normalized cross-correlation of histograms of the orientation of
+    phase congruency, for images from different sensors. See
+    :numref:`sparse_disp_cost_mode`.
 
 --metric <string (default: cramer_rao)>
     The per-match quality metric, written with a nonzero ``--subpixel-mode``

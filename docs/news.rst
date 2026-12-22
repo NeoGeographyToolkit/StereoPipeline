@@ -31,6 +31,9 @@ sparse_disp (:numref:`sparse_disp`):
     (:numref:`sparse_disp_subpixel`).
   * Added the option ``--left-right-tol`` to remove false matches, by matching
     back from the second image to the first.
+  * Added the option ``--cost-mode hopc`` (or 5), to match images from
+    different sensors, such as an optical image and a lidar DSM
+    (:numref:`sparse_disp_cost_mode`).
 
 RELEASE 3.8.0, December 19, 2026
 --------------------------------
