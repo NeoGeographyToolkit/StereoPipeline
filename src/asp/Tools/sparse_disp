@@ -729,14 +729,14 @@ def run_one_block(template_size, KW, min_template_sigma, Xc, Yc,
     ijC = ij-np.array([result.shape[0]/2, result.shape[1]/2])
 
     # Sub-pixel refinement of the correlation peak. Mode 0 keeps the integer
-    # argmax (the historical behavior, used for the low-res seed). Mode 1 fits a
+    # argmax (the historical behavior, used for the low-res seed). Mode 20 fits a
     # parabola to the peak and uses its vertex, giving a fractional offset, and
     # also yields the per-match --metric value below. The metric is 0 when
     # sub-pixel mode is off (the seed disparity writes no metric).
     sub_r = 0.0
     sub_c = 0.0
     metric_val = 0.0
-    if subpixel_mode >= 1:
+    if subpixel_mode != 0:
         # The parabola always gives the sub-pixel offset (sub_r, sub_c) and the
         # per-axis peak sharpness (k_r, k_c). The chosen --metric is computed here,
         # where the full correlation surface `result` is available (snr and
@@ -1262,9 +1262,9 @@ def main():
     parser.add_option("-P", "--processes",      dest="processes",     default=cpu_count(), type="int",
                       help="The number of processes to use (%default)")
     parser.add_option("--subpixel-mode",        dest="subpixel_mode", default=0, type="int",
-                      help="Sub-pixel refinement of the correlation peak. 0 = none, the peak stays at the integer argmax (default, as used for the low-resolution seed). 1 = fit a parabola to the peak and use its vertex, giving sub-pixel matches (%default)")
+                      help="Sub-pixel refinement of the correlation peak. 0 = none, the peak stays at the integer location (as used for the low-resolution seed). 20 = fit a parabola along each axis through the peak and its neighbors and use its vertex, giving sub-pixel matches. This is not the same as stereo subpixel mode 1. See the manual (%default)")
     parser.add_option("--metric",               dest="metric", default="cramer_rao", type="string",
-                      help="The per-match quality metric written with --subpixel-mode 1. parabola_curvature: localization sigma = 1/sqrt(peak sharpness) (small = good). cramer_rao: sigma = sqrt((1-C)/peak sharpness), also giving less weight to low-correlation matches (small = good). peak_ratio: highest competing peak over the main peak, a uniqueness / Lowe-ratio test (small = good). snr: (peak - mean background) / background std, a correlation signal-to-noise ratio in the spirit of COSI-Corr (large = good). See the manual (%default)")
+                      help="The per-match quality metric written with a nonzero --subpixel-mode. parabola_curvature: localization sigma = 1/sqrt(peak sharpness) (small = good). cramer_rao: sigma = sqrt((1-C)/peak sharpness), also giving less weight to low-correlation matches (small = good). peak_ratio: highest competing peak over the main peak, a uniqueness / Lowe-ratio test (small = good). snr: (peak - mean background) / background std, a correlation signal-to-noise ratio in the spirit of COSI-Corr (large = good). See the manual (%default)")
     parser.add_option("--save-match-file",      dest="save_match_file", action="store_true", default=False,
                       help="In addition to the disparity, write the matches to an ASP .match file, in full-resolution left and right pixel coordinates. The name is formed automatically from the output prefix and the input image names. Intended for standalone use to produce sparse sub-pixel matches (see --subpixel-mode and --coarse/--fine)")
     parser.add_option("--matches-as-txt",       dest="matches_as_txt", action="store_true", default=False,
@@ -1291,6 +1291,10 @@ def main():
         asp_system_utils.raise_error('Invalid value for --metric: %s. Expecting '
                                      'parabola_curvature, cramer_rao, peak_ratio, or snr.'
                                      % options.metric, code=2)
+
+    if options.subpixel_mode not in [0, 20]:
+        asp_system_utils.raise_error('Invalid value for --subpixel-mode: %d. Expecting '
+                                     '0 or 20.' % options.subpixel_mode, code=2)
 
     if options.mask_file is not None:
         mask_file=gdal.Open(options.mask_file)
@@ -1781,7 +1785,7 @@ def main():
         spread_file = output_prefix + '-D_sub_spread.tif'
         # With sub-pixel refinement keep the fractional disparity, else integers
         disp_type   = gdalconst.GDT_Int32
-        if options.subpixel_mode >= 1:
+        if options.subpixel_mode != 0:
             disp_type = gdalconst.GDT_Float32
         dispDs      = driver.Create(disp_file,   nx1, ny1, 3, disp_type)
         spreadDs    = driver.Create(spread_file, nx1, ny1, 3, disp_type)

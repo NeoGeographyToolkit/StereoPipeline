@@ -63,7 +63,7 @@ Sample invocation
     sparse_disp left.tif right.tif      \
       output/run                        \
       --coarse 100 --fine 100           \
-      --subpixel-mode 1                 \
+      --subpixel-mode 20                \
       --metric cramer_rao               \
       --save-match-file                 \
       --match-points-geopackage out.gpkg
@@ -73,11 +73,10 @@ Here, ``left.tif`` and ``right.tif`` are full-resolution images, such as the
 the input images should be in reasonable alignment, or mapprojected with the
 same grid size and projection.
 
-The option ``--subpixel-mode 1`` fits a parabola around the correlation peak, so
-each offset is computed to sub-pixel accuracy. This is not the best subpixel
-method but is rather fast (:numref:`subpixel_options`). The default,
-``--subpixel-mode 0``, leaves the offset at the integer peak, which is the
-behavior used for the seed disparity.
+The option ``--subpixel-mode 20`` fits a parabola around the correlation peak,
+so each offset is computed to sub-pixel accuracy (:numref:`sparse_disp_subpixel`).
+The default, ``--subpixel-mode 0``, leaves the offset at the integer peak, which
+is the behavior used for the seed disparity.
 
 The sampling rate is set with ``--coarse`` and ``--fine``. These are the coarsest
 and finest *spacing* between search points, in pixels. They are a spacing, not a
@@ -94,9 +93,25 @@ lowered, with a printed message.
 The usual outputs, ``D_sub.tif`` and ``D_sub_spread.tif``, are still written.
 They are the low-resolution seed, gridded at ``--output_dec_scale`` times the
 input pixel size, with disparities in those coarse pixels. With
-``--subpixel-mode 1`` they are written as float, so the sub-pixel fractions are
-kept. Otherwise they are integers. For accurate sub-pixel offsets at
+a nonzero ``--subpixel-mode`` they are written as float, so the sub-pixel
+fractions are kept. Otherwise they are integers. For accurate sub-pixel offsets at
 full resolution use the match file or GeoPackage outputs below.
+
+.. _sparse_disp_subpixel:
+
+Sub-pixel modes
+^^^^^^^^^^^^^^^
+
+The integer correlation peak is refined with ``--subpixel-mode``. Mode 0 has the
+same meaning as in stereo (:numref:`subpixel_options`). Modes 20 and up exist
+only in this tool, and are numbered apart from the stereo modes, as they are
+different methods.
+
+- 0: The integer peak.
+- 20: A parabola through the peak and its two neighbors, along each image axis.
+  This is fast, but biased toward whole pixels (pixel locking). It differs from
+  stereo subpixel mode 1, which fits a 2D surface to a 3 x 3 neighborhood of a
+  different cost function.
 
 .. _sparse_disp_match:
 
@@ -151,7 +166,7 @@ converted with ``ogrinfo`` and ``ogr2ogr``.
 Match localization uncertainty
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-With ``--subpixel-mode 1``, the parabola fit to the correlation peak also yields a
+With ``--subpixel-mode 20``, the parabola fit to the correlation peak also yields a
 per-match localization uncertainty ``sigma``, in pixels. It is written to the
 ``scale`` field of the ``.match`` file (the field :ref:`bundle_adjust` reads as
 the per-pixel sigma) and to the ``metric`` field of the GeoPackage. The correlation
@@ -297,11 +312,11 @@ Command-line options
 
 --subpixel-mode <integer (default: 0)>
     Sub-pixel refinement of the correlation peak. 0 = none, the peak stays at the
-    integer location (as used for the low-resolution seed). 1 = fit a parabola to
-    the peak and use its vertex, giving sub-pixel matches.
+    integer location (as used for the low-resolution seed). 20 = a parabola along
+    each axis. See :numref:`sparse_disp_subpixel`.
 
 --metric <string (default: cramer_rao)>
-    The per-match quality metric, written with ``--subpixel-mode 1``
+    The per-match quality metric, written with a nonzero ``--subpixel-mode``
     (see :numref:`sparse_disp_uncertainty` and
     :numref:`sparse_disp_quality_metrics`). ``parabola_curvature`` =
     ``sigma = 1/sqrt(k)``, from the parabola curvature ``k`` (small = good).
