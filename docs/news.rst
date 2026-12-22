@@ -16,9 +16,16 @@ parallel_bundle_adjust (:numref:`parallel_bundle_adjust`):
   * Normalize the images before interest point detection for all detection
     methods, as ``bundle_adjust`` already does.
 
+parallel_stereo (:numref:`parallel_stereo`):
+  * The correlation prefilter (``--prefilter-mode`` 1 and 2) uses only valid
+    pixels. Before, the no-data and masked regions were filled with the mean
+    value before filtering, which made false edges at their boundary. This
+    reduces artifacts near no-data, such as at the edges of mapprojected images
+    (:numref:`stereodefault`).
+
 sparse_disp (:numref:`sparse_disp`):
   * Renamed subpixel mode 1 to 20, as it is distinct from stereo subpixel mode 1
-    (:numref:`sparse_disp_subpixel`). Mode 1 is no longer accepted.
+    (:numref:`sparse_disp_subpixel`).
   * Added subpixel mode 21, a Lucas-Kanade refinement of the shift, which is
     more accurate than mode 20.
 

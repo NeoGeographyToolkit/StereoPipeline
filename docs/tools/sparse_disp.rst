@@ -110,8 +110,8 @@ different methods.
 - 0: The integer peak.
 - 20: A parabola through the peak and its two neighbors, along each image axis.
   This is fast, but biased toward whole pixels (pixel locking). It differs from
-  stereo subpixel mode 1, which fits a 2D surface to a 3 x 3 neighborhood of a
-  different cost function.
+  stereo subpixel mode 1 (:numref:`subpixel_options`), which fits a 2D surface
+  to a 3 x 3 neighborhood of a different cost function.
 - 21: Mode 20, then a Lucas-Kanade refinement of the shift, on the filtered
   images, with bicubic interpolation and normalized brightness. If the
   refinement fails, the mode 20 result is kept.
