@@ -26,8 +26,10 @@ parallel_stereo (:numref:`parallel_stereo`):
 sparse_disp (:numref:`sparse_disp`):
   * Renamed subpixel mode 1 to 20, as it is distinct from stereo subpixel mode 1
     (:numref:`sparse_disp_subpixel`).
-  * Added subpixel mode 21, a Lucas-Kanade refinement of the shift, which is
-    more accurate than mode 20.
+  * Added subpixel modes 21 and 22, a Lucas-Kanade refinement of the shift, and
+    of an affine template, respectively. Modes 20, 21, and 22 give progressively
+    more accurate matches, for progressively more run time. Mode 22 is the most
+    accurate when the images differ by a slight rotation or scale.
 
 RELEASE 3.8.0, December 19, 2026
 --------------------------------

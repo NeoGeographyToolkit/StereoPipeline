@@ -115,16 +115,24 @@ different methods.
 - 21: Mode 20, then a Lucas-Kanade refinement of the shift, on the filtered
   images, with bicubic interpolation and normalized brightness. If the
   refinement fails, the mode 20 result is kept.
+- 22: As 21, but the template may also stretch, shear, and rotate (an affine
+  map).
+
+Modes 20, 21, and 22 are in order of increasing accuracy and run time.
 
 In tests on 2048 x 2048 pixel images with known sub-pixel shifts, the bias of
 mode 20 was up to 0.02 pixels and its spread up to 0.04 pixels, for an image
 matched to a shifted copy of itself. Mode 21 reduced these to about 0.001
 pixels. Between an optical image and lidar intensity, mode 21 roughly halved the
-spread of mode 20. Both modes model only a shift, so they lose accuracy when the
-template is also rotated or stretched relative to the other image.
+spread of mode 20.
 
-Mode 21 is recommended for accurate matches. It takes up to about twice as long as
-mode 20.
+When the template is also slightly rotated or stretched, as with terrain relief
+or a different view, the shift-only modes 20 and 21 lose accuracy. With a 2
+degree rotation and a 2% scale, their spread was about 0.2 pixels, while mode 22
+stayed below 0.001 pixels (same image) and 0.04 pixels (optical vs lidar).
+
+Mode 22 is recommended for accurate matches. It takes about twice as long as
+mode 20, and only a little longer than mode 21.
 
 .. _sparse_disp_match:
 
@@ -326,8 +334,8 @@ Command-line options
 --subpixel-mode <integer (default: 0)>
     Sub-pixel refinement of the correlation peak. 0 = none, the peak stays at the
     integer location (as used for the low-resolution seed). 20 = a parabola along
-    each axis. 21 = as 20, then a Lucas-Kanade refinement of the shift. See
-    :numref:`sparse_disp_subpixel`.
+    each axis. 21 = as 20, then a Lucas-Kanade refinement of the shift. 22 = as
+    21, with an affine template. See :numref:`sparse_disp_subpixel`.
 
 --metric <string (default: cramer_rao)>
     The per-match quality metric, written with a nonzero ``--subpixel-mode``
