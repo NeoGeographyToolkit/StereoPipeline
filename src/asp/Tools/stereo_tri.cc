@@ -934,13 +934,6 @@ void stereo_triangulation(std::string const& output_prefix,
     std::string point_cloud_file = output_prefix + "-PC.tif";
     if (stereo_settings().compute_error_vector ||
         stereo_settings().propagate_errors) {
-      // The case num_cams > 2 && stereo_settings().propagate_errors
-      // will throw an exception, so we won't get here.
-      if (num_cams > 2 && stereo_settings().compute_error_vector)
-        vw_out(WarningMessage) << "For more than two cameras, the error "
-                               << "vector between rays is not meaningful. "
-                               << "Setting it to (err_len, 0, 0)." << "\n";
-
       ImageViewRef<Vector6> crop_pc = crop(point_cloud, cbox);
       save_point_cloud(cloud_center, crop_pc, point_cloud_file, georef, opt);
     } else {
