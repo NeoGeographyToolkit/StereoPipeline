@@ -19,6 +19,8 @@ parallel_bundle_adjust (:numref:`parallel_bundle_adjust`):
 sparse_disp (:numref:`sparse_disp`):
   * Renamed subpixel mode 1 to 20, as it is distinct from stereo subpixel mode 1
     (:numref:`sparse_disp_subpixel`). Mode 1 is no longer accepted.
+  * Added subpixel mode 21, a Lucas-Kanade refinement of the shift, which is
+    more accurate than mode 20.
 
 RELEASE 3.8.0, December 19, 2026
 --------------------------------

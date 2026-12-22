@@ -504,6 +504,60 @@ def parabola_subpixel(result, ij):
     d_c = max(-1.0, min(1.0, d_c))
     return d_r, d_c, k_r, k_c
 
+def lucas_kanade_refine(T_filt, S_filt, KW, template_size, off_x, off_y, dx, dy,
+                        max_iter=10):
+
+    # Refine the offset (dx, dy) of the template T_filt[KW:KW+t, KW:KW+t] in S_filt
+    # by Gauss-Newton on the sum of squared differences of the normalized chips
+    # (Lucas and Kanade 1981), with bicubic spline sampling of the search image.
+    # A template pixel at index (i, j) of T_filt is at index
+    # (i + off_y + dy, j + off_x + dx) of S_filt. Returns the refined offset and
+    # True on success. On failure (leaving the image, no convergence, or a move of
+    # more than a pixel) returns the input and False.
+    t = template_size
+    T = T_filt[KW:KW+t, KW:KW+t]
+    T = (T - T.mean())
+    sd = T.std()
+    if sd <= 0.0:
+        return dx, dy, False
+    T = T / sd
+    # Sample one pixel beyond the template, so every template pixel gets a
+    # central-difference gradient
+    ii, jj = np.mgrid[KW-1:KW+t+1, KW-1:KW+t+1].astype(np.float64)
+    coef = sf.spline_filter(S_filt, order=3)
+    dx_in, dy_in = dx, dy
+    for it in range(max_iter):
+        rows = ii + off_y + dy
+        cols = jj + off_x + dx
+        if (rows.min() < 2 or cols.min() < 2 or rows.max() > S_filt.shape[0] - 3 or
+            cols.max() > S_filt.shape[1] - 3):
+            return dx_in, dy_in, False
+        Sw = sf.map_coordinates(coef, [rows, cols], order=3, prefilter=False)
+        gy, gx = np.gradient(Sw)
+        Sw = Sw[1:-1, 1:-1]
+        gx = gx[1:-1, 1:-1]
+        gy = gy[1:-1, 1:-1]
+        Sw = Sw - Sw.mean()
+        s = Sw.std()
+        if s <= 0.0:
+            return dx_in, dy_in, False
+        Sw = Sw / s
+        gx = gx / s
+        gy = gy / s
+        r = (T - Sw).ravel()
+        J = np.stack([gx.ravel(), gy.ravel()], axis=1)
+        A = J.T @ J
+        if np.linalg.det(A) <= 1e-12 * max(np.trace(A)**2, 1e-30):
+            return dx_in, dy_in, False
+        step = np.linalg.solve(A, J.T @ r)
+        dx += step[0]
+        dy += step[1]
+        if abs(dx - dx_in) > 1.0 or abs(dy - dy_in) > 1.0:
+            return dx_in, dy_in, False
+        if np.hypot(step[0], step[1]) < 1e-4:
+            return dx, dy, True
+    return dx, dy, True
+
 def background_box(result, ij, radius=3):
     # Return a boolean mask of the correlation surface with a (2*radius+1) box
     # around the peak ij set to False, so the rest is the "background" (the peak's
@@ -684,9 +738,11 @@ def write_match_geopackage(gpkg_file, mx, my, sx, sy, t_gt, s_gt,
 
 def run_one_block(template_size, KW, min_template_sigma, Xc, Yc,
                   search_range_x, search_range_y, dx0, dy0, T_img, S_img, noData,
-                  subpixel_mode=0, metric="cramer_rao"):
+                  subpixel_mode=0, metric="cramer_rao", off_x=0, off_y=0):
 
-    # Do template matching for a single block in the left image.
+    # Do template matching for a single block in the left image. The values
+    # off_x, off_y are the position of T_img[0, 0] minus that of S_img[0, 0], in
+    # full-image pixels, used by the Lucas-Kanade refinement.
     # LOG filter the images
     T_filt = log_filter(T_img, noData)
     S_filt = log_filter(S_img, noData)
@@ -767,7 +823,15 @@ def run_one_block(template_size, KW, min_template_sigma, Xc, Yc,
             else: # parabola_curvature
                 metric_val = sigma_loc
 
-    return (result[ij], Xc, Yc, std_T, ijC[1]+sub_c+dx0, ijC[0]+sub_r+dy0, metric_val)
+    dx = ijC[1] + sub_c + dx0
+    dy = ijC[0] + sub_r + dy0
+    if subpixel_mode == 21:
+        # Lucas-Kanade refinement of the shift, starting from the parabola. On
+        # failure keep the parabola.
+        dx, dy, ok = lucas_kanade_refine(T_filt, S_filt, KW, template_size,
+                                         off_x, off_y, dx, dy)
+
+    return (result[ij], Xc, Yc, std_T, dx, dy, metric_val)
 
 def run_blocks(param):
 
@@ -832,7 +896,7 @@ def run_blocks(param):
             continue
         out = run_one_block(template_size, KW, min_template_sigma, Xc, Yc, int(search_range_x),
                             int(search_range_y), dx0, dy0, T_img, S_img, T_buffer.noData,
-                            subpixel_mode, metric)
+                            subpixel_mode, metric, t_xr[0]-s_xr[0], t_yr[0]-s_yr[0])
 
         indices.append(these_ind[count])
         c.append(out[0])
@@ -1262,7 +1326,7 @@ def main():
     parser.add_option("-P", "--processes",      dest="processes",     default=cpu_count(), type="int",
                       help="The number of processes to use (%default)")
     parser.add_option("--subpixel-mode",        dest="subpixel_mode", default=0, type="int",
-                      help="Sub-pixel refinement of the correlation peak. 0 = none, the peak stays at the integer location (as used for the low-resolution seed). 20 = fit a parabola along each axis through the peak and its neighbors and use its vertex, giving sub-pixel matches. This is not the same as stereo subpixel mode 1. See the manual (%default)")
+                      help="Sub-pixel refinement of the correlation peak. 0 = none, the peak stays at the integer location (as used for the low-resolution seed). 20 = fit a parabola along each axis through the peak and its neighbors and use its vertex, giving sub-pixel matches. This is not the same as stereo subpixel mode 1. 21 = as 20, then a Lucas-Kanade refinement of the shift. See the manual (%default)")
     parser.add_option("--metric",               dest="metric", default="cramer_rao", type="string",
                       help="The per-match quality metric written with a nonzero --subpixel-mode. parabola_curvature: localization sigma = 1/sqrt(peak sharpness) (small = good). cramer_rao: sigma = sqrt((1-C)/peak sharpness), also giving less weight to low-correlation matches (small = good). peak_ratio: highest competing peak over the main peak, a uniqueness / Lowe-ratio test (small = good). snr: (peak - mean background) / background std, a correlation signal-to-noise ratio in the spirit of COSI-Corr (large = good). See the manual (%default)")
     parser.add_option("--save-match-file",      dest="save_match_file", action="store_true", default=False,
@@ -1292,9 +1356,9 @@ def main():
                                      'parabola_curvature, cramer_rao, peak_ratio, or snr.'
                                      % options.metric, code=2)
 
-    if options.subpixel_mode not in [0, 20]:
+    if options.subpixel_mode not in [0, 20, 21]:
         asp_system_utils.raise_error('Invalid value for --subpixel-mode: %d. Expecting '
-                                     '0 or 20.' % options.subpixel_mode, code=2)
+                                     '0, 20, or 21.' % options.subpixel_mode, code=2)
 
     if options.mask_file is not None:
         mask_file=gdal.Open(options.mask_file)

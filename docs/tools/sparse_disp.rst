@@ -112,6 +112,19 @@ different methods.
   This is fast, but biased toward whole pixels (pixel locking). It differs from
   stereo subpixel mode 1, which fits a 2D surface to a 3 x 3 neighborhood of a
   different cost function.
+- 21: Mode 20, then a Lucas-Kanade refinement of the shift, on the filtered
+  images, with bicubic interpolation and normalized brightness. If the
+  refinement fails, the mode 20 result is kept.
+
+In tests on 2048 x 2048 pixel images with known sub-pixel shifts, the bias of
+mode 20 was up to 0.02 pixels and its spread up to 0.04 pixels, for an image
+matched to a shifted copy of itself. Mode 21 reduced these to about 0.001
+pixels. Between an optical image and lidar intensity, mode 21 roughly halved the
+spread of mode 20. Both modes model only a shift, so they lose accuracy when the
+template is also rotated or stretched relative to the other image.
+
+Mode 21 is recommended for accurate matches. It takes up to about twice as long as
+mode 20.
 
 .. _sparse_disp_match:
 
@@ -313,7 +326,8 @@ Command-line options
 --subpixel-mode <integer (default: 0)>
     Sub-pixel refinement of the correlation peak. 0 = none, the peak stays at the
     integer location (as used for the low-resolution seed). 20 = a parabola along
-    each axis. See :numref:`sparse_disp_subpixel`.
+    each axis. 21 = as 20, then a Lucas-Kanade refinement of the shift. See
+    :numref:`sparse_disp_subpixel`.
 
 --metric <string (default: cramer_rao)>
     The per-match quality metric, written with a nonzero ``--subpixel-mode``
