@@ -869,17 +869,23 @@ def run_blocks(param):
     # distributed across multiple processors.
 
     (Tfile, Sfile, processes, xgi, ygi, these_ind, template_size, search_range_xy_i,
-     dxy0_i, XYc_i, min_template_sigma, user_nodata, subpixel_mode, metric) = param
+     dxy0_i, XYc_i, min_template_sigma, user_nodata, subpixel_mode, metric,
+     lr_tol) = param
     matcher = fft_matcher(Tfile, Sfile, processes, user_nodata)
 
     KW=matcher.KW
+    # The left-right check searches the template image too, so read more of it
+    lr_pad = 0
+    if lr_tol > 0:
+        lr_pad = int(np.max(search_range_xy_i)/2 + 2*KW + 2)
 
     s_x_bounds=np.c_[XYc_i[:,0]+dxy0_i[:,0]-search_range_xy_i[:,0]-KW-1000,
                      XYc_i[:,0]+dxy0_i[:,0]+search_range_xy_i[:,0]+KW+1000]
     s_y_bounds=np.c_[XYc_i[:,1]+dxy0_i[:,1]-search_range_xy_i[:,1]-KW-1000,
                      XYc_i[:,1]+dxy0_i[:,1]+search_range_xy_i[:,1]+KW+1000]
-    matcher.T_sub.setBounds(xgi-template_size, ygi-template_size, matcher.blocksize+2*template_size,
-                            matcher.blocksize+2*template_size, update=1)
+    matcher.T_sub.setBounds(xgi-template_size-lr_pad, ygi-template_size-lr_pad,
+                            matcher.blocksize+2*template_size+2*lr_pad,
+                            matcher.blocksize+2*template_size+2*lr_pad, update=1)
     matcher.S_sub.setBounds(s_x_bounds[:,0].min(),
                             s_y_bounds[:,0].min(),
                             s_x_bounds[:,1].max()-s_x_bounds[:,0].min(),
@@ -892,6 +898,9 @@ def run_blocks(param):
     count=-1
     T_buffer=im_subset(0, 0, 0, 0, matcher.T_sub, user_nodata, pad_val=matcher.T_sub.noData)
     S_buffer=im_subset(0, 0, 0, 0, matcher.S_sub, user_nodata, pad_val=matcher.S_sub.noData)
+    if lr_tol > 0:
+        RT_buffer=im_subset(0, 0, 0, 0, matcher.S_sub, user_nodata, pad_val=matcher.S_sub.noData)
+        RS_buffer=im_subset(0, 0, 0, 0, matcher.T_sub, user_nodata, pad_val=matcher.T_sub.noData)
 
     for Xc, Yc, search_range_x, search_range_y, dx0, dy0 in \
           zip(XYc_i[:,0], XYc_i[:,1], search_range_xy_i[:,0], search_range_xy_i[:,1], dxy0_i[:,0],dxy0_i[:,1]):
@@ -927,6 +936,36 @@ def run_blocks(param):
         out = run_one_block(template_size, KW, min_template_sigma, Xc, Yc, int(search_range_x),
                             int(search_range_y), dx0, dy0, T_img, S_img, T_buffer.noData,
                             subpixel_mode, metric, t_xr[0]-s_xr[0], t_yr[0]-s_yr[0])
+
+        if lr_tol > 0 and out[0] > 0:
+            # Left-right check. Match the right image content at the found offset
+            # back into the left image over the same search range, and keep the
+            # match only if the two offsets agree within lr_tol pixels. The
+            # reverse match uses the parabola, which is enough for this check.
+            rdx = np.round(out[4])
+            rdy = np.round(out[5])
+            RT_buffer.setBounds(t_xr[0]+rdx, t_yr[0]+rdy, template_size+2.*KW,
+                                template_size+2.*KW, update=1)
+            RT_img = RT_buffer.z[0,:,:]
+            r_xr0 = Xc-(search_range_x/2-1)-KW
+            r_yr0 = Yc-(search_range_y/2-1)-KW
+            RS_buffer.setBounds(r_xr0, r_yr0, search_range_x+2.*KW,
+                                search_range_y+2.*KW, update=1)
+            RS_img = RS_buffer.z[0,:,:]
+            ok = (np.mean(RT_img <= RT_buffer.noData) <= .1 and
+                  np.mean(RS_img <= RS_buffer.noData) <= .25)
+            if ok:
+                rev_mode = 0
+                if subpixel_mode != 0:
+                    rev_mode = 20
+                rev = run_one_block(template_size, KW, None, Xc+rdx, Yc+rdy,
+                                    int(search_range_x), int(search_range_y), -rdx, -rdy,
+                                    RT_img, RS_img, RT_buffer.noData, rev_mode, metric)
+                ok = (rev[0] > 0 and
+                      np.hypot(rev[4] + out[4], rev[5] + out[5]) <= lr_tol)
+            if not ok:
+                # Flag as a failed left-right check, so the caller drops it
+                out = (-4.0,) + tuple(out[1:])
 
         indices.append(these_ind[count])
         c.append(out[0])
@@ -970,6 +1009,7 @@ class fft_matcher(object):
         self.processes = processes
         self.subpixel_mode = 0 # off by default; main sets it from the option
         self.metric = "cramer_rao" # main sets it from the --metric option
+        self.lr_tol = -1.0 # main sets it from --left-right-tol, off if not positive
         self.T_ds   = gdal.Open(Tfile, gdalconst.GA_ReadOnly)
         self.T_band = self.T_ds.GetRasterBand(1)
         self.S_ds   = gdal.Open(Sfile, gdalconst.GA_ReadOnly)
@@ -1036,7 +1076,7 @@ class fft_matcher(object):
             these_ind = np.array(np.nonzero(these)).ravel()
             param = (self.Tfile, self.Sfile, self.processes, xgi.copy(), ygi.copy(), these_ind.copy(),
                      template_size, search_range_xy.copy(), dxy0.copy(), XYc.copy(), min_template_sigma,
-                     self.user_nodata, self.subpixel_mode, self.metric)
+                     self.user_nodata, self.subpixel_mode, self.metric, self.lr_tol)
             TaskParams.append(param)
 
         if self.processes > 1: # Run using multiple processes
@@ -1357,6 +1397,8 @@ def main():
                       help="The number of processes to use (%default)")
     parser.add_option("--subpixel-mode",        dest="subpixel_mode", default=0, type="int",
                       help="Sub-pixel refinement of the correlation peak. 0 = none, the peak stays at the integer location (as used for the low-resolution seed). 20 = fit a parabola along each axis through the peak and its neighbors and use its vertex, giving sub-pixel matches. This is not the same as stereo subpixel mode 1. 21 = as 20, then a Lucas-Kanade refinement of the shift. 22 = as 21, with an affine template. See the manual (%default)")
+    parser.add_option("--left-right-tol",       dest="lr_tol", default=-1.0, type="float",
+                      help="If positive, match each found location in the second image back to the first, and keep the match only if the two offsets agree within this many pixels. See the manual (%default)")
     parser.add_option("--metric",               dest="metric", default="cramer_rao", type="string",
                       help="The per-match quality metric written with a nonzero --subpixel-mode. parabola_curvature: localization sigma = 1/sqrt(peak sharpness) (small = good). cramer_rao: sigma = sqrt((1-C)/peak sharpness), also giving less weight to low-correlation matches (small = good). peak_ratio: highest competing peak over the main peak, a uniqueness / Lowe-ratio test (small = good). snr: (peak - mean background) / background std, a correlation signal-to-noise ratio in the spirit of COSI-Corr (large = good). See the manual (%default)")
     parser.add_option("--save-match-file",      dest="save_match_file", action="store_true", default=False,
@@ -1472,6 +1514,7 @@ def main():
     matcher = fft_matcher(template_file, search_file, options.processes, options.user_nodata)
     matcher.subpixel_mode = options.subpixel_mode
     matcher.metric        = options.metric
+    matcher.lr_tol        = options.lr_tol
 
     # Define the initial search points
     # ??

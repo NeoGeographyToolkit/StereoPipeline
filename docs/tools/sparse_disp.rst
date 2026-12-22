@@ -134,6 +134,13 @@ stayed below 0.001 pixels (same image) and 0.04 pixels (optical vs lidar).
 Mode 22 is recommended for accurate matches. It takes about twice as long as
 mode 20, and only a little longer than mode 21.
 
+The option ``--left-right-tol`` removes false matches. Each found location in
+the second image is matched back to the first, over the same search range, and the
+match is kept only if the two offsets agree within this many pixels. A value of 1
+removed about 2% of the matches between optical and lidar images. That halved the
+share of errors above 1 pixel, and reduced the 99th percentile error from 5.6 to
+1.1 pixels. The check adds 35% to 85% to the run time.
+
 .. _sparse_disp_match:
 
 Match files
@@ -336,6 +343,11 @@ Command-line options
     integer location (as used for the low-resolution seed). 20 = a parabola along
     each axis. 21 = as 20, then a Lucas-Kanade refinement of the shift. 22 = as
     21, with an affine template. See :numref:`sparse_disp_subpixel`.
+
+--left-right-tol <float (default: -1)>
+    If positive, match each found location in the second image back to the first,
+    and keep the match only if the two offsets agree within this many pixels. See
+    :numref:`sparse_disp_subpixel`.
 
 --metric <string (default: cramer_rao)>
     The per-match quality metric, written with a nonzero ``--subpixel-mode``

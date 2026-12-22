@@ -30,6 +30,8 @@ sparse_disp (:numref:`sparse_disp`):
     of an affine template, respectively. Modes 20, 21, and 22 give progressively
     more accurate matches, for progressively more run time. Mode 22 is the most
     accurate when the images differ by a slight rotation or scale.
+  * Added the option ``--left-right-tol`` to remove false matches, by matching
+    back from the second image to the first.
 
 RELEASE 3.8.0, December 19, 2026
 --------------------------------
