@@ -186,7 +186,6 @@ If we do not see any obvious problems we can go ahead and run the
 ``camera_solve`` tool::
 
     camera_solve out/ AS15-M-0114_MED.tif AS15-M-0115_MED.tif \
-      --theia-overrides '--matching_strategy=CASCADE_HASHING' \
       --datum D_MOON --calib-file metric_model.tsai
 
 The reconstruction can be visualized as::
@@ -241,7 +240,6 @@ Solving for cameras when using GCP::
     camera_solve out_gcp/                                     \
       AS15-M-0114_MED.tif AS15-M-0115_MED.tif                 \
       --datum D_MOON --calib-file metric_model.tsai           \
-      --theia-overrides '--matching_strategy=CASCADE_HASHING' \
       --gcp-file ground_control_points.gcp
 
 Examine the lines ending in ``# GCP`` in the file::
@@ -425,7 +423,6 @@ Commands using these options may look like this::
       2009_11_05_02947.JPG 2009_11_05_02948.JPG               \
       2009_11_05_02949.JPG 2009_11_05_02950.JPG               \
       2009_11_05_01381.JPG 2009_11_05_01382.JPG               \
-      --theia-overrides '--matching_strategy=CASCADE_HASHING' \
       --datum WGS84 --calib-file icebridge_model.tsai         \
       --bundle-adjust-params                                  \
         '--no-datum 
