@@ -20,6 +20,9 @@ parallel_stereo (:numref:`parallel_stereo`):
   * The correlation prefilter (``--prefilter-mode`` 1 and 2) uses only valid
     pixels. This reduces artifacts near no-data, such as at the edges of
     mapprojected images (:numref:`stereodefault`).
+  * Fail if an output prefix is reused with a different alignment method or
+    session. Before, the cached aligned images, masks, and matches from the
+    earlier run were used silently.
 
 sparse_disp (:numref:`sparse_disp`):
   * Renamed subpixel mode 1 to 20, to be distinct from stereo subpixel mode 1.
