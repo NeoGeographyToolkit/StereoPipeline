@@ -23,6 +23,9 @@ parallel_stereo (:numref:`parallel_stereo`):
   * Fail if an output prefix is reused with a different alignment method or
     session. Before, the cached aligned images, masks, and matches from the
     earlier run were used silently.
+  * Recompute the image statistics for a multi-band image on each run, as
+    ``--band`` may have changed. Before, the statistics of the earlier band were
+    reused, so the image normalization was wrong.
 
 sparse_disp (:numref:`sparse_disp`):
   * Renamed subpixel mode 1 to 20, to be distinct from stereo subpixel mode 1.

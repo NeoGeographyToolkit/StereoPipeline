@@ -380,8 +380,10 @@ gather_stats(vw::ImageViewRef<vw::PixelMask<float>> image,
     }
   }
 
-  // Check if this stats file was computed after any image modifications.
-  if ((use_cache && asp::first_is_newer(stats_file, image_path)) ||
+  // Check if this stats file was computed after any image modifications. For a
+  // multi-band image the band in use may have changed, so do not reuse it.
+  bool multi_band = (use_cache && vw::get_num_channels(image_path) > 1);
+  if ((use_cache && !multi_band && asp::first_is_newer(stats_file, image_path)) ||
       (force_reuse_cache && fs::exists(stats_file))) {
     vw_out() << "\tReading statistics from file " + stats_file << "\n";
     Vector<float32> stats;
