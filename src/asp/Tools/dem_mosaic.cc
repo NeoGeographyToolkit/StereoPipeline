@@ -957,40 +957,29 @@ void loadDemBdBoxes(asp::DemMosaicOptions const& opt,
 
     dem_pixel_bboxes.push_back(pixel_box);
 
-    bool has_lonat
+    bool has_lonlat
       = (georef.proj4_str().find("+proj=longlat") != std::string::npos ||
          mosaic_georef.proj4_str().find("+proj=longlat") != std::string::npos);
 
     // Compute bounding box of this DEM. The simple case is when all DEMs have
-    // the same projection, and it is not longlat, as then we need to worry about
-    // a 360 degree shift.
-    if ((!has_lonat) && mosaic_georef.get_wkt() == georef.get_wkt()) {
+    // the same projection, and it is not longlat, so there is no 360-degree
+    // shift to handle.
+    if (!has_lonlat && mosaic_georef.get_wkt() == georef.get_wkt()) {
       vw::BBox2 proj_box = georef.pixel_to_point_bbox(vw::bounding_box(img));
       mosaic_bbox.grow(proj_box);
       dem_proj_bboxes.push_back(proj_box);
     } else {
-      // Compute the bounding box of the current image in projected
-      // coordinates of the mosaic. There is always a worry that the
-      // lonlat of the mosaic so far and of the current DEM will be
-      // offset by 360 degrees. Try to deal with that.
-      vw::BBox2 proj_box;
+      // Find the box of this DEM in mosaic projected coordinates. The
+      // GeoTransform uses the mosaic pixel box so far to pick the 360-degree
+      // longitude branch. The first DEM uses its own pixel box.
       vw::BBox2 imgbox = bounding_box(img);
-      vw::BBox2 mosaic_pixel_box;
-
-      // Get the bbox of current mosaic in pixels.
-      if (dem_iter == 0) {
-        // TODO: Not robust. How to estimate the pixel extent of the
-        // first DEM in the mosaic? Taking into account that
-        // the first DEM lonlat box and the mosaic lonlat box
-        // may be offset by 360 degrees?
-        mosaic_pixel_box = imgbox;
-      } else {
+      vw::BBox2 mosaic_pixel_box = imgbox;
+      if (dem_iter > 0)
         mosaic_pixel_box = mosaic_georef.point_to_pixel_bbox(mosaic_bbox);
-      }
 
       vw::GeoTransform geotrans(georef, mosaic_georef,
                                 imgbox, mosaic_pixel_box);
-      proj_box = geotrans.pixel_to_point_bbox(imgbox);
+      vw::BBox2 proj_box = geotrans.pixel_to_point_bbox(imgbox);
 
       mosaic_bbox.grow(proj_box);
       dem_proj_bboxes.push_back(proj_box);
