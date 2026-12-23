@@ -1172,6 +1172,7 @@ def run_blocks(param):
     # template windows, and once over the region holding all the search windows
     T_tile = None
     S_tile = None
+    RS_tile = None
     if similarity == "hopc" and len(XYc_i) > 0:
         rdx = np.round(dxy0_i[:, 0])
         rdy = np.round(dxy0_i[:, 1])
@@ -1187,6 +1188,15 @@ def run_blocks(param):
         if PhaseFieldTile.fits(*tb) and PhaseFieldTile.fits(*sb):
             T_tile = PhaseFieldTile(matcher.T_sub, user_nodata, *tb)
             S_tile = PhaseFieldTile(matcher.S_sub, user_nodata, *sb)
+        # The left-right check matches templates cut from the search region (within
+        # the margin of S_tile) to search windows centered at the template points
+        if lr_tol > 0 and T_tile is not None:
+            rb = (np.min(XYc_i[:, 0] - (search_range_xy_i[:, 0]/2-1) - KW),
+                  np.min(XYc_i[:, 1] - (search_range_xy_i[:, 1]/2-1) - KW),
+                  np.max(XYc_i[:, 0] + search_range_xy_i[:, 0]/2 + KW) + 1,
+                  np.max(XYc_i[:, 1] + search_range_xy_i[:, 1]/2 + KW) + 1)
+            if PhaseFieldTile.fits(*rb):
+                RS_tile = PhaseFieldTile(matcher.T_sub, user_nodata, *rb)
 
     for Xc, Yc, search_range_x, search_range_y, dx0, dy0 in \
           zip(XYc_i[:,0], XYc_i[:,1], search_range_xy_i[:,0], search_range_xy_i[:,1], dxy0_i[:,0],dxy0_i[:,1]):
@@ -1249,10 +1259,16 @@ def run_blocks(param):
                 rev_mode = 0
                 if subpixel_mode != 0:
                     rev_mode = 20
+                rev_fields = None
+                if RS_tile is not None:
+                    rev_fields = (S_tile.window(t_xr[0]+rdx, t_yr[0]+rdy,
+                                                RT_img.shape[1], RT_img.shape[0]),
+                                  RS_tile.window(r_xr0, r_yr0,
+                                                 RS_img.shape[1], RS_img.shape[0]))
                 rev = run_one_block(template_size, KW, None, Xc+rdx, Yc+rdy,
                                     int(search_range_x), int(search_range_y), -rdx, -rdy,
                                     RT_img, RS_img, RT_buffer.noData, rev_mode, metric,
-                                    similarity=similarity)
+                                    similarity=similarity, hopc_fields=rev_fields)
                 ok = (rev[0] > 0 and
                       np.hypot(rev[4] + out[4], rev[5] + out[5]) <= lr_tol)
             if not ok:

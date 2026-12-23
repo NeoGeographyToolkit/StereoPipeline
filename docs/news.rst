@@ -18,21 +18,18 @@ parallel_bundle_adjust (:numref:`parallel_bundle_adjust`):
 
 parallel_stereo (:numref:`parallel_stereo`):
   * The correlation prefilter (``--prefilter-mode`` 1 and 2) uses only valid
-    pixels. Before, the no-data and masked regions were filled with the mean
-    value before filtering, which made false edges at their boundary. This
-    reduces artifacts near no-data, such as at the edges of mapprojected images
-    (:numref:`stereodefault`).
+    pixels. This reduces artifacts near no-data, such as at the edges of
+    mapprojected images (:numref:`stereodefault`).
 
 sparse_disp (:numref:`sparse_disp`):
-  * Renamed subpixel mode 1 to 20, as it is distinct from stereo subpixel mode 1.
-  * Added subpixel modes 21 and 22, a Lucas-Kanade refinement of the shift, and
-    of an affine template, respectively. Modes 20, 21, and 22 give progressively
-    more accurate matches, with increasing runtime
+  * Renamed subpixel mode 1 to 20, to be distinct from stereo subpixel mode 1.
+  * Added subpixel modes 21 and 22, a Lucas-Kanade refinement of the shift and
+    of an affine template. Each is more accurate and slower than the one before
     (:numref:`sparse_disp_subpixel`).
-  * Added the option ``--left-right-tol`` to remove false matches, by matching
-    back from the second image to the first.
-  * Added the option ``--cost-mode hopc`` (or 5), to match images from
-    different sensors, such as an optical image and a lidar DSM
+  * Added ``--left-right-tol``, to remove false matches by matching back from
+    the second image to the first.
+  * Added ``--cost-mode hopc`` (or the value 5), to match images from different
+    sensors, such as an optical image and a lidar DSM
     (:numref:`sparse_disp_cost_mode`).
 
 RELEASE 3.8.0, December 19, 2026

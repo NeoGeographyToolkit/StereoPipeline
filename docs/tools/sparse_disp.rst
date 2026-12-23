@@ -146,71 +146,79 @@ share of errors above 1 pixel, and reduced the 99th percentile error from 5.6 to
 Cost mode
 ^^^^^^^^^
 
-The option ``--cost-mode`` sets how a template is compared with the second
-image. It accepts a number or a name. The numbers agree with the stereo
-``--cost-mode`` (:numref:`stereodefault`).
+The option ``--cost-mode`` sets how a template (a small patch) in the first
+image is compared with patches in the second image. It takes a numerical value
+or a name. The values agree with the stereo ``--cost-mode``
+(:numref:`stereodefault`).
 
 - 2 or ``ncc`` (default): normalized cross-correlation (NCC) of the Laplacian of
   Gaussian filtered images.
 - 5 or ``hopc``: the histogram of orientated phase congruency (HOPC) of
   :cite:`ye2017hopc`, for images from different sensors.
 
-NCC fails when the two images have unrelated brightness, as for an optical image
-and a lidar DSM, or images with a strong non-linear radiometric difference.
+NCC fails when the two images have unrelated brightness, such as an optical
+image and a lidar DSM.
 
-With HOPC, per pixel, an edge strength that does not depend on brightness or
-contrast is found with the phase congruency of :cite:`kovesi1999phase`, along
-with its orientation. These are summarized by orientation histograms over small
-blocks, and the NCC of these descriptors is the similarity. Edges are compared
-rather than intensities, so the two images only need to share structure, such
-as streets and building outlines.
+HOPC compares edges rather than intensities, so the two images need only share
+structure, such as streets and building outlines. For each pixel, it finds the
+edge strength and orientation with the phase congruency of
+:cite:`kovesi1999phase`, which does not depend on brightness or contrast. These
+are summarized as orientation histograms over small blocks, and the similarity
+is the NCC of these descriptors.
 
 Example::
 
-    sparse_disp left.tif right.tif run/run \
-      --cost-mode hopc --template 100      \
-      --xsearch 140 --ysearch 140          \
-      --coarse 50 --fine 50                \
-      --subpixel-mode 20 --save-match-file
+    sparse_disp left.tif right.tif    \
+      run/run                         \
+      --cost-mode hopc --template 100 \
+      --xsearch 140 --ysearch 140     \
+      --coarse 50 --fine 50           \
+      --subpixel-mode 20              \
+      --left-right-tol 1              \
+      --save-match-file
 
-With HOPC the full search range is searched at full resolution, so it should be
+The option ``--left-right-tol`` removes false matches by matching back from the
+second image to the first (:numref:`sparse_disp_subpixel`). In the test below,
+it raised the share of correct HOPC matches from 61% to 68% against the DSM,
+and from 46% to 54% against the hillshade, and added about 65% to the run time.
+It can be omitted for speed, if the matches are used by a tool that is robust to
+outliers, such as bundle adjustment (:numref:`how_ba_works`).
+
+HOPC searches the full range at full resolution, so the search range should be
 small. A template of 100 pixels is recommended. Only subpixel modes 0 and 20 are
-supported, as modes 21 and 22 refine on intensities.
+supported. Modes 21 and 22 count on the two images having similar intensities,
+which is not the case where HOPC is needed.
 
-HOPC was first tested on a 600 x 600 pixel NAIP image matched to a copy of
-itself shifted by (3.3, -2.6) pixels, with 64 pixel templates. With only the
-shift, NCC was correct (within 1 pixel) for 91% of the points and HOPC for 100%.
-When the copy was also given a smooth illumination field, a tone curve that
-inverts brightness over part of its range, and noise, NCC was correct for 8% of
-the points and HOPC for 98%, with a median error below 0.05 pixels.
+HOPC was tested by matching a PlanetScope NIR image, mapprojected at 3 m, to
+three lidar products on the same grid, over 4.5 km of urban area. The table
+gives the fraction of matches within 1 pixel of the true location, which was
+found by dense correlation of the image with the lidar intensity.
 
-It was also tested with a PlanetScope NIR image mapprojected at 3 m, matched to
-lidar products on the same grid, over 4.5 km of urban area, with 100 pixel
-templates. A dense correlation of the image against the lidar intensity was the
-reference. A match was considered correct when within 1 pixel of it.
+======================  =======  =======
+Lidar product           NCC      HOPC
+======================  =======  =======
+Intensity               100%     98%
+DSM                     30%      61%
+DSM hillshade           0%       46%
+======================  =======  =======
 
-======================  ============  =============
-Second image            NCC correct   HOPC correct
-======================  ============  =============
-Lidar intensity         100%          98%
-Lidar DSM               30%           61%
-DSM hillshade           0%            46%
-======================  ============  =============
+HOPC helps when the images are from different modalities. When they look alike,
+NCC is preferred, as it was twice as precise and 12 times faster. HOPC fails in
+featureless areas, so outliers must still be filtered.
 
-So HOPC helps when the images are from different modalities. When they look
-alike, NCC is preferred: it was about twice as precise (normalized median
-absolute deviation of 0.13 vs 0.23 pixels) and 12 times faster. HOPC needs edges,
-so it fails in featureless areas, and many wrong matches remain against a DSM.
-Filtering of outliers is still needed (see also ``--left-right-tol``).
+.. _sparse_disp_outputs:
+
+Saving the matches
+~~~~~~~~~~~~~~~~~~
+
+The invocations above save the correspondences as interest point matches. These
+can be written in several formats. Each matched pair carries a localization
+uncertainty (:numref:`sparse_disp_uncertainty`).
 
 .. _sparse_disp_match:
 
 Match files
 ^^^^^^^^^^^
-
-The above invocation saves the produced correspondences as interest point
-matches, in several formats. Each matched pair carries a localization uncertainty
-(:numref:`sparse_disp_uncertainty`).
 
 The option ``--save-match-file`` writes the matches to an ASP ``.match`` file, in
 full-resolution left and right pixel coordinates. The file name is formed
