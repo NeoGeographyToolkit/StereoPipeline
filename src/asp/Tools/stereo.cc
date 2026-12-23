@@ -1223,6 +1223,11 @@ void validateStereoOptions(ASPGlobalOptions const& opt) {
               << "The option --proj-win can only be used with mapprojected images. "
               << "Provide an input DEM.\n");
 
+  // Local epipolar alignment is for raw images
+  if (stereo_settings().alignment_method == "local_epipolar" && dem_provided)
+    vw_throw(ArgumentErr() << "Cannot use --alignment-method local_epipolar "
+             << "with mapprojected images.\n");
+
   // No alignment must be set for map-projected images.
   if (stereo_settings().alignment_method != "none" && dem_provided) {
       stereo_settings().alignment_method  = "none";
