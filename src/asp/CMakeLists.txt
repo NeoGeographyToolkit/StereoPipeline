@@ -23,7 +23,6 @@ endif()
 if (CORE_ASP_ONLY)
   message(STATUS "Building core ASP only.")
   set(USE_ISIS OFF)
-  set(USE_OPENEXR OFF)
 endif()
 
 # Where to search for dependencies
@@ -221,14 +220,6 @@ find_external_library(GDAL    ${ASP_DEPS_DIR} "" "gdal"      REQUIRED)
 # Link PROJ directly so it can find proj.db
 find_external_library(PROJ    ${ASP_DEPS_DIR} "" "proj"      REQUIRED)
 
-if (USE_OPENEXR)
-  set(ILMBASE_LIB_NAMES Half Iex Imath IlmThread)
-  find_external_library(ILMBASE ${ASP_DEPS_DIR} "" "${ILMBASE_LIB_NAMES}" REQUIRED)
-  find_external_library(OPENEXR ${ASP_DEPS_DIR} "OpenEXR" "IlmImf;IlmThread" REQUIRED)
-else()
-  message(STATUS "OpenEXR will not be used.")
-endif()
-
 find_external_library(XERCESC ${ASP_DEPS_DIR} "" "xerces-c" REQUIRED)
 find_external_library(PROTOBUF ${ASP_DEPS_DIR} "" "protobuf" REQUIRED)
 
@@ -325,9 +316,6 @@ set(ASP_3RD_PARTY_LIBS ${Z_LIBRARIES} ${OPENCV_LIBRARIES}
     ${PNG_LIBRARIES} ${FLANN_LIBRARIES} ${LZ4_LIBRARIES}
     ${ASP_QT_CORE_LIB} ${PROTOBUF_LIBRARIES} 
     ${QWT_LIBRARIES} ${TBB_LIBRARIES})
-if (USE_OPENEXR)
-  list(APPEND ASP_3RD_PARTY_LIBS ${OPENEXR_LIBRARIES} ${ILMBASE_LIBRARIES})
-endif()
 
 if (USE_ISIS)
   list(APPEND ASP_3RD_PARTY_LIBS ${ARMADILLO_LIBRARIES} ${EMBREE_LIBRARIES}

@@ -35,6 +35,11 @@ sparse_disp (:numref:`sparse_disp`):
     sensors, such as an optical image and a lidar DSM
     (:numref:`sparse_disp_cost_mode`).
 
+Misc:
+  * Removed the remaining OpenEXR support. The left and right alignment
+    matrices are read only from the plain text files ``*-align-L.txt`` and
+    ``*-align-R.txt`` (:numref:`outputfiles`).
+
 RELEASE 3.8.0, December 19, 2026
 --------------------------------
 

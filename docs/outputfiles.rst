@@ -80,9 +80,6 @@ Files created in preprocessing
     ``alignment-method`` is not ``none`` or ``epipolar``
     (:numref:`stereodefault`).
 
-    The older .exr format for these is still supported on reading but will be
-    removed in the future.
-
 \*bathy_mask\*.tif - data related to water-land masks, for stereo with
     shallow water (:numref:`bathy_intro`).
 

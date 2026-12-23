@@ -28,10 +28,6 @@ namespace asp {
   std::string leftAlignFile(std::string const& out_prefix);
   std::string rightAlignFile(std::string const& out_prefix);
 
-  // These are kept for backward compatibility and will be removed
-  // in the future.
-  std::string leftAlignExrFile(std::string const& out_prefix);
-  std::string rightAlignExrFile(std::string const& out_prefix);
  
  // Read the left or right alignment matrix from the file  
  vw::Matrix<double> alignmentMatrix(std::string const& out_prefix,

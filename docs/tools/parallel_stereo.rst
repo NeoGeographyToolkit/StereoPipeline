@@ -378,10 +378,10 @@ Command-line options
     run combine the results from subdirectories into ``.tif`` files with the
     given output prefix, and delete the subdirectories. If set to ``essential``,
     keep only ``PC.tif`` and the files needed to recreate it (those ending with
-    ``L.txt``, ``R.txt``, ``.exr``, ``-L.tif``, ``-F.tif``). If set to
+    ``L.txt``, ``R.txt``, ``-L.tif``, ``-F.tif``). If set to
     ``unchanged``, keep the run directory as it is. For fine-grained control,
     specify a quoted list of suffixes of files to keep, such as 
-    ``"L.txt R.txt .exr .match -L.tif -PC.tif"``.
+    ``"L.txt R.txt .match -L.tif -PC.tif"``.
 
 --skip-tile-logs
     Do not write the log and resource usage files for each tile

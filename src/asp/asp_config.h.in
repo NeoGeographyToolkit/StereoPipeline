@@ -189,9 +189,6 @@
 /* Define to 1 if the HSVMERGE app is available. */
 //#cmakedefine ASP_HAVE_PKG_HSVMERGE
 
-/* Define to 1 if the ILMBASE package is available. */
-#cmakedefine ASP_HAVE_PKG_ILMBASE 1
-
 /* Define to 1 if the IMAGE_CALC app is available. */
 //#cmakedefine ASP_HAVE_PKG_IMAGE_CALC
 
