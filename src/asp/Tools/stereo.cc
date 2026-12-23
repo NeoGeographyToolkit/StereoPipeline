@@ -113,6 +113,27 @@ void saveRunInfo(ASPGlobalOptions const& opt,
                  std::string const& input_dem) {
 
   std::string info_file = opt.out_prefix + "-info.txt";
+
+  // A rerun with this prefix reuses the cached L.tif, R.tif, masks, and
+  // matches, which depend on the alignment method and session.
+  if (fs::exists(info_file) && fs::exists(opt.out_prefix + "-L.tif")) {
+    std::map<std::string, std::vector<std::string>> vals;
+    asp::parseKeysVals(info_file, vals);
+    std::vector<std::pair<std::string, std::string>> keys
+      = {{"alignment_method:", stereo_settings().alignment_method},
+         {"stereo_session:", opt.stereo_session}};
+    for (auto const& key: keys) {
+      auto it = vals.find(key.first);
+      if (it == vals.end() || it->second.empty() || it->second[0] == key.second)
+        continue;
+      vw_throw(ArgumentErr() << "The output prefix '" << opt.out_prefix
+               << "' has an old run with " << key.first << " "
+               << it->second[0] << ", but the current run has " << key.second
+               << ". Cached results would be reused incorrectly. "
+               << "Use a new output prefix.\n");
+    }
+  }
+
   std::ofstream ostr(info_file.c_str());
   if (!ostr.good())
     vw_throw(ArgumentErr() << "Failed to open: " << info_file << "\n");
