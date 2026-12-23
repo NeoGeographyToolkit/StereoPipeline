@@ -394,7 +394,6 @@ int main(int argc, char *argv[]) {
         }
         
         // The input texture is usually between 0 and 1.
-        // TODO(oalexan1): What is the max color?
         double t = 255.0 * texture(col, row);
         if (t <= 0.0) t = 1.0;  // Ensure a positive value for the color
 
