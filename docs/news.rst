@@ -28,6 +28,9 @@ parallel_stereo (:numref:`parallel_stereo`):
     reused, so the image normalization was wrong.
   * Fail with ``--alignment-method local_epipolar`` and mapprojected images,
     rather than switching to no alignment.
+  * With ``--propagate-errors`` and DG images mapprojected with DG cameras, use
+    the satellite covariances when no horizontal stddev is set, as for raw DG
+    images (:numref:`error_propagation`).
 
 sparse_disp (:numref:`sparse_disp`):
   * Renamed subpixel mode 1 to 20, to be distinct from stereo subpixel mode 1.

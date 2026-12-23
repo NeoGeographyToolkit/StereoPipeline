@@ -83,7 +83,7 @@ namespace asp {
 // Some sanity checks and printing of horizontal stddevs
 void horizontalStdDevCheck(vw::Vector<double> const& stddevs, std::string const& session) {
   
-  bool isDg = (session == "dg" || session == "dgmaprpc");
+  bool isDg = (session == "dg" || session == "dgmaprpc" || session == "dgmapdg");
   
   // See how many stddevs are positive. Throw an error if some are negative.
   int numTotal = stddevs.size();
