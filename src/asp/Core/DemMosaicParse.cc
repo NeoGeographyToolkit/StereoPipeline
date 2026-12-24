@@ -212,6 +212,9 @@ void handleDemMosaicArgs(int argc, char *argv[], asp::DemMosaicOptions& opt) {
   if (opt.num_threads == 0)
     vw::vw_throw(vw::ArgumentErr() << "The number of threads must be set and positive.\n"
                            << usage << general_options);
+  if (vm.count("tr") != 0 && opt.tr <= 0.0)
+    vw::vw_throw(vw::ArgumentErr() << "The value of --tr must be positive.\n"
+                           << usage << general_options);
   if (opt.erode_len < 0)
     vw::vw_throw(vw::ArgumentErr() << "The erode length must not be negative.\n"
                            << usage << general_options);
@@ -227,7 +230,7 @@ void handleDemMosaicArgs(int argc, char *argv[], asp::DemMosaicOptions& opt) {
   if (opt.fill_power < 0.0)
     vw::vw_throw(vw::ArgumentErr() << "The fill factor must be non-negative.\n"
                            << usage << general_options);
-    if (opt.fill_percent <= 0.0 || opt.fill_percent > 100.0)
+  if (opt.fill_percent <= 0.0 || opt.fill_percent > 100.0)
     vw::vw_throw(vw::ArgumentErr() << "The fill percent must be in the range (0, 100].\n"
                            << usage << general_options);
   if (opt.fill_num_passes < 0)
