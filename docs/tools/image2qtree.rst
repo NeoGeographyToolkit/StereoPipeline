@@ -7,6 +7,12 @@ image2qtree
 with geographical metadata for viewing in Google Earth. See 
 :numref:`google_earth_overlays` for usage examples.
 
+The output tiles are 8-bit. Integer images are scaled from the full range of
+their type to [0, 255], so an 8-bit image is kept as is. Floating-point images
+are normalized to [0, 255], unless ``--pixel-scale`` or ``--pixel-offset`` is
+set, when their values are used as they are. Nodata pixels, and pixels with a
+zero alpha value, are transparent.
+
 Command-line options for image2qtree:
 
 -o, --output-name <directory-name>
@@ -19,14 +25,15 @@ Command-line options for image2qtree:
     Radius to use with ``--force-datum SPHERE``.
 
 --pixel-scale <factor (default: 1)>
-    Scale factor to apply to pixels.
+    Scale factor to apply to pixels, after the conversion described above.
 
 --pixel-offset <offset (default: 0)>
-    Offset to apply to pixels.
+    Offset to apply to pixels, after the scale factor.
 
 --normalize
     Normalize input images so that their full dynamic range falls
-    in between [0,255].
+    in between [0,255]. This is the default for floating-point images,
+    unless ``--pixel-scale`` or ``--pixel-offset`` is set.
 
 --nodata <float>
     Set the input nodata value, so that it will be transparent in the
@@ -47,6 +54,9 @@ Command-line options for image2qtree:
 
 --png-compression <integer>
     PNG compression level (0 to 9).
+
+--tile-size <integer (default: 256)>
+    The size of the output tiles, in pixels.
 
 --max-lod-pixels <integer (default: 1024)>
     Max level of detail in pixels, or -1 for none (KML only).
