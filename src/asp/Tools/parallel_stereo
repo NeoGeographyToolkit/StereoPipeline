@@ -975,6 +975,18 @@ if __name__ == '__main__':
         # The DEM is made once in the master, not per spawned tile.
         asp_cmd_utils.wipe_option(parallel_args, '--point2dem-options', 1)
 
+        # Blending and refinement with padded tiles need the per-tile
+        # correlation outputs, which the cleanup of a finished run removes, when
+        # it also turns the D.tif VRT into a regular file. Fail before changing
+        # anything, as a failed restart would further damage the run.
+        disp_file = out_prefix + '-D.tif'
+        if using_padded_tiles and opt.entry_point in [Step.blend, Step.rfne] and \
+           os.path.exists(disp_file) and not isVrt(disp_file):
+            raise Exception('Cannot restart at step ' + str(opt.entry_point) + \
+                            ', as the per-tile files it needs were removed when ' + \
+                            'the previous run finished. Restart at the ' + \
+                            'correlation step (--entry-point 1) instead.')
+
         # Preprocessing
         step = Step.pprc
         if (opt.entry_point <= step):

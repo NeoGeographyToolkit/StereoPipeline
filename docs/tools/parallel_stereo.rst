@@ -257,6 +257,10 @@ Step 6 (Cleanup)
     ``--entry-point 6``. This removes the subdirectories listed in
     ``<output-prefix>-dirList.txt``.
 
+    After this step, a run that needs blending cannot be restarted at step 2
+    or 3, as the per-tile files these use are gone. Restart it at step 1, or
+    at step 4 or later.
+
 This is followed usually by DEM creation with :ref:`point2dem`, which is not
 part of this program.
 
