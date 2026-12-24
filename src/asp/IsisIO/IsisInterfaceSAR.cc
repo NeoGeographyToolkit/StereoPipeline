@@ -20,7 +20,6 @@
 #include <vw/Core/Exception.h>
 
 #include <asp/IsisIO/IsisInterfaceSAR.h>
-#include <vw/Cartography/PointImageManipulation.h>
 
 // ISIS 
 #include <Camera.h>
@@ -32,9 +31,7 @@
 #include <iTime.h>
 #include <Target.h>
 #include <SurfacePoint.h>
-#include <Latitude.h>
-#include <Longitude.h>
-#include <Angle.h>
+#include <Displacement.h>
 
 #include <algorithm>
 #include <vector>
@@ -61,16 +58,11 @@ IsisInterfaceSAR::IsisInterfaceSAR(std::string const& filename):
 
 Vector2 IsisInterfaceSAR::point_to_pixel(Vector3 const& point) const {
 
-  // TODO(oalexan1): It looks that the code below assumes the datum to be spherical.
-  Vector3 lon_lat_radius = vw::xyz_to_lon_lat_radius_estimate(point); // TODO: INACCURATE!!!
-  if (lon_lat_radius[0] < 0)
-    lon_lat_radius[0] += 360.0;
-
-  // Project into the camera. The ground was set to be the ellipsoid in the constructor.
-  if (!m_groundmap->SetGround
-      (Isis::SurfacePoint(Isis::Latitude (lon_lat_radius[1], Isis::Angle::Degrees),
-                          Isis::Longitude(lon_lat_radius[0], Isis::Angle::Degrees),
-                          Isis::Distance (lon_lat_radius[2], Isis::Distance::Meters))))
+  // Project into the camera. The body-fixed point is passed to ISIS as is.
+  Isis::SurfacePoint sp(Isis::Displacement(point[0], Isis::Displacement::Meters),
+                        Isis::Displacement(point[1], Isis::Displacement::Meters),
+                        Isis::Displacement(point[2], Isis::Displacement::Meters));
+  if (!m_groundmap->SetGround(sp))
     vw_throw(vw::PixelToRayErr() << "Failed in SetGround().");
       
   m_distortmap->SetUndistortedFocalPlane(m_groundmap->FocalPlaneX(), m_groundmap->FocalPlaneY());
@@ -79,7 +71,6 @@ Vector2 IsisInterfaceSAR::point_to_pixel(Vector3 const& point) const {
   return Vector2(m_camera->Sample() - 1.0, m_camera->Line() - 1.0);
 }
 
-// TODO(oalexan1): There should be a better way of doing this
 Vector3 IsisInterfaceSAR::pixel_to_vector(Vector2 const& pix) const {
 
   // Find the camera center
@@ -88,9 +79,10 @@ Vector3 IsisInterfaceSAR::pixel_to_vector(Vector2 const& pix) const {
   // Find the intersection with the ground. The ground is defined
   // in the constructor to be the ellipsoid. The camera center also
   // sets the image pixel, so the intersection with ground is computed
-  // already, need to just fetch it.
-  Vector3 llh(m_camera->UniversalLongitude(), m_camera->UniversalLatitude(), 0.0);
-  Vector3 ground_pt = m_datum.geodetic_to_cartesian(llh);
+  // already. Fetch it in body-fixed coordinates, so no datum is needed.
+  Vector3 ground_pt;
+  m_camera->Coordinate(&ground_pt[0]);
+  ground_pt *= 1000.0; // km to meters
 
   // The desired vector is the normalized direction from the camera
   // center to the ground
