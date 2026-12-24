@@ -200,11 +200,13 @@ namespace asp {
       asp::parseCamTypes(this->name(), native_type, mapproj_type);
     }
 
-    // If the mapprojection camera is of another known type, loading it natively
-    // fails with spurious errors, so go straight to a session of that type.
+    // If the mapprojection camera is of another type, a native load fails with
+    // spurious errors, so go straight to a session of that type. Except that an
+    // isis cube that gained a CSM state after mapprojection loads only as csm.
     bool same_type = (cam_type == native_type ||
                       (cam_type == "pinhole" && native_type == "nadirpinhole") ||
-                      (cam_type == "nadirpinhole" && native_type == "pinhole"));
+                      (cam_type == "nadirpinhole" && native_type == "pinhole") ||
+                      (cam_type == "isis" && native_type == "csm"));
     bool try_native = (cam_type == "rpc" || cam_type.empty() ||
                        cam_type.find("map") != std::string::npos || same_type);
 
@@ -231,6 +233,8 @@ namespace asp {
                              out_prefix));
         map_proj_cam = session->load_camera_model(image_file, cam_file,
                                                   adj_prefix, zero_pixel_offset);
+        if (!session->supports_multi_threading())
+          m_mapproj_cams_single_threaded = true;
       } catch (std::exception const& e) {
         vw_throw(ArgumentErr() << "Failed to load the camera model from " << cam_file
                 << " for image: " << image_file << ".\n"

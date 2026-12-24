@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2025, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -75,7 +75,7 @@ public:
   virtual bool isMapProjected() const { return false; }
   virtual bool have_datum() const;
   virtual bool supports_multi_threading () const {
-    return true;
+    return !m_mapproj_cams_single_threaded;
   }
 
   /// Helper function that retrieves both cameras.
@@ -194,6 +194,10 @@ protected: // Variables
   /// Storage for the camera models used to map project the input images.
   /// - Not used in non map-projected sessions.
   vw::CamPtr m_left_map_proj_model, m_right_map_proj_model;
+
+  // If a camera used in mapprojection was loaded with a session of another
+  // type that does not support multi-threading, such as ISIS.
+  bool m_mapproj_cams_single_threaded = false;
 
 protected:
 
