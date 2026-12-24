@@ -115,13 +115,16 @@ void saveRunInfo(ASPGlobalOptions const& opt,
   std::string info_file = opt.out_prefix + "-info.txt";
 
   // A rerun with this prefix reuses the cached L.tif, R.tif, masks, and
-  // matches, which depend on the alignment method and session.
+  // matches, which depend on the alignment method, session, and on skipping
+  // the image normalization (then L.tif and R.tif are links to the inputs).
   if (fs::exists(info_file) && fs::exists(opt.out_prefix + "-L.tif")) {
     std::map<std::string, std::vector<std::string>> vals;
     asp::parseKeysVals(info_file, vals);
+    std::string skip_norm = stereo_settings().skip_image_normalization ? "1" : "0";
     std::vector<std::pair<std::string, std::string>> keys
       = {{"alignment_method:", stereo_settings().alignment_method},
-         {"stereo_session:", opt.stereo_session}};
+         {"stereo_session:", opt.stereo_session},
+         {"skip_image_normalization:", skip_norm}};
     for (auto const& key: keys) {
       auto it = vals.find(key.first);
       if (it == vals.end() || it->second.empty() || it->second[0] == key.second)
@@ -161,6 +164,10 @@ void saveRunInfo(ASPGlobalOptions const& opt,
 
   // Print the stereo session
   ostr << "stereo_session: " << opt.stereo_session << "\n";
+
+  // Print if the image normalization is skipped
+  ostr << "skip_image_normalization: "
+       << (stereo_settings().skip_image_normalization ? 1 : 0) << "\n";
 
   // Print proj-win if set, otherwise print left/right crop windows
   auto p = stereo_settings().proj_win;

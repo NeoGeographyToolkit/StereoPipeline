@@ -20,9 +20,9 @@ parallel_stereo (:numref:`parallel_stereo`):
   * The correlation prefilter (``--prefilter-mode`` 1 and 2) uses only valid
     pixels. This reduces artifacts near no-data, such as at the edges of
     mapprojected images (:numref:`stereodefault`).
-  * Fail if an output prefix is reused with a different alignment method or
-    session. Before, the cached aligned images, masks, and matches from the
-    earlier run were used silently.
+  * Fail if an output prefix is reused with a different alignment method,
+    session, or choice of ``--skip-image-normalization``. Before, the cached
+    aligned images, masks, and matches from the earlier run were used silently.
   * Recompute the image statistics for a multi-band image on each run, as
     ``--band`` may have changed. Before, the statistics of the earlier band were
     reused, so the image normalization was wrong.
