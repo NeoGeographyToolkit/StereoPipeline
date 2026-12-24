@@ -401,7 +401,8 @@ def tile_run(prog, args, opt, settings, tile, **kw):
                     f.write(err)
 
         if status != 0:
-            raise Exception('Stereo step ' + kw['msg'] + ' failed')
+            raise Exception('Stereo step ' + kw['msg'] + ' failed for tile: ' +
+                            tile_dir_prefix)
 
         if status == 0:
           updateNumDoneTiles(out_prefix, prog, resetStatus)
