@@ -51,6 +51,7 @@
 
 #include <map>
 #include <utility>
+#include <vector>
 #include <string>
 
 using namespace vw;
@@ -150,7 +151,20 @@ namespace asp {
 
     // The DEM the user provided better be the one used for map projection.
     // Give an error, as the results can be very different with the wrong DEM.
-    if (input_dem != dem_file && !asp::stereo_settings().accept_provided_mapproj_dem
+    // The geoheader path may be relative to the current or the image directory.
+    bool same_dem = (input_dem == dem_file);
+    if (!same_dem && input_dem != "" && dem_file != "") {
+      fs::path dem_path(dem_file);
+      std::vector<fs::path> candidates = {dem_path};
+      if (dem_path.is_relative())
+        candidates.push_back(fs::path(map_file).parent_path() / dem_path);
+      for (auto const& candidate: candidates) {
+        boost::system::error_code ec;
+        if (fs::equivalent(input_dem, candidate, ec) && !ec)
+          same_dem = true;
+      }
+    }
+    if (!same_dem && !asp::stereo_settings().accept_provided_mapproj_dem
         && !have_heights)
       vw::vw_throw(ArgumentErr()
           << "The DEM used for map projection is different from the one "
