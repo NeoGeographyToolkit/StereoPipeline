@@ -385,9 +385,11 @@ void handle_arguments(int argc, char *argv[], DemOptions& opt) {
   }
 
   // If csv_srs is empty, use --t_srs as a substitute.
-  if (opt.csv_srs.empty() && !opt.target_srs_string.empty() && 
-      opt.target_srs_string != "auto")
+  if (opt.csv_srs.empty() && !opt.target_srs_string.empty() &&
+      opt.target_srs_string != "auto") {
     opt.csv_srs = opt.target_srs_string;
+    opt.csv_srs_from_t_srs = true;
+  }
 
   // This option is now the default so it is obsolete
   if (opt.auto_proj_center)
@@ -539,6 +541,16 @@ int main(int argc, char *argv[]) {
     if (have_user_datum)
       csv_georef.set_datum(user_datum); // Set the datum
     csv_conv.parse_georef(csv_georef); // This alone may not set the datum always
+    // The user datum overrides the --t_srs datum, so also for CSV input read
+    // with --t_srs. An explicit --csv-srs keeps its own datum, if it has one.
+    if (have_user_datum &&
+        (opt.csv_srs_from_t_srs || !vw::srsHasDatum(opt.csv_srs))) {
+      // A datum of another planet is a mistake, not an override
+      bool warn_only = false;
+      if (vw::srsHasDatum(opt.csv_srs))
+        vw::checkDatumConsistency(csv_georef.datum(), user_datum, warn_only);
+      csv_georef.set_datum(user_datum);
+    }
 
     // Convert any input LAS, CSV, PCD, or unorganized projected TIF files to
     // ASP's point cloud tif format

@@ -76,6 +76,7 @@ struct DemOptions: vw::GdalWriteOptions {
   int         erode_len;
   std::string csv_format_str, csv_srs, filter;
   std::string csv_proj4_str; // for backward compatibility
+  bool        csv_srs_from_t_srs = false; // csv_srs was copied from --t_srs
   double      search_radius_factor, sigma_factor, default_grid_size_multiplier;
   bool        has_las_or_csv_or_pcd, auto_proj_center, copc_read_all;
   vw::Vector2i max_output_size;
