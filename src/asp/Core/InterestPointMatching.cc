@@ -308,7 +308,6 @@ void check_homography_matrix(Matrix<double> const& H,
   // Ensure H has at least 2 rows and 2 columns
   if (H.rows() < 2 || H.cols() < 2)
     vw::vw_throw(ArgumentErr() << "InterestPointMatching: Homography matrix is too small.\n");
-    return;
 
   // Sanity checks. If these fail, most likely the two images are too different
   // for stereo to succeed.
