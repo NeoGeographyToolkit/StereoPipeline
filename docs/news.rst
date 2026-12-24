@@ -21,19 +21,17 @@ parallel_stereo (:numref:`parallel_stereo`):
     pixels. This reduces artifacts near no-data, such as at the edges of
     mapprojected images (:numref:`stereodefault`).
   * Fail if an output prefix is reused with a different alignment method,
-    session, or choice of ``--skip-image-normalization``. Before, the cached
-    aligned images, masks, and matches from the earlier run were used silently.
+    session, or choice of ``--skip-image-normalization``.
   * Recompute the image statistics for a multi-band image on each run, as
-    ``--band`` may have changed. Before, the statistics of the earlier band were
-    reused, so the image normalization was wrong.
-  * Fail with ``--alignment-method local_epipolar`` and mapprojected images,
-    rather than switching to no alignment.
+    ``--band`` may have changed.
+  * Fail with ``--alignment-method local_epipolar`` and mapprojected images.
   * With ``--propagate-errors`` and DG images mapprojected with DG cameras, use
     the satellite covariances when no horizontal stddev is set, as for raw DG
     images (:numref:`error_propagation`).
 
 sparse_disp (:numref:`sparse_disp`):
-  * Renamed subpixel mode 1 to 20, to be distinct from stereo subpixel mode 1.
+  * Renamed subpixel mode 1 to 20, to be distinct from stereo subpixel mode 1
+    (:numref:`stereodefault`).
   * Added subpixel modes 21 and 22, a Lucas-Kanade refinement of the shift and
     of an affine template. Each is more accurate and slower than the one before
     (:numref:`sparse_disp_subpixel`).
@@ -45,15 +43,13 @@ sparse_disp (:numref:`sparse_disp`):
 
 bundle_adjust (:numref:`bundle_adjust`):
   * Match AKAZE and BRISK interest points (``--ip-detect-method`` 3 and 4) with
-    the Hamming distance, as for ORB, since their descriptors are binary. This
-    about doubled the inlier count on a test pair. Also applies to stereo.
+    the Hamming distance, as for ORB, since their descriptors are binary.
   * When matching interest points per tile, a failure in one tile no longer skips
     the rest of the tiles in that job.
 
 Misc:
   * Removed the remaining OpenEXR support. The left and right alignment
-    matrices are read only from the plain text files ``*-align-L.txt`` and
-    ``*-align-R.txt`` (:numref:`outputfiles`).
+    matrices are read only from plain text files (:numref:`outputfiles`).
 
 RELEASE 3.8.0, December 19, 2026
 --------------------------------
