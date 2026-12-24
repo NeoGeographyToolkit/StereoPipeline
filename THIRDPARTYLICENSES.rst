@@ -22,8 +22,8 @@ Gmm++                    LGPL-2.1       http://getfem.org/gmm.html
 GNU Parallel             GPL-3.0        https://www.gnu.org/software/parallel/
 HDF5                     BSD-3-clause   https://support.hdfgroup.org/ftp/HDF5/releases/COPYING
 HTDP                     custom         https://geodesy.noaa.gov/TOOLS/Htdp/Htdp.shtml
-IlmBase                  BSD-3-clause   https://github.com/AcademySoftwareFoundation/openexr/tree/v2.5.5/IlmBase
 ImageMagick              custom         https://github.com/ImageMagick/ImageMagick/blob/master/LICENSE
+Imath                    BSD-3-clause   https://github.com/AcademySoftwareFoundation/Imath/blob/main/LICENSE.md
 ISIS                     public domain  https://github.com/USGS-Astrogeology/ISIS3/blob/dev/LICENSE.md
 JAMA                     public domain  https://math.nist.gov/tnt/download.html
 JHEAD                    public domain  http://www.sentex.net/~mwandel/jhead/
