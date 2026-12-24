@@ -939,6 +939,7 @@ readFirstBand(boost::shared_ptr<vw::DiskImageResource> rsrc) {
 
   return vw::pixel_cast<DoublePixelT>(vw::select_plane(vw::DiskImageView<double>(rsrc), 0));
 }
+
 void loadImagesNodata(Options & opt,
                       std::vector<vw::ImageViewRef<DoublePixelT>> & input_images,
                       std::vector<bool> & has_nodata_vec,
