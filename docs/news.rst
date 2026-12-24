@@ -43,6 +43,13 @@ sparse_disp (:numref:`sparse_disp`):
     sensors, such as an optical image and a lidar DSM
     (:numref:`sparse_disp_cost_mode`).
 
+bundle_adjust (:numref:`bundle_adjust`):
+  * Match AKAZE and BRISK interest points (``--ip-detect-method`` 3 and 4) with
+    the Hamming distance, as for ORB, since their descriptors are binary. This
+    about doubled the inlier count on a test pair. Also applies to stereo.
+  * When matching interest points per tile, a failure in one tile no longer skips
+    the rest of the tiles in that job.
+
 Misc:
   * Removed the remaining OpenEXR support. The left and right alignment
     matrices are read only from the plain text files ``*-align-L.txt`` and
