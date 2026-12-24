@@ -215,8 +215,9 @@ bool asp::CsvConv::parse_georef(vw::GeoReference & georef) const {
                              << "\nPlease check if you are using an Earth datum.\n");
     }
   } else if (this->csv_srs != "") { // Not UTM, with PROJ string
-    bool have_user_datum = false;
-    Datum user_datum;
+    // An srs with no datum keeps the one the caller set in the georef
+    bool have_user_datum = !vw::srsHasDatum(this->csv_srs);
+    Datum user_datum = georef.datum();
     vw::set_srs_string(this->csv_srs, have_user_datum, user_datum, georef);
     success = true;
   }

@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -339,9 +339,14 @@ int main(int argc, char *argv[]) {
           opt.target_srs_string = georef.get_wkt();
       
         if (have_user_datum || !opt.target_srs_string.empty()) {
-          // Set the srs string into georef
-          vw::set_srs_string(opt.target_srs_string,
-                              have_user_datum, datum, georef);
+          // Set the srs string into georef. If it has no datum, use the input one.
+          bool have_datum = have_user_datum;
+          if (!have_datum && have_input_georef &&
+              !vw::srsHasDatum(opt.target_srs_string)) {
+            have_datum = true;
+            datum = georef.datum();
+          }
+          vw::set_srs_string(opt.target_srs_string, have_datum, datum, georef);
           have_out_georef = true;
           datum = georef.datum();
         }

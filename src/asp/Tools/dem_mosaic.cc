@@ -1292,9 +1292,9 @@ void setupMosaicGeom(asp::DemMosaicOptions& opt,
                  << "resolution must be specified via the --tr option.\n");
 
   if (opt.target_srs_string != "") {
-    // Set the srs string into georef.
-    bool have_user_datum = false;
-    vw::Datum user_datum;
+    // Set the srs string into georef. If it has no datum, use the DEM one.
+    bool have_user_datum = !vw::srsHasDatum(opt.target_srs_string);
+    vw::Datum user_datum = dem0_georef.datum();
     vw::set_srs_string(opt.target_srs_string, have_user_datum,
                        user_datum, mosaic_georef);
   }

@@ -528,9 +528,10 @@ int main(int argc, char* argv[]) {
        calcAutoProj(dem_georef, opt.camera_model, input_size, proj_on_datum, dem, 
                     target_georef); // output
     } else if (!opt.target_srs_string.empty()) {
-      // Use specified proj4 string for the output georeference
-      bool have_user_datum = false;
-      Datum user_datum;
+      // Use specified proj4 string for the output georeference. If it has no
+      // datum, use the DEM one.
+      bool have_user_datum = !vw::srsHasDatum(opt.target_srs_string);
+      Datum user_datum = dem_georef.datum();
       vw::set_srs_string(opt.target_srs_string, have_user_datum, user_datum,
                           target_georef);
     }
