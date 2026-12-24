@@ -87,7 +87,7 @@ void parse_intrinsics_to_float(std::string const& intrinsics_to_float_str,
                                std::vector<std::string> const& cam_names,
                                std::vector<std::set<std::string>>& intrinsics_to_float);
 
-// A  function to split a string like 'haz_cam sci_cam' into
+// A function to split a string like 'cam1 cam2' into
 // its two constituents and validate against the list of known cameras.
 void parse_camera_names(std::vector<std::string> const& cam_names,
                         std::string const&

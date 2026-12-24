@@ -47,8 +47,8 @@ void camTypeFromName(std::string const& cam_name,
   throw std::string("Could not determine the sensor type for: " + cam_name);
 }
 
-// The parent subdirectory. Example: mydir/nav_cam/file.jpg will return
-// 'nav_cam'.
+// The parent subdirectory. Example: mydir/cam1/file.jpg will return
+// 'cam1'.
 std::string parentSubdir(std::string const& image_file) {
   return fs::path(image_file).parent_path().filename().string();
 }
@@ -380,7 +380,7 @@ void parse_intrinsics_to_float(std::string const& intrinsics_to_float_str,
     intrinsics_to_float[it] = local_map[cam_names[it]];
 }
 
-// A  function to split a string like 'haz_cam sci_cam' into
+// A function to split a string like 'cam1 cam2' into
 // its two constituents and validate against the list of known cameras.
 void parse_camera_names(std::vector<std::string> const& cam_names,
                         std::string const&

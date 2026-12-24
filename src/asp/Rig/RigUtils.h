@@ -87,24 +87,6 @@ class StampedPoseStorage {
   std::map<int, std::map<double, Eigen::Affine3d>> m_poses;
 };
 
-// A little holding structure for nav, sci, and haz poses
-struct CameraPoses {
-  std::map<double, double> haz_depth_to_image_timestamps;
-  std::map<std::string, std::map<double, Eigen::Affine3d>> world_to_cam_poses;
-};
-
-// Some small utilities for writing a file having poses for nav, sci, and haz cam,
-// and also the depth timestamp corresponding to given haz intensity timestamp
-void writeCameraPoses(std::string const& filename,
-                      std::map<double, double> const& haz_depth_to_image_timestamps,
-                      std::map<std::string, std::map<double, Eigen::Affine3d>> const&
-                      world_to_cam_poses);
-
-void readCameraPoses(std::string const& filename,
-                     std::map<double, double>& haz_depth_to_image_timestamps,
-                     std::map<std::string, std::map<double, Eigen::Affine3d>>&
-                     world_to_cam_poses);
-
 // Scale an image to correct for lightning variations by taking into
 // account that JPEG images have gamma correction applied to them.
 // See https://en.wikipedia.org/wiki/Gamma_correction.
