@@ -467,8 +467,16 @@ void applyAdjustmentToCsmCamera(std::string const& image_file,
   std::string adjust_file = asp::bundle_adjust_file_name(adjust_prefix, image_file, 
                                                          camera_file);
   vw::vw_out() << "Reading input adjustment: " << adjust_file << std::endl;
-  vw::AdjustedCameraModel adj_cam(vw::unadjusted_model(cam));
-  adj_cam.read(adjust_file);
+
+  // This throws if the file is missing or cannot be parsed
+  vw::Vector3 position_correction;
+  vw::Quat pose_correction;
+  vw::Vector2 pixel_offset;
+  double scale = 1.0;
+  asp::read_adjustments(adjust_file, position_correction, pose_correction,
+                        pixel_offset, scale); // outputs
+  vw::AdjustedCameraModel adj_cam(vw::unadjusted_model(cam), position_correction,
+                                  pose_correction, pixel_offset, scale);
   vw::Matrix4x4 ecef_transform = adj_cam.ecef_transform();
   csm_cam->applyTransform(ecef_transform);
 }
