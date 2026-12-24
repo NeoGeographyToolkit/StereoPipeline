@@ -920,6 +920,25 @@ void handleGeoref(Options const& opt, bool & have_georef,
 // Read all images as double. Disable rescaling on the resource so integer
 // pixels (uint8, uint16, etc.) keep their original values when read as double.
 typedef vw::PixelGray<double> DoublePixelT;
+
+// Read the first band. The reader exposes 2 to 4 bands as one plane of
+// multi-channel pixels, which a gray pixel would average, and more bands
+// as separate planes.
+vw::ImageViewRef<DoublePixelT>
+readFirstBand(boost::shared_ptr<vw::DiskImageResource> rsrc) {
+  int num_channels = rsrc->channels();
+  if (num_channels == 2)
+    return vw::pixel_cast<DoublePixelT>
+      (vw::select_channel(vw::DiskImageView<vw::Vector<double, 2>>(rsrc), 0));
+  if (num_channels == 3)
+    return vw::pixel_cast<DoublePixelT>
+      (vw::select_channel(vw::DiskImageView<vw::Vector<double, 3>>(rsrc), 0));
+  if (num_channels == 4)
+    return vw::pixel_cast<DoublePixelT>
+      (vw::select_channel(vw::DiskImageView<vw::Vector<double, 4>>(rsrc), 0));
+
+  return vw::pixel_cast<DoublePixelT>(vw::select_plane(vw::DiskImageView<double>(rsrc), 0));
+}
 void loadImagesNodata(Options & opt,
                       std::vector<vw::ImageViewRef<DoublePixelT>> & input_images,
                       std::vector<bool> & has_nodata_vec,
@@ -955,8 +974,7 @@ void loadImagesNodata(Options & opt,
       has_nodata_vec[i] = false;
     }
 
-    vw::DiskImageView<DoublePixelT> disk_image(rsrc);
-    vw::ImageViewRef<DoublePixelT> img = disk_image;
+    vw::ImageViewRef<DoublePixelT> img = readFirstBand(rsrc);
 
     // For an ISIS cube, mask the special pixels (Null, Lrs, Lis, Hrs, His) using
     // the file's valid range, as mapproject and stereo do. Read as GDAL, only the
