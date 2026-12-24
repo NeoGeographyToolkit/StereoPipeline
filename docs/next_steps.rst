@@ -1571,7 +1571,7 @@ created earlier with ``colormap``.
 
 Here's an example of how to invoke this program::
 
-    image2qtree shaded-colorized.tif -m kml --draw-order 100
+    image2qtree shaded-colorized.tif -m kml --draw-order-offset 100
 
 :numref:`hrad-kml` shows the obtained KML files in Google
 Earth.
