@@ -178,7 +178,26 @@ namespace asp {
                                        vw::CamPtr & map_proj_cam) {
 
     const Vector2 zero_pixel_offset(0,0);
+
+    // The camera type this session loads natively. For XmapY it is X.
+    std::string native_type = this->name();
+    if (native_type.find("map") != std::string::npos) {
+      std::string mapproj_type;
+      asp::parseCamTypes(this->name(), native_type, mapproj_type);
+    }
+
+    // If the mapprojection camera is of another known type, loading it natively
+    // fails with spurious errors, so go straight to a session of that type.
+    bool same_type = (cam_type == native_type ||
+                      (cam_type == "pinhole" && native_type == "nadirpinhole") ||
+                      (cam_type == "nadirpinhole" && native_type == "pinhole"));
+    bool try_native = (cam_type == "rpc" || cam_type.empty() ||
+                       cam_type.find("map") != std::string::npos || same_type);
+
     try {
+      if (!try_native)
+        vw_throw(ArgumentErr() << "The mapprojection camera type is " << cam_type
+                 << ", while the session loads " << native_type << " cameras.\n");
       if (cam_type == "rpc") {
         map_proj_cam = load_rpc_camera_model(image_file, cam_file,
                                              adj_prefix, zero_pixel_offset);
