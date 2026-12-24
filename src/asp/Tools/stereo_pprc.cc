@@ -98,7 +98,8 @@ void createSubsampledImages(ASPGlobalOptions const& opt,
       DiskImageView<PixelGray<float>> testr(rsub);
       DiskImageView<uint8> testlm(lmsub);
       DiskImageView<uint8> testrm(rmsub);
-      vw_out() << "\t--> Using cached subsampled images.\n";
+      if (!rebuild)
+        vw_out() << "\t--> Using cached subsampled images.\n";
     }
   } catch (vw::Exception const& e) {
     rebuild = true;
