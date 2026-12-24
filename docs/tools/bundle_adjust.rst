@@ -608,6 +608,14 @@ For use with SfM, see :numref:`sfm_world_coords`.
 The option ``--fix-gcp-xyz`` fixes the GCP coordinates during optimization. This
 is useful when the GCP are very accurate. Otherwise set per-GCP sigma.
 
+With many interest point matches and only a few GCP, the GCP may have little
+effect. Their pixel observations get the same robust cost function as the other
+matches (``--robust-threshold``), so GCP that disagree with the rest by more
+than a pixel or so are discounted, and ``--tri-weight`` keeps the triangulated
+points close to where they started. Then set ``--tri-weight 0``, and maybe
+increase ``--robust-threshold``. Check the GCP reprojection errors in the output
+files (:numref:`ba_out_files`).
+
 The option ``--save-cnet-as-gcp`` can be invoked to save the optimized control
 network in the GCP format, after outlier filtering. Any input GCP are included
 in the output. This can be useful for inspecting the final triangulated points.
