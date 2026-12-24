@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -58,6 +58,10 @@ std::string stereoMatchFile(std::string const& left_cropped_file,
   // If the user wants to use an external match file, it better exist
   bool external_matches = (!stereo_settings().clean_match_files_prefix.empty() ||
                            !stereo_settings().match_files_prefix.empty());
+  if (external_matches && (crop_left || crop_right))
+    vw_throw(ArgumentErr() << "The options --match-files-prefix and "
+             << "--clean-match-files-prefix cannot be used with "
+             << "--left-image-crop-win or --right-image-crop-win.\n");
   if (external_matches && !boost::filesystem::exists(match_filename))
     vw_throw(ArgumentErr() << "Missing IP file: " << match_filename);
 
