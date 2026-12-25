@@ -71,10 +71,6 @@ To ensure the automatic projection determination is always invoked, overriding
 all other cases from above, use ``--t_srs auto``.
 
 The datum set with ``--datum`` or the semi-axes replaces the one in ``--t_srs``.
-A projection string with no datum or ellipsoid, such as
-``+proj=stere +lat_0=-90 +lon_0=0``, uses the datum of the input cloud, or the
-one set with ``--datum``.
-The program fails if the datum is of another planet than the input cloud.
 
 See the options ``--stereographic``, ``--orthographic``, ``--proj-lon``,
 ``--proj-lat`` for other ways to set the projection.
