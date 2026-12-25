@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -112,14 +112,6 @@ asp::check_command_line(int argc, char *argv[], vw::GdalWriteOptions& opt,
   } catch (po::error const& e) {
     vw::vw_throw(vw::ArgumentErr() << "Error parsing input:\n"
                   << e.what() << "\n" << usage_comment << public_options);
-  }
-
-  // We really don't want to use BIGTIFF unless we have to. It's
-  // hard to find viewers for bigtiff.
-  if (vm.count("no-bigtiff")) {
-    opt.gdal_options["BIGTIFF"] = "NO";
-  } else {
-    opt.gdal_options["BIGTIFF"] = "IF_SAFER";
   }
 
   if (vm.count("help")) {
