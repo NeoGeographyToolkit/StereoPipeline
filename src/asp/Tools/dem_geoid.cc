@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2025, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -38,6 +38,9 @@ extern "C" {
 
 #include <boost/filesystem.hpp>
 #include <boost/dll.hpp>
+
+#include <cmath>
+#include <limits>
 namespace po = boost::program_options;
 namespace fs = boost::filesystem;
 
@@ -201,7 +204,7 @@ void handle_arguments(int argc, char *argv[], Options& opt) {
 
   po::options_description general_options("");
   general_options.add_options()
-    ("nodata_value", po::value(&opt.nodata_value)->default_value(-32768),
+    ("nodata-value", po::value(&opt.nodata_value)->default_value(-32768),
      "The value of no-data pixels, unless specified in the DEM.")
     ("geoid", po::value(&opt.geoid),
      "Specify the geoid to use for the given datum. For WGS84 use EGM96 or EGM2008. "
@@ -220,9 +223,12 @@ void handle_arguments(int argc, char *argv[], Options& opt) {
 
   general_options.add(vw::GdalWriteOptionsDescription(opt));
 
+  // The old name of --nodata-value, still accepted but not shown
+  double nodata_value_alias = std::numeric_limits<double>::quiet_NaN();
   po::options_description positional("");
   positional.add_options()
-    ("dem", po::value(&opt.dem_path), "Explicitly specify the DEM.");
+    ("dem", po::value(&opt.dem_path), "Explicitly specify the DEM.")
+    ("nodata_value", po::value(&nodata_value_alias), "Same as --nodata-value.");
 
   po::positional_options_description positional_desc;
   positional_desc.add("dem", 1);
@@ -234,6 +240,9 @@ void handle_arguments(int argc, char *argv[], Options& opt) {
     asp::check_command_line(argc, argv, opt, general_options, general_options,
                              positional, positional_desc, usage,
                              allow_unregistered, unregistered);
+
+  if (!std::isnan(nodata_value_alias))
+    opt.nodata_value = nodata_value_alias;
 
   if (opt.dem_path.empty())
     vw_throw(ArgumentErr() << "Requires <dem> in order to proceed.\n\n"
