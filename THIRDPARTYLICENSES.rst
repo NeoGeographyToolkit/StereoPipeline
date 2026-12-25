@@ -55,3 +55,8 @@ usgscsm                  CC0-1.0        https://github.com/DOI-USGS/usgscsm/blob
 voxblox                  BSD-3-clause   https://github.com/NeoGeographyToolkit/voxblox/blob/master/LICENSE
 Xerces C                 Apache-2.0     https://github.com/apache/xerces-c/blob/master/LICENSE
 ======================== ============== =====
+
+Some of these packages are licensed under the GPL or AGPL: libelas, the MGM
+and MSMW programs from s2p, and GNU Parallel. They are separate executables
+that ASP runs as external programs. ASP does not link to them, and they remain
+under their own licenses. Their source code is available at the URLs above.
