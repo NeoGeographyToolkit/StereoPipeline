@@ -810,8 +810,9 @@ Command line options for ``stereo_gui``
 Listed below are the options specific to ``stereo_gui``. It will
 accept all other ``parallel_stereo`` options as well.
 
---grid-cols <integer (default: 1)>
-    Display images as tiles on a grid with this many columns.
+--grid-cols <integer>
+    Display images as tiles on a grid with this many columns. If not set, a
+    grid is not used.
 
 --window-size <integer integer (default: 1200 800)>
     The width and height of the GUI window in pixels.
