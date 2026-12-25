@@ -356,6 +356,7 @@ int main(int argc, char *argv[]) {
       point_image = asp::read_asp_point_cloud_3(opt.pointcloud_file);
       
       if (have_out_georef) {
+        asp::checkCloudDatum(point_image, georef.datum());
         // See if to use [-180, 180] or [0, 360]
         vw::BBox2 lonlat_box = asp::estim_lonlat_box(point_image, georef.datum());
         georef.set_image_ll_box(lonlat_box);

@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -26,6 +26,7 @@
 #include <asp/Core/DemUtils.h>
 #include <asp/Core/FileUtils.h>
 #include <asp/Core/ImageUtils.h>
+#include <asp/Core/PointUtils.h>
 
 #include <vw/Cartography/Map2CamTrans.h>
 #include <vw/Core/Exception.h>
@@ -153,35 +154,6 @@ void load_cameras(std::vector<std::string> const& image_files,
   sw.stop();
   vw::vw_out() << "Loading cameras elapsed time: " << sw.elapsed_seconds() << " seconds.\n";
   return;
-}
-
-// Guess the based on camera position. Usually one arrives here for pinhole
-// cameras. This function is to be used when anything else fails.
-bool guessDatum(double cam_center_radius, vw::Datum & datum) {
-
-  bool success = false;
-  
-  // Datums for Earth, Mars, and Moon
-  vw::Datum earth("WGS84");
-  vw::Datum mars("D_MARS");
-  vw::Datum moon("D_MOON");
-  
-  double km = 1000.0;
-  if (cam_center_radius > earth.semi_major_axis() - 100*km && 
-      cam_center_radius < earth.semi_major_axis() + 5000*km) {
-    datum = earth;
-    success = true;
-  } else if (cam_center_radius > mars.semi_major_axis() - 100*km && 
-             cam_center_radius < mars.semi_major_axis() + 1500*km) {
-    datum = mars;
-    success = true;
-  } else if (cam_center_radius > moon.semi_major_axis() - 100*km && 
-             cam_center_radius < moon.semi_major_axis() + 1000*km) {
-    datum = moon;
-    success = true;
-  }
-
-  return success;
 }
 
 // Find the datum based on cameras. Return true on success. Otherwise don't set it.

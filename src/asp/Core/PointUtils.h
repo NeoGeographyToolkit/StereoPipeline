@@ -232,6 +232,15 @@ void setupSampleRate(vw::int32 cols, vw::int32 rows, vw::int32 subsample_amt,
 vw::BBox2 estim_lonlat_box(vw::ImageViewRef<vw::Vector3> const& point_image,
                            vw::Datum const& datum);
 
+// Guess the based on camera position. Usually one arrives here for pinhole
+// cameras.
+bool guessDatum(double cam_center_radius, vw::Datum & datum);
+  
+// Throw if the cloud points are on Earth, Mars, or the Moon, and the datum is
+// of another body. Clouds in a local frame are not checked.
+void checkCloudDatum(vw::ImageViewRef<vw::Vector3> const& point_image,
+                     vw::Datum const& datum);
+
 // Find the median longitude and latitude for a subset of the point cloud
 void median_lon_lat(vw::ImageViewRef<vw::Vector3> const& point_image,
                     vw::GeoReference const& georef,

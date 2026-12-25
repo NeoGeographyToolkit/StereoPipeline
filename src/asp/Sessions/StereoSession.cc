@@ -34,6 +34,7 @@
 #include <asp/Core/ImageUtils.h>
 #include <asp/Core/BaseCameraUtils.h>
 #include <asp/Core/AlignmentUtils.h>
+#include <asp/Core/PointUtils.h>
 
 #include <vw/Core/Exception.h>
 #include <vw/Core/Log.h>

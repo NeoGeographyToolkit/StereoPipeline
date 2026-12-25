@@ -632,6 +632,7 @@ int main(int argc, char *argv[]) {
     // This logic needs the datum only, which is set up by now.
     vw::BBox2 lonlat_box;
     if (!opt.input_is_projected) {
+      asp::checkCloudDatum(point_image, output_georef.datum());
       lonlat_box = asp::estim_lonlat_box(point_image, output_georef.datum());
       output_georef.set_image_ll_box(lonlat_box);
     }

@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -50,10 +50,6 @@ void load_cameras(std::vector<std::string> const& image_files,
                   bool & single_threaded_cameras,
                   std::vector<vw::CamPtr> & camera_models);
 
-// Guess the based on camera position. Usually one arrives here for pinhole
-// cameras.
-bool guessDatum(double cam_center_radius, vw::Datum & datum);
-  
 // Find the datum based on cameras. Return true on success.
 bool datum_from_camera(std::string const& image_file, 
                        std::string const& camera_file,
