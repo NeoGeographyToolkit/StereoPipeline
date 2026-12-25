@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2025, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -812,8 +812,8 @@ void setupReflectance(asp::ReflParams & refl_params, asp::SfsOptions & opt) {
   }
 }
 
-// TODO(oalexan1): Should one mark the no-data values rather than setting
-// them to 0?
+// The simulated intensity is invalid where the reflectance is, such as where
+// the image has no data
 void calcSimIntensity(vw::ImageView<double> const& albedo,
                       MaskedDblImgT const& reflectance,
                       double exposure,
@@ -836,10 +836,12 @@ void calcSimIntensity(vw::ImageView<double> const& albedo,
   #pragma omp parallel for num_threads(num_threads)
   for (int col = 0; col < sim_intensity.cols(); col++) {
     for (int row = 0; row < sim_intensity.rows(); row++) {
-      sim_intensity(col, row) 
+      sim_intensity(col, row)
         = calcSimIntensity(albedo(col, row), reflectance(col, row),
-                           exposure, steepness_factor, 
+                           exposure, steepness_factor,
                            &haze[0], num_haze_coeffs);
+      if (!vw::is_valid(reflectance(col, row)))
+        sim_intensity(col, row).invalidate();
     }
     
     // Show progress if requested
