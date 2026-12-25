@@ -154,6 +154,11 @@ void handle_arguments(int argc, char *argv[], asp::MapprojOptions& opt) {
   if (vw::has_cam_extension(opt.output_file))
     vw_throw(ArgumentErr() << "The output file is a camera. Check your inputs.\n");
 
+  // The output resolution, if set, must be positive
+  if (opt.tr <= 0 || opt.mpp <= 0 || opt.ppd <= 0)
+    vw_throw(ArgumentErr() << "The values of --tr, --mpp, and --ppd, if set, "
+             << "must be positive.\n");
+
   if (opt.parseOptions) {
     // For the benefit of mapproject
     vw_out() << "dem," << opt.dem_file << "\n";
