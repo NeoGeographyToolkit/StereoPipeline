@@ -56,9 +56,6 @@ public:
 
   virtual ~StereoSession() {}
 
-  /// Simple typedef of a factory function that creates a StereoSession instance
-  typedef StereoSession* (*construct_func)();
-
   /// General init function.
   void initialize(vw::GdalWriteOptions const& options,
                   std::string const& left_image_file,
@@ -221,7 +218,6 @@ protected:
                           vw::GeoReference & right_georef);
 
   // These are all the currently supported transformation types
-  vw::TransformPtr tx_identity        () const; // Not left or right specific
   vw::TransformPtr tx_left_homography () const;
   vw::TransformPtr tx_right_homography() const;
   vw::TransformPtr tx_left_map_trans  () const;

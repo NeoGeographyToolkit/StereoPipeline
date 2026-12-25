@@ -565,11 +565,6 @@ vw::TransformPtr StereoSession::tx_right_homography() const {
   return vw::TransformPtr(new vw::HomographyTransform(tx));
 }
 
-vw::TransformPtr StereoSession::tx_identity() const {
-  Matrix<double> tx = vw::identity_matrix<3>();
-  return vw::TransformPtr(new vw::HomographyTransform(tx));
-}
-
 vw::TransformPtr StereoSession::tx_left_map_trans() const {
 
   bool crop_left = do_crop_left();
