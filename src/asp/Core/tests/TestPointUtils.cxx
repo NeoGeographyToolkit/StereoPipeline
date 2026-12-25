@@ -208,4 +208,29 @@ TEST(PointUtils, CheckCloudDatum) {
   EXPECT_NO_THROW(asp::checkCloudDatum(empty, moon));
 }
 
+TEST(PointUtils, CsvParseGeoref) {
+  vw::Datum moon("D_MOON"), nad83("NAD83");
+
+  // An srs with no datum keeps the datum the caller set
+  asp::CsvConv conv;
+  conv.parse_csv_format("1:easting 2:northing 3:height_above_datum",
+                        "+proj=stere +lat_0=-90 +lon_0=0");
+  vw::GeoReference geo;
+  geo.set_datum(moon);
+  EXPECT_TRUE(conv.parse_georef(geo));
+  EXPECT_TRUE(geo.is_projected());
+  EXPECT_NEAR(geo.datum().semi_major_axis(), 1737400.0, 1e-6);
+  EXPECT_NEAR(geo.datum().semi_minor_axis(), 1737400.0, 1e-6);
+
+  // An srs with a datum uses it
+  asp::CsvConv conv2;
+  conv2.parse_csv_format("1:easting 2:northing 3:height_above_datum",
+                         "+proj=utm +zone=12 +datum=NAD27 +units=m");
+  vw::GeoReference geo2;
+  geo2.set_datum(nad83);
+  EXPECT_TRUE(conv2.parse_georef(geo2));
+  EXPECT_NEAR(geo2.datum().semi_major_axis(), 6378206.4, 1e-6);
+  EXPECT_NEAR(geo2.datum().semi_minor_axis(), 6356583.8, 1e-6);
+}
+
 } // namespace asp
