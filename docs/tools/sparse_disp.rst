@@ -166,6 +166,9 @@ edge strength and orientation with the phase congruency of
 are summarized as orientation histograms over small blocks, and the similarity
 is the NCC of these descriptors.
 
+The use of ``sparse_disp`` for registering images to a lidar reference is shown
+in :numref:`lidar_registration`.
+
 Example::
 
     sparse_disp left.tif right.tif    \
@@ -451,6 +454,10 @@ Command-line options
     (:numref:`txt_format`), instead of a binary ``.match`` file. The name is the
     same but ends in ``.txt``. The uncertainty is the per-match ``sigma`` (see
     ``--metric``).
+
+--max-offset-from-median <float (default: -1)>
+    If positive, remove the matches whose offset differs from the median offset
+    by more than this many pixels.
 
 --match-points-geopackage <string>
     In addition to the disparity, write the matches to this GeoPackage (``.gpkg``)

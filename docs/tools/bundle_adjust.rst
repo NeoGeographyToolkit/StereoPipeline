@@ -64,7 +64,8 @@ points (:numref:`bagcp`) are used::
       --fix-gcp-xyz              \
       -o run_ba/run
 
-How to use the adjusted cameras is shown in :numref:`ba_use`.
+How to use the adjusted cameras is shown in :numref:`ba_use`. How to balance GCP
+with other constraints is discussed in :numref:`ba_gcp_balance`.
 
 Using the proper value for ``--datum`` is very important, otherwise the
 longitude-latitude-height values in the GCP files will not be interpreted
@@ -609,12 +610,7 @@ The option ``--fix-gcp-xyz`` fixes the GCP coordinates during optimization. This
 is useful when the GCP are very accurate. Otherwise set per-GCP sigma.
 
 With many interest point matches and only a few GCP, the GCP may have little
-effect. Their pixel observations get the same robust cost function as the other
-matches (``--robust-threshold``), so GCP that disagree with the rest by more
-than a pixel or so are discounted, and ``--tri-weight`` keeps the triangulated
-points close to where they started. Then set ``--tri-weight 0``, and maybe
-increase ``--robust-threshold``. Check the GCP reprojection errors in the output
-files (:numref:`ba_out_files`).
+effect unless other constraints are relaxed (:numref:`ba_gcp_balance`).
 
 The option ``--save-cnet-as-gcp`` can be invoked to save the optimized control
 network in the GCP format, after outlier filtering. Any input GCP are included
@@ -684,6 +680,33 @@ will be printed in a report file as well. See :numref:`ba_out_files` for more
 details.
 
 To not optimize the GCP, use the option ``--fix-gcp-xyz``.
+
+.. _ba_gcp_balance:
+
+Balancing GCP with other constraints
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+With many interest point matches and only a few GCP, the GCP may have little
+effect. They act on the cameras only through their pixel observations, which get
+the same robust cost function as the other matches (``--robust-threshold``). So
+GCP that disagree with the rest by more than a pixel or so are discounted. A
+smaller GCP pixel sigma does not help, as the robust cost function then
+discounts them even more.
+
+Other constraints resist the GCP. The ``--tri-weight`` option keeps the
+triangulated points near where they started. The ``--heights-from-dem`` option
+ties them in 3D to where the rays from the input cameras meet the DEM, which
+holds the input cameras in place. These can be loosened so that the GCP can move
+the cameras (``--tri-weight`` of 0.001 or 0, a larger
+``--heights-from-dem-uncertainty``), but not so much that the heights drift.
+Each constraint has its own parameters and they interact, so this needs some
+experimentation.
+
+More GCP help the most. GCP on only a few of many images remove the shift common
+to all of them, while the other images are only as accurate as the tie points
+make them agree. Check the GCP reprojection errors (:numref:`ba_out_files`) and
+how much the cameras moved (:numref:`ba_camera_offsets`). Worked examples are in
+:numref:`lidar_registration` and :numref:`cassis_ba`.
 
 .. _control_network:
 

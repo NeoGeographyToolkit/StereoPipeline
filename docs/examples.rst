@@ -39,6 +39,7 @@ rig), and :numref:`rig_examples` (using a rig and robot images).
    examples/aster
    examples/dg
    examples/rpc
+   examples/lidar_registration
    examples/perusat1
    examples/pleiades
    examples/spot14

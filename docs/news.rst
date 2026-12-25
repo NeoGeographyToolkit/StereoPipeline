@@ -6,6 +6,10 @@ News and development history
 Changes since last release
 --------------------------
 
+Added an example of registering satellite images to a lidar reference with GCP,
+for one image at a time and for many images with GCP on only one of them
+(:numref:`lidar_registration`).
+
 cam_gen (:numref:`cam_gen`):
   * With ``--optical-bar-preset`` and ``--refine-camera``, refine the camera
     again after the preset motion is applied. Before, the motion was added
@@ -37,6 +41,8 @@ sparse_disp (:numref:`sparse_disp`):
     (:numref:`sparse_disp_subpixel`).
   * Added ``--left-right-tol``, to remove false matches by matching back from
     the second image to the first.
+  * Added ``--max-offset-from-median``, to remove the matches whose offset is
+    far from the median offset of all matches.
   * Added ``--cost-mode hopc`` (or the value 5), to match images from different
     sensors, such as an optical image and a lidar DSM
     (:numref:`sparse_disp_cost_mode`).

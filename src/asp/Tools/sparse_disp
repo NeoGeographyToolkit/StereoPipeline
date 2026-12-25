@@ -1715,6 +1715,8 @@ def main():
                       help="The per-match quality metric written with a nonzero --subpixel-mode. parabola_curvature: localization sigma = 1/sqrt(peak sharpness) (small = good). cramer_rao: sigma = sqrt((1-C)/peak sharpness), also giving less weight to low-correlation matches (small = good). peak_ratio: highest competing peak over the main peak, a uniqueness / Lowe-ratio test (small = good). snr: (peak - mean background) / background std, a correlation signal-to-noise ratio in the spirit of COSI-Corr (large = good). See the manual (%default)")
     parser.add_option("--save-match-file",      dest="save_match_file", action="store_true", default=False,
                       help="In addition to the disparity, write the matches to an ASP .match file, in full-resolution left and right pixel coordinates. The name is formed automatically from the output prefix and the input image names. Intended for standalone use to produce sparse sub-pixel matches (see --subpixel-mode and --coarse/--fine)")
+    parser.add_option("--max-offset-from-median", dest="max_offset_from_median", default=-1.0, type="float",
+                      help="If positive, remove the matches whose offset differs from the median offset by more than this many pixels (%default)")
     parser.add_option("--matches-as-txt",       dest="matches_as_txt", action="store_true", default=False,
                       help="With --save-match-file, write the matches as a plain text file (six numbers per line: x1 y1 unc1 x2 y2 unc2) instead of a binary .match file, with the same name but ending in .txt. The uncertainty is the per-match sigma (see --metric)")
     parser.add_option("--match-points-geopackage", dest="match_points_gpkg", default="", type="string",
@@ -2205,6 +2207,14 @@ def main():
         # the correlation peak value, written as the match quality.
         msig = np.asarray(unc).ravel()
         mC   = np.asarray(out[:, 4]).ravel() # correlation peak (match quality)
+        if options.max_offset_from_median > 0 and len(mx) > 0:
+            thr = options.max_offset_from_median
+            med_x, med_y = np.median(mdx), np.median(mdy)
+            keep = (np.abs(mdx - med_x) <= thr) & (np.abs(mdy - med_y) <= thr)
+            print(" kept %d of %d matches within %g pixels of the median offset %.3f %.3f" %
+                  (np.sum(keep), len(mx), thr, med_x, med_y))
+            mx, my, mdx, mdy, msig, mC = \
+                mx[keep], my[keep], mdx[keep], mdy[keep], msig[keep], mC[keep]
 
     if options.save_match_file:
         if options.matches_as_txt:
