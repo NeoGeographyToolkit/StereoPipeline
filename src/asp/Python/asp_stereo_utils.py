@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # __BEGIN_LICENSE__
-#  Copyright (c) 2009-2013, United States Government as represented by the
+#  Copyright (c) 2009-2026, United States Government as represented by the
 #  Administrator of the National Aeronautics and Space Administration. All
 #  rights reserved.
 #
@@ -432,6 +432,11 @@ def build_vrt(prog, opt, args, settings, georef, postfix, tile_postfix, contract
 
     # Locate a known good tile
     tiles = produce_tiles(opt, args, settings, opt.job_size_w, opt.job_size_h)
+    if len(tiles) == 0:
+        raise Exception('No tiles have valid low-resolution disparity in ' +
+                        settings['out_prefix'][0] + '-D_sub.tif. The images may '
+                        'have no features or no overlap. With --corr-search set, '
+                        'try --corr-seed-mode 0.')
     goodFilename = ""
     for tile in tiles:
         directory = tile_dir(settings['out_prefix'][0], tile)
