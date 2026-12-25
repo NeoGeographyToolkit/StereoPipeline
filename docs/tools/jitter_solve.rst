@@ -2515,7 +2515,7 @@ Command-line options for jitter_solve
     only if the number of images is large and the number of matches
     becomes unsustainable.
 
---num-iterations <integer (default: 100)>
+--num-iterations <integer (default: 500)>
     Set the maximum number of iterations.
 
 --max-num-tri-points <integer (default: -1)>
@@ -2918,7 +2918,7 @@ Command-line options for jitter_solve
     result in a stronger constraint. It is suggested to not make this too small
     as it may prevent convergence.
         
---max-num-reference-points <integer (default: 100000000)>
+--max-num-reference-points <integer (default: 50000)>
     Maximum number of (randomly picked) points from the reference
     terrain to use. A large value will greatly slow down the solver. 
 

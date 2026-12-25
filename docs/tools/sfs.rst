@@ -216,8 +216,9 @@ General
     Print some info, including DEM size and the solar azimuth and elevation for the
     images, and exit. Invoked from parallel_sfs.
 
---threads <integer (default: 8)>
-    How many threads each process should use. This will be changed to 1 for ISIS
+--threads <integer (default: 0)>
+    How many threads each process should use. If 0, use the value in
+    ``~/.vwrc``, or the number of cores. This will be changed to 1 for ISIS
     cameras when ``--use-approx-camera-models`` is not set, as ISIS is
     single-threaded. Not all parts of the computation benefit from parallelization.
 
