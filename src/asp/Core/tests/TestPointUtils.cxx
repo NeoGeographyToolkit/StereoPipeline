@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -18,6 +18,9 @@
 
 #include <test/Helpers.h>
 #include <asp/Core/PointUtils.h>
+
+#include <vw/Image/ImageView.h>
+#include <vw/Core/Exception.h>
 
 using namespace vw;
 
@@ -150,6 +153,59 @@ TEST(PointUtils, PcdReader) {
   }
   EXPECT_FALSE(reader.ReadNextPoint());
 
+}
+
+// A small cloud of ECEF points at the given height above the datum. Some
+// points are left as (0, 0, 0), which means no data.
+vw::ImageView<vw::Vector3> makeCloud(vw::Datum const& datum, double height) {
+  vw::ImageView<vw::Vector3> cloud(40, 30);
+  for (int col = 0; col < cloud.cols(); col++) {
+    for (int row = 0; row < cloud.rows(); row++) {
+      if (col % 7 == 0)
+        continue;
+      vw::Vector3 llh(-111.0 + 0.001 * col, 39.0 + 0.001 * row, height);
+      cloud(col, row) = datum.geodetic_to_cartesian(llh);
+    }
+  }
+  return cloud;
+}
+
+TEST(PointUtils, GuessDatum) {
+  vw::Datum datum;
+  EXPECT_TRUE(asp::guessDatum(6378137.0 + 700000.0, datum));
+  EXPECT_EQ(datum.name(), vw::Datum("WGS84").name());
+  EXPECT_TRUE(asp::guessDatum(3396190.0 + 300000.0, datum));
+  EXPECT_EQ(datum.name(), vw::Datum("D_MARS").name());
+  EXPECT_TRUE(asp::guessDatum(1737400.0 + 50000.0, datum));
+  EXPECT_EQ(datum.name(), vw::Datum("D_MOON").name());
+  // A camera in a local frame, or far from all three bodies
+  EXPECT_FALSE(asp::guessDatum(10.0, datum));
+  EXPECT_FALSE(asp::guessDatum(5.0e+6, datum));
+}
+
+TEST(PointUtils, CheckCloudDatum) {
+  vw::Datum wgs84("WGS84"), nad27("NAD27"), moon("D_MOON"), mars("D_MARS");
+
+  // Datums of the same body pass
+  vw::ImageView<vw::Vector3> earth = makeCloud(wgs84, 2000.0);
+  EXPECT_NO_THROW(asp::checkCloudDatum(earth, wgs84));
+  EXPECT_NO_THROW(asp::checkCloudDatum(earth, nad27));
+  vw::ImageView<vw::Vector3> lunar = makeCloud(moon, -3000.0);
+  EXPECT_NO_THROW(asp::checkCloudDatum(lunar, moon));
+
+  // A datum of another body fails
+  EXPECT_THROW(asp::checkCloudDatum(earth, moon), vw::ArgumentErr);
+  EXPECT_THROW(asp::checkCloudDatum(earth, mars), vw::ArgumentErr);
+  EXPECT_THROW(asp::checkCloudDatum(lunar, wgs84), vw::ArgumentErr);
+
+  // A cloud in a local frame, or with no valid points, is not checked
+  vw::ImageView<vw::Vector3> local(10, 10);
+  for (int col = 0; col < local.cols(); col++)
+    for (int row = 0; row < local.rows(); row++)
+      local(col, row) = vw::Vector3(col + 1.0, row, 5.0);
+  EXPECT_NO_THROW(asp::checkCloudDatum(local, moon));
+  vw::ImageView<vw::Vector3> empty(10, 10);
+  EXPECT_NO_THROW(asp::checkCloudDatum(empty, moon));
 }
 
 } // namespace asp
