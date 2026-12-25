@@ -1500,8 +1500,6 @@ void jitterSolvePass(int                                 pass,
   else
     options.num_threads = opt.num_threads;
   // This is supposed to help with speed in a certain size range
-  options.linear_solver_type = ceres::SPARSE_SCHUR;
-  options.use_explicit_schur_complement = true;
   options.linear_solver_type  = ceres::ITERATIVE_SCHUR;
   options.preconditioner_type = ceres::SCHUR_JACOBI;
   options.use_explicit_schur_complement = false; // Only matters with ITERATIVE_SCHUR
