@@ -32,6 +32,9 @@ parallel_stereo (:numref:`parallel_stereo`):
   * With ``--propagate-errors`` and DG images mapprojected with DG cameras, use
     the satellite covariances when no horizontal stddev is set, as for raw DG
     images (:numref:`error_propagation`).
+  * Fail with a clear message on a restart at the blending or refinement step
+    after the per-tile correlation results were removed. Name the tile when a
+    tile step fails.
 
 sparse_disp (:numref:`sparse_disp`):
   * Renamed subpixel mode 1 to 20, to be distinct from stereo subpixel mode 1
@@ -53,7 +56,28 @@ bundle_adjust (:numref:`bundle_adjust`):
   * When matching interest points per tile, a failure in one tile no longer skips
     the rest of the tiles in that job.
 
+point2dem (:numref:`point2dem`):
+  * Fixed a crash when ``--t_srs`` is an EPSG code and ``--datum`` is set. The
+    datum set with ``--datum`` or the semi-axes replaces the one in ``--t_srs``
+    for any form of it, as documented.
+  * A ``--t_srs`` or ``--csv-srs`` with no datum or ellipsoid uses the datum of
+    the input cloud or the one set with ``--datum``. Before, WGS84 was used, also
+    for other planets. Fail if no datum is known.
+  * Fail if the datum is of another planet than the input cloud. The same holds
+    for ``point2las``.
+
 Misc:
+  * A projection string with no datum or ellipsoid uses the datum the tool
+    already has in ``mapproject``, ``dem_mosaic``, ``pc_align``, and for CSV
+    files, or else fails. Before, WGS84 was used. ``cam_gen`` with ``--vendor``
+    applies ``--datum``.
+  * ``image_calc`` reads the first band of a multi-band image, as documented.
+    Before, an image with 3 or 4 bands gave the mean of the first three.
+  * ``image2qtree`` no longer makes black tiles for 8-bit images, and scales
+    16-bit and float images properly. Fixed ``--nodata``, ``--normalize``, and
+    ``--tile-size`` (:numref:`image2qtree`).
+  * ``dem_mosaic`` fails if ``--tr`` is not positive. ``jitter_solve`` and
+    ``cam_gen`` fail on a missing or bad input adjustment.
   * Removed the remaining OpenEXR support. The left and right alignment
     matrices are read only from plain text files (:numref:`outputfiles`).
 
