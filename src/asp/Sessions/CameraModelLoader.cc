@@ -64,11 +64,6 @@ CameraModelLoader::~CameraModelLoader() {
   xercesc::XMLPlatformUtils::Terminate();
 }
 
-boost::shared_ptr<vw::CameraModel>
-CameraModelLoader::load_pinhole_camera_model(std::string const& path) const {
-  return vw::load_pinhole_camera_model(path);
-}
-
 // Load an RPC camera file
 // - TODO: Move to another file
 boost::shared_ptr<vw::CameraModel>
