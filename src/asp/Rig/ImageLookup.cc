@@ -276,7 +276,6 @@ void lookupImagesAndBrackets(// Inputs
           // Check if the found time is in the bracket. Note how we allow
           // found_time == beg_timestamp if there's no other choice.
           bool is_in_bracket = (beg_timestamp <= found_time && found_time < end_timestamp);
-          double curr_dist = std::abs(found_time - mid_timestamp);
 
           // Must respect the bracket length, unless best time equals beg time,
           // as then the bracketing is not going to be used.
@@ -307,7 +306,6 @@ void lookupImagesAndBrackets(// Inputs
           std::string best_image_name;
           double best_dist = 1.0e+100;
           double best_time = -1.0;
-          best_dist = 1.0e+100;
           // loop over found images to find the closest one to the midpoint. Save 
           // that as best image, and update best_time and best_image_name, and best_dist.
           for (size_t i = 0; i < found_times.size(); i++) {
