@@ -270,8 +270,14 @@ bool init_cams(asp::BaBaseOptions const& opt, asp::BaState & ba_state,
 
   // Apply any initial transform to params
   if (initial_transform_file != "") {
+    // The scale is in the upper-left 3x3 block. The last row may not be set.
+    double scale = pow(vw::det(vw::submatrix(initial_transform, 0, 0, 3, 3)), 1.0/3.0);
+    if (opt.stereo_session != "csm" && std::abs(scale - 1.0) > 1e-6)
+      vw::vw_out(vw::WarningMessage)
+        << "The initial transform has a scale of " << scale << ". The camera "
+        << "adjustments have only a rotation and translation, so the scale is "
+        << "approximated. The result may be off, more so for linescan cameras.\n";
     if (opt.stereo_session == "csm") {
-      double scale = pow(vw::det(initial_transform), 1.0/3.0);
       if (std::abs(scale - 1.0) > 1e-6) {
         // TODO(oalexan1): This gives wrong results for now so needs to be sorted out.
         // Likely the only way to apply a scale to a linescan camera is to multiply
