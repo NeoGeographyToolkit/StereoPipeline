@@ -51,7 +51,7 @@ Usage
 Command-line options
 ~~~~~~~~~~~~~~~~~~~~
 
---t_orientation <horizontal>
+--orientation <string (default: horizontal)>
     Specify the image layout.  Currently only supports horizontal.
 
 --reverse

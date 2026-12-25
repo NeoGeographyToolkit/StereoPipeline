@@ -30,8 +30,8 @@ slightly more accurate models.
 
 Command-line options for add_spot_rpc:
 
--o, --output-prefix <arg>
-    Specify the output prefix.
+-o, --output-path <arg>
+    Specify the output file.
 
 --min-height <arg (default: 0)>
     The minimum height (in meters) above the WGS84 datum of the
