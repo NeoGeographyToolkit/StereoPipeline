@@ -22,10 +22,6 @@
 
 namespace asp {
 
-// Set an env var and check for success. Use the setenv() function,
-// which is not problematic, as putenv().
-void setEnvVar(std::string const& var, std::string const& val);
-
 // Set some env vars needed by all ASP programs. See the .cc for details.
 void set_asp_env_vars();
 
