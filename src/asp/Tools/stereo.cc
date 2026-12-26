@@ -42,6 +42,7 @@
 #include <vw/FileIO/DiskImageUtils.h>
 #include <vw/FileIO/FileTypes.h>
 #include <vw/FileIO/FileUtils.h>
+#include <vw/FileIO/LogUtils.h>
 #include <vw/InterestPoint/MatcherIO.h>
 
 #include <boost/filesystem.hpp>
@@ -743,7 +744,7 @@ void parseStereoHelper(int argc, char *argv[], ASPGlobalOptions& opt,
 
   // Turn on logging to file, except for stereo_parse, as that one is called
   // all the time, and for per-tile runs if asked to skip their logs.
-  std::string prog_name = extract_prog_name(argv[0]);
+  std::string prog_name = vw::extractProgName(argv[0]);
   bool skip_log = (stereo_settings().skip_tile_logs &&
                    !stereo_settings().output_prefix_override.empty());
   if (prog_name.find("stereo_parse") == std::string::npos && !skip_log)

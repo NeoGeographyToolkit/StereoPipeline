@@ -40,6 +40,7 @@
 #include <vw/Stereo/Correlation.h>
 #include <vw/Core/Stopwatch.h>
 #include <vw/FileIO/DiskImageView.h>
+#include <vw/FileIO/EnvUtils.h>
 #include <vw/Cartography/GeoReferenceUtils.h>
 
 #include <xercesc/util/PlatformUtils.hpp>
@@ -1473,11 +1474,11 @@ void stereo_correlation_1D(ASPGlobalOptions& opt) {
       std::string plugin_lib = it2->second;
 
       // Set up the environemnt
-      asp::setEnvVar("LD_LIBRARY_PATH", plugin_lib);   // For Linux
-      asp::setEnvVar("DYLD_LIBRARY_PATH", plugin_lib); // For OSX
+      vw::setEnvVar("LD_LIBRARY_PATH", plugin_lib);   // For Linux
+      vw::setEnvVar("DYLD_LIBRARY_PATH", plugin_lib); // For OSX
       vw_out() << "Path to libraries: " << plugin_lib << std::endl;
       for (auto it = env_vars_map.begin(); it != env_vars_map.end(); it++)
-        asp::setEnvVar(it->first, it->second);
+        vw::setEnvVar(it->first, it->second);
       
       // Call an external program which will write the disparity to disk
       std::string cmd = plugin_path + " " + options + " " 

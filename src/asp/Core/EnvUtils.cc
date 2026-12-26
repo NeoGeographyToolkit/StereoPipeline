@@ -18,6 +18,7 @@
 #include <asp/Core/EnvUtils.h>
 #include <vw/Core/Exception.h>
 #include <vw/Core/Log.h>
+#include <vw/FileIO/EnvUtils.h>
 
 #include <vw/vw_config.h> // must come before asp_config.h, defines VW_BOOST_VERSION
 #include <asp/asp_config.h> // defines ASP_HAVE_PKG_ISIS
@@ -32,16 +33,6 @@
 namespace fs = boost::filesystem;
 
 namespace asp {
-
-// Set an env var and check for success. Use the setenv() function,
-// which is not problematic, as putenv().
-void setEnvVar(std::string const& var, std::string const& val) {
-  
-  bool overwrite = true;
-   if (setenv(var.c_str(), val.c_str(), overwrite) != 0)
-    vw::vw_throw(vw::ArgumentErr() << "Failed to set environment variable: " << var
-              << " to value: " << val << ".\n");
-}
 
 // A function to set the environmental variables ISISROOT, QT_PLUGIN_PATH,
 // GDAL_DATA, and PROJ_LIB. In packaged build mode, set these with the help of
@@ -70,7 +61,7 @@ void set_asp_env_vars() {
       }
     }
   }
-  asp::setEnvVar("ISISROOT", base_dir);
+  vw::setEnvVar("ISISROOT", base_dir);
   if (!fs::exists(std::string(getenv("ISISROOT")) + "/IsisPreferences")) 
     vw::vw_throw(vw::ArgumentErr() << "Cannot find IsisPreferences in "
                  << getenv("ISISROOT"));
@@ -88,43 +79,30 @@ void set_asp_env_vars() {
   if (!fs::exists(base_dir + "/lib/qt6/plugins") && !fs::exists(base_dir + "/plugins"))
     base_dir = ASP_DEPS_DIR; // This is defined at compile time
   std::string qt_path = base_dir + "/lib/qt6/plugins:" + base_dir + "/plugins";
-  asp::setEnvVar("QT_PLUGIN_PATH", qt_path);
+  vw::setEnvVar("QT_PLUGIN_PATH", qt_path);
   // A missing Qt plugin dir only affects the GUI. Warn rather than abort, so
   // command-line tools that use no Qt, such as point2dem, still run.
   if (!fs::exists(base_dir + "/lib/qt6/plugins") && !fs::exists(base_dir + "/plugins"))
     vw::vw_out(vw::WarningMessage) << "Cannot find Qt plugins in "
                  << qt_path << ". The GUI may not work.\n";
 
-  // Set GDAL_DATA and check for share/gdal
-  asp::setEnvVar("GDAL_DATA", base_dir + "/share/gdal");  
-  if (!fs::exists(std::string(getenv("GDAL_DATA")))) 
+  // Set GDAL_DATA, GDAL_DRIVER_PATH, PROJ_LIB, and PROJ_DATA, and check the
+  // data dirs exist. The GDAL plugins may be in lib/gdalplugins or lib, as
+  // BinaryBuilder moves them.
+  // TODO(oalexan1): Figure out why this happens.
+  vw::setGdalEnvVars(base_dir);
+  if (!fs::exists(std::string(getenv("GDAL_DATA"))))
     vw::vw_throw(vw::ArgumentErr() << "Cannot find GDAL data in "
                  << getenv("GDAL_DATA"));
-
-  // Set GDAL_DRIVER_PATH and check for share/gdal. There are two locations, because
-  // BinaryBuilder moves the plugins from lib/gdalplugins to lib.
-  // TODO(oalexan1): Figure out why this happens.
-  asp::setEnvVar("GDAL_DRIVER_PATH", base_dir + "/lib/gdalplugins:" + base_dir + "/lib");  
-  
-  // Older proj api
-  // Set PROJ_LIB and check for share/proj
-  asp::setEnvVar("PROJ_LIB", base_dir + "/share/proj");
-  if (!fs::exists(std::string(getenv("PROJ_LIB")))) 
-    vw::vw_throw(vw::ArgumentErr() << "Cannot find PROJ data in "
-                 << getenv("PROJ_LIB"));
-
-  // Newer proj api
-  // Set PROJ_DATA and check for share/proj
-  asp::setEnvVar("PROJ_DATA", base_dir + "/share/proj");
-  if (!fs::exists(std::string(getenv("PROJ_DATA")))) 
+  vw::setProjEnvVars(base_dir);
+  if (!fs::exists(std::string(getenv("PROJ_DATA"))))
     vw::vw_throw(vw::ArgumentErr() << "Cannot find PROJ data in "
                  << getenv("PROJ_DATA"));
 
   // Force the US English locale as long as ASP is running to avoid
-  // ISIS choking on a decimal separator which shows up as a comma for 
+  // ISIS choking on a decimal separator which shows up as a comma for
   // some reason.
-  asp::setEnvVar("LC_ALL", "en_US.UTF-8");
-  asp::setEnvVar("LANG", "en_US.UTF-8");
+  vw::setLocaleEnvVars();
 }
 
 } // end namespace asp
