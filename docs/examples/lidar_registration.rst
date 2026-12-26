@@ -98,15 +98,17 @@ With GCP on every image, each camera is adjusted on its own::
 Then the image is mapprojected again with ``--bundle-adjust-prefix ba/run``.
 
 For the 47 images, this brings the median offset to the lidar from 1.7 m to
-under 0.2 m. A joint adjustment of all images, with GCP on each and with tie
-points between them, gives the same absolute accuracy.
+under 0.2 m.
 
-Many images, few GCP
+Many images together
 ~~~~~~~~~~~~~~~~~~~~
 
-Often GCP can be found in only a few images, for example where the ground
-changes a lot. Then all images are adjusted together, with tie points between
-them, a DEM constraint to keep the heights in place, and GCP on one image.
+The images are then adjusted together, with tie points between them and a DEM
+constraint to keep the heights in place. This makes the images agree with each
+other. Three cases are compared: GCP on every image (all those made above), a
+few GCP on each image, and a few GCP on only one image. The last two stand for
+the common case where few GCP can be found, for example where the ground changes
+a lot.
 
 Tie points
 ^^^^^^^^^^
@@ -131,7 +133,24 @@ Only the match files of this run are used later.
 The joint adjustment
 ^^^^^^^^^^^^^^^^^^^^
 
-Here ``few.gcp`` holds 10 GCP on one of the images, spread over it::
+With all the GCP of every image::
+
+    bundle_adjust -t rpc                           \
+      --image-list images.txt                      \
+      --camera-list images.txt                     \
+      image1.gcp image2.gcp ... --fix-gcp-xyz      \
+      --max-gcp-to-tri-points-ratio 1              \
+      --match-files-prefix ba_tie/run              \
+      --heights-from-dem lidar_dsm_3m.tif          \
+      --heights-from-dem-uncertainty 10            \
+      --num-iterations 100                         \
+      -o ba_all/run
+
+The option ``--max-gcp-to-tri-points-ratio 1`` keeps a random subset of at most
+as many GCP as tie points, so the GCP do not dominate (:numref:`gcp_vs_tri`).
+
+With few GCP, here ``few.gcp`` holds 10 GCP on one of the images, spread over
+it::
 
     bundle_adjust -t rpc                           \
       --image-list images.txt                      \
@@ -253,7 +272,7 @@ mapprojection::
     cam_test --image image.tif                 \
       --cam1 image.tif --cam2 image.tif        \
       --session1 rpc --session2 rpc            \
-      --cam1-bundle-adjust-prefix ba_ref/run   \
+      --cam1-bundle-adjust-prefix ba_all/run   \
       --cam2-bundle-adjust-prefix ba_few/run   \
       --height-above-datum 600                 \
       --sample-rate 200
