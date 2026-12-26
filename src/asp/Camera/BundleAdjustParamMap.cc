@@ -276,7 +276,8 @@ bool init_cams(asp::BaBaseOptions const& opt, asp::BaState & ba_state,
       vw::vw_out(vw::WarningMessage)
         << "The initial transform has a scale of " << scale << ". The camera "
         << "adjustments have only a rotation and translation, so the scale is "
-        << "approximated. The result may be off, more so for linescan cameras.\n";
+        << "applied exactly only at the camera center. This is exact for frame "
+        << "cameras, and approximate for linescan and RPC cameras.\n";
     if (opt.stereo_session == "csm") {
       if (std::abs(scale - 1.0) > 1e-6) {
         // TODO(oalexan1): This gives wrong results for now so needs to be sorted out.
