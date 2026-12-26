@@ -278,14 +278,17 @@ bool init_cams(asp::BaBaseOptions const& opt, asp::BaState & ba_state,
         << "adjustments have only a rotation and translation, so the scale is "
         << "applied exactly only at the camera center. This is exact for frame "
         << "cameras, and approximate for linescan and RPC cameras.\n";
-    if (opt.stereo_session == "csm") {
-      if (std::abs(scale - 1.0) > 1e-6) {
-        // TODO(oalexan1): This gives wrong results for now so needs to be sorted out.
-        // Likely the only way to apply a scale to a linescan camera is to multiply
-        // all camera centers by the scale. Using a rotation and translation center
-        // like for AdjustedCameraModel is not enough.
-        vw_throw(ArgumentErr()
-                 << "CSM camera models do not support applying a transform with a scale.\n");
+    if (opt.stereo_session == "csm" && std::abs(scale - 1.0) > 1e-6) {
+      // A scale is exact for frame cameras, as it is applied at the camera center.
+      // TODO(oalexan1): For linescan cameras, all camera centers likely must be
+      // multiplied by the scale. A rotation and translation as for
+      // AdjustedCameraModel is not enough.
+      for (size_t icam = 0; icam < opt.camera_models.size(); icam++) {
+        vw::CamPtr cam = vw::unadjusted_model(opt.camera_models[icam]);
+        asp::CsmModel const* csm_model = dynamic_cast<asp::CsmModel const*>(cam.get());
+        if (csm_model == NULL || !csm_model->isFrame())
+          vw_throw(ArgumentErr() << "CSM camera models other than frame do not "
+                   << "support applying a transform with a scale.\n");
       }
     }
 
