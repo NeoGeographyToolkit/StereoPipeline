@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2025, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -30,6 +30,8 @@
 
 #include <vw/InterestPoint/MatcherIO.h>
 #include <vw/Cartography/GeoTransform.h>
+
+#include <boost/filesystem.hpp>
 
 #include <set>
 
@@ -278,9 +280,11 @@ void findPairwiseMatches(asp::BaOptions & opt, // will change
         asp::matchesFromMapprojImages(i, j, opt, session, map_files, mapproj_dem,
                                        dem_georef, interp_dem, match_file);
 
-      // Compute the coverage fraction
+      // Compute the coverage fraction. No match file is written if there are no
+      // matches.
       std::vector<vw::InterestPoint> ip1, ip2;
-      vw::read_match_file(match_file, ip1, ip2, matches_as_txt);
+      if (boost::filesystem::exists(match_file))
+        vw::read_match_file(match_file, ip1, ip2, matches_as_txt);
       int right_ip_width = rsrc1->cols() *
                             static_cast<double>(100-opt.ip_edge_buffer_percent)/100.0;
       Vector2i ip_size(right_ip_width, rsrc1->rows());
