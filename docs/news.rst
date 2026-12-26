@@ -52,6 +52,8 @@ bundle_adjust (:numref:`bundle_adjust`):
     the Hamming distance, as for ORB, since their descriptors are binary.
   * When matching interest points per tile, a failure in one tile no longer skips
     the rest of the tiles in that job.
+  * An initial transform with a scale can be applied to CSM Frame cameras, and
+    this is exact. Warn that for linescan and RPC cameras it is approximate.
 
 point2dem (:numref:`point2dem`):
   * Fixed a crash when ``--t_srs`` is an EPSG code and ``--datum`` is set.

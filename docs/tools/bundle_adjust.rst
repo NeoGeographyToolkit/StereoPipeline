@@ -293,6 +293,10 @@ The initial transform can have a rotation, translation, and scale, and it is
 applied after the input adjustments are read, if those are present. An example
 is shown in :numref:`ba_pc_align`.
 
+The scale is applied exactly to Pinhole and CSM Frame cameras. For other
+cameras, it is exact only at the camera center, so the result is approximate for
+linescan and RPC cameras. A scale is not supported for CSM linescan cameras.
+
 .. _ba_validation:
 
 Validation
