@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2024, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -346,9 +346,11 @@ void StereoSession::imageAlignment(// Inputs
                     match_filename, left_ip_filename, right_ip_filename);
 
   // Load the interest points results from the file we just wrote
+  // No match file is written if there are no matches
   std::vector<vw::InterestPoint> left_ip, right_ip;
   vw::vw_out() << "Reading match file: " << match_filename << "\n";
-  vw::read_match_file(match_filename, left_ip, right_ip, matches_as_txt);
+  if (boost::filesystem::exists(match_filename))
+    vw::read_match_file(match_filename, left_ip, right_ip, matches_as_txt);
 
   // Compute the appropriate alignment matrix based on the input points
   if (stereo_settings().alignment_method == "homography") {
@@ -513,9 +515,11 @@ void matchIpNoCams(std::string const& image1,
                cam1, cam2,
                match_file);
                
-  // Read the match files from disk
+  // Read the match files from disk. No match file is written if there are no
+  // matches.
   vw::vw_out() << "Reading matches from: " << match_file << "\n";
-  vw::read_match_file(match_file, matched_ip1, matched_ip2, matches_as_txt);
+  if (boost::filesystem::exists(match_file))
+    vw::read_match_file(match_file, matched_ip1, matched_ip2, matches_as_txt);
    
   return;
 }
