@@ -270,7 +270,7 @@ bool init_cams(asp::BaBaseOptions const& opt, asp::BaState & ba_state,
 
   // Apply any initial transform to params
   if (initial_transform_file != "") {
-    // The scale is in the upper-left 3x3 block. The last row may not be set.
+    // The scale is the cube root of the determinant of the upper-left 3x3 block
     double scale = pow(vw::det(vw::submatrix(initial_transform, 0, 0, 3, 3)), 1.0/3.0);
     if (opt.stereo_session != "csm" && std::abs(scale - 1.0) > 1e-6)
       vw::vw_out(vw::WarningMessage)

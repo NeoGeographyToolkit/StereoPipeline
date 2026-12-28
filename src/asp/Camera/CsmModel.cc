@@ -826,7 +826,7 @@ void applyTransformToState(ModelT const * model,
                            std::string & modelState) {
 
   // Applying a scale is supported only for frame cameras, done separately.
-  double scale = pow(det(transform), 1.0/3.0);
+  double scale = pow(det(submatrix(transform, 0, 0, 3, 3)), 1.0/3.0);
   if (std::abs(scale - 1.0) > 1e-6)
     vw_throw(ArgumentErr()
              << "CSM camera models do not support applying a transform with a scale.\n");
@@ -888,11 +888,8 @@ void applyTransformToState(csm::RasterGM const* gm_model,
   UsgsAstroFrameSensorModel const* frame_model
     = dynamic_cast<UsgsAstroFrameSensorModel const*>(gm_model);
   if (!success && frame_model != NULL) {
-    double scale = pow(det(submatrix(transform, 0, 0, 3, 3)), 1.0/3.0);
-    if (std::abs(scale - 1.0) > 1e-6)
-      applyScaledTransformToFrameState(frame_model, transform, modelState);
-    else
-      applyTransformToState(frame_model, transform, modelState);
+    // Exact for any scale, as for Pinhole cameras
+    applyScaledTransformToFrameState(frame_model, transform, modelState);
     success = true;
   }
 
