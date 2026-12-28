@@ -2953,8 +2953,8 @@ Highlights:
 
 stereo
     * Added jitter correction for Digital Globe linescan imagery.
-    * Bug fix for stereo with map-projected images using the RPC
-      session (e.g, for map-projected Pleiades imagery).
+    * Bug fix for stereo with mapprojected images using the RPC
+      session (e.g, for mapprojected Pleiades imagery).
     * Added OpenCV-based SIFT and ORB interest point finding options.
 
 bundle_adjust
@@ -2992,7 +2992,7 @@ stereo_gui
 Other:
 
 stereo
-    * If the input images are map-projected (georeferenced) and
+    * If the input images are mapprojected (georeferenced) and
       alignment method is none, all image outputs of stereo are
       georeferenced as well, such as GoodPixelMap, D_sub, disparity,
       etc. As such, all these data can be overlaid in stereo_gui.
@@ -3027,7 +3027,7 @@ stereo_gui
    * Added the option ``--match-file`` to view interest point matches.
    * Added the options ``--delete-temporary-files-on-exit`` and
      ``--create-image-pyramids-only``.
-   * Can read the georeference of map-projected ISIS cubes.
+   * Can read the georeference of mapprojected ISIS cubes.
 
 point2dem
    * Respect ``--t_projwin`` to the letter.
@@ -3068,7 +3068,7 @@ RELEASE 2.5.0, August 31, 2015
 
 Improved speed, coverage, and accuracy for areas with steep slopes
 for ISIS, RPC and Pinhole cameras by implementing stereo using
-images map-projected onto an existing DEM. This mapprojection is
+images mapprojected onto an existing DEM. This mapprojection is
 multi-process and hence much faster than cam2map. This
 functionality was previously available only for Digital Globe
 images.
@@ -3366,8 +3366,8 @@ stereo_fltr:
 stereo_tri:
     * Added ability to save triangulation error for a DEM as a 3D
       North-East-Down vector rather than just its magnitude.
-    * When acting on map-projected images, handle the case when the
-      DEM used for map-projection does not completely encompass the
+    * When acting on mapprojected images, handle the case when the
+      DEM used for mapprojection does not completely encompass the
       images.
 
 pc_align:
@@ -3422,7 +3422,7 @@ TOOLS:
   to use rather than to the overall input data sizes.
 
 - Added lronac2mosaic.py, a tool for merging the LE and RE images
-  from the LRONAC camera into a single map-projected image.  The
+  from the LRONAC camera into a single mapprojected image.  The
   output images can be fed into the stereo tool to generate DEMs.
 
 - rpc_maprpoject and orthoproject are combined into a single tool

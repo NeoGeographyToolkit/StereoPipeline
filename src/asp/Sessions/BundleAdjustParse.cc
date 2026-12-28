@@ -1244,7 +1244,7 @@ void handleBaArgs(int argc, char *argv[], asp::BaOptions& opt) {
 
     // Mapprojection
     ("mapprojected-data",  po::value(&opt.mapprojected_data)->default_value(""),
-     "Given map-projected versions of the input images and the DEM they were mapprojected "
+     "Given mapprojected versions of the input images and the DEM they were mapprojected "
      "onto, create interest point matches between the mapprojected images. Unproject and "
      "save those matches, then continue with bundle adjustment. Existing match files will "
      "be reused. Specify the mapprojected images and the DEM as a string in quotes, "

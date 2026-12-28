@@ -301,7 +301,7 @@ void createImageMasks(ASPGlobalOptions & opt,
 
   // Intersect the left mask with the warped version of the right
   // mask, and vice-versa to reduce noise, if the images
-  // are map-projected.
+  // are mapprojected.
   vw_out() << "Writing masks: " << left_mask_file << ' ' << right_mask_file << ".\n";
   if (has_left_georef && has_right_georef && opt.session->isMapProjected()) {
 
@@ -355,9 +355,9 @@ void createImageMasks(ASPGlobalOptions & opt,
     opt.raster_tile_size = orig_tile_size;
 
   } else {
-    // No DEM to map-project to.
+    // No DEM to mapproject to.
     // TODO: Even so, the trick above with intersecting the masks will still work,
-    // if the images are map-projected (such as with cam2map-ed cubes),
+    // if the images are mapprojected (such as with cam2map-ed cubes),
     // but this would require careful research.
     vw::block_write_gdal_image(left_mask_file, apply_mask(left_mask),
                                  has_left_georef, left_georef,

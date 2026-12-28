@@ -1588,16 +1588,16 @@ Fetch the MOC images anc convert them to ISIS cubes.
      ISIS> mocproc from=E0201461.imq to=E0201461.cub mapping=no
      ISIS> mocproc from=M0100115.imq to=M0100115.cub mapping=no
 
-Note that the resulting images are not map-projected. That because bundle
+Note that the resulting images are not mapprojected. That because bundle
 adjustment requires the ability to project arbitrary 3D points into the camera
-frame. The process of map-projecting an image dissociates the camera model from
-the image. Map-projecting can be perceived as the generation of a new infinitely
+frame. The process of mapprojecting an image dissociates the camera model from
+the image. Mapprojecting can be perceived as the generation of a new infinitely
 large camera sensor that may be parallel to the surface, a conic shape, or
 something more complex. That makes it extremely hard to project a random point
 into the camera's original model. The math would follow the transformation from
 projection into the camera frame, then projected back down to surface that ISIS
 uses, then finally up into the infinitely large sensor. ``Jigsaw`` does not
-support this and thus does not operate on map-projected images. 
+support this and thus does not operate on mapprojected images. 
 
 ASP's ``bundle_adjust`` program, however, can create and match features
 on mapprojected images, and then project those into the original images

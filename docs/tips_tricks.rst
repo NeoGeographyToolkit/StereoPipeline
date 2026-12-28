@@ -13,10 +13,10 @@ in the least amount of time.
    small region and to tune parameters (:numref:`stereo_gui`). For ISIS
    images, crop the stereo pair to a small region of interest (using the
    ISIS ``crop`` command while retaining SPICE information, or
-   ``cam2map4stereo.py`` for map-projected images).
+   ``cam2map4stereo.py`` for mapprojected images).
 
 -  The highest quality results with ASP can be obtained with
-   map-projected images (:numref:`mapproj-example`).
+   mapprojected images (:numref:`mapproj-example`).
 
 -  Run stereo on multiple machines (:numref:`parallel_stereo`).
 

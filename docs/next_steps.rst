@@ -1525,7 +1525,7 @@ The `asp_plot <https://github.com/uw-cryo/asp_plot>`__ Python package can be
 used to generate diagnostic plots and comprehensive PDF reports from ASP
 outputs. It provides visualization of stereo DEMs (hillshades, colormaps,
 difference maps), bundle adjustment residuals, interest point matches,
-map-projected image overlays, CSM camera model comparisons, and stereo
+mapprojected image overlays, CSM camera model comparisons, and stereo
 geometry. For Earth-based datasets, it also supports comparison against ICESat-2
 altimetry data via `SlideRule <https://slideruleearth.io/>`_.
 

@@ -55,7 +55,7 @@ processes a wide variety of cameras with varying degrees of metadata
 quality, the standard assumption with SGM that the disparity search
 can be performed only along a one-dimensional epipolar line does not
 hold when the alignment method is not ``local_epipolar`` or for
-map-projected images.
+mapprojected images.
 
 The other major change is that ASP's implementation uses a
 multi-resolution hierarchical search combined with a compressed memory

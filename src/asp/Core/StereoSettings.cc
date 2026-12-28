@@ -149,7 +149,7 @@ PreProcessingDescription::PreProcessingDescription():
     ("normalize-ip-tiles", po::bool_switch(&global.ip_normalize_tiles)->default_value(false)->implicit_value(true),
       "Individually normalize tiles used for IP detection.")
     ("dem", po::value(&global.dem)->default_value(""),
-      "Input DEM for processing map-projected images. Can be used instead of "
+      "Input DEM for processing mapprojected images. Can be used instead of "
       "specifying the DEM as the last positional argument.")
     ("matches-as-txt",
      po::bool_switch(&global.matches_as_txt)->default_value(false)->implicit_value(true),
@@ -540,7 +540,7 @@ TriangulationDescription::TriangulationDescription():
 
     ("unalign-disparity", po::bool_switch(&global.unalign_disparity)->default_value(false)->implicit_value(true),
     "Unalign the F.tif disparity to be between the raw images (before mapprojection or alignment). The result is saved to a file named <output prefix>-unaligned-D.tif.")
-    ("num-matches-from-disparity", po::value(&global.num_matches_from_disparity)->default_value(0), "Create a match file with this many points uniformly sampled from the stereo disparity. The matches are between original images (that is, before any alignment or map-projection). See also num-matches-from-disp-triplets.")
+    ("num-matches-from-disparity", po::value(&global.num_matches_from_disparity)->default_value(0), "Create a match file with this many points uniformly sampled from the stereo disparity. The matches are between original images (that is, before any alignment or mapprojection). See also num-matches-from-disp-triplets.")
     ("num-matches-from-disp-triplets", po::value(&global.num_matches_from_disp_triplets)->default_value(0),
       "Create a match file with this many points uniformly sampled from the stereo "
       "disparity, while making sure that if there are more than two images, a set of ground "

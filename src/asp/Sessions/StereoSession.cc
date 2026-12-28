@@ -87,7 +87,7 @@ namespace asp {
                         m_left_map_proj_model, m_right_map_proj_model);
   }
 
-  // Read keywords that describe how the images were map-projected.
+  // Read keywords that describe how the images were mapprojected.
   // Do sanity checks.
   void read_mapproj_header_session(std::string const& map_file,
                                    std::string const& input_cam_file,
@@ -380,7 +380,7 @@ vw::GeoReference StereoSession::get_georef() {
 
   vw::GeoReference georef;
 
-  // First try to see if the image is map-projected.
+  // First try to see if the image is mapprojected.
   bool has_georef = read_georeference(georef, m_left_image_file);
 
   bool has_datum = false;

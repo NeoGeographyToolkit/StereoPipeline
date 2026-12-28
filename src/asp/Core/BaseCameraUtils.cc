@@ -186,7 +186,7 @@ vw::Vector2 camera_pixel_offset(bool isMapProjected,
                                 std::string const& left_image_file,
                                 std::string const& right_image_file,
                                 std::string const& curr_image_file) {
-  // For map-projected images we don't apply a pixel offset.
+  // For mapprojected images we don't apply a pixel offset.
   // When we need to do stereo on cropped images, we just
   // crop the images together with their georeferences.
   if (isMapProjected)
