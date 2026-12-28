@@ -49,7 +49,7 @@ rotating the original cameras which took the pictures, (3) a 3D
 rotation that achieves epipolar rectification (only implemented for
 Pinhole sessions for missions like MER or K10, see
 :numref:`mer-example` and :numref:`k10example`) or (4)
-map-projection of both the left and right images using the ISIS
+mapprojection of both the left and right images using the ISIS
 ``cam2map`` command or through the more general ``mapproject`` tool
 that works for any cameras supported by ASP (see :numref:`mapproj-example`
 for the latter). The first three options can be applied automatically
@@ -59,7 +59,7 @@ or ``epipolar``, respectively.
 
 The latter option, running ``cam2map``, ``cam2map4stereo.py``, or
 ``mapproject``, must be done before invoking ``parallel_stereo``.
-Map-projecting the images using ISIS eliminates any
+Mapprojecting the images using ISIS eliminates any
 unusual distortion in the image due to the unusual camera acquisition
 modes (e.g. pitching "ROTO" maneuvers during image acquisition for MOC,
 or highly elliptical orbits and changing line exposure times for the ,
@@ -68,13 +68,13 @@ image pair that are due to large terrain features by taking the existing
 low-resolution terrain model into account (e.g. the :term:`MOLA`, :term:`LOLA`,
 :term:`NED`, or :term:`ULCN` 2005 models).
 
-In essence, map-projecting the images results in a pair of very closely
+In essence, mapprojecting the images results in a pair of very closely
 matched images that are as close to ideal as possible given existing
 information. This leaves only small perspective differences in the
 images, which are exactly the features that the stereo correlation
 process is designed to detect.
 
-For this reason, we recommend map-projection for pre-alignment of most
+For this reason, we recommend mapprojection for pre-alignment of most
 stereo pairs. Its only cost is longer triangulation times, as
 triangulation must undo the transforms applied to the images. In either
 case, pre-alignment is essential for performance because it bounds the
@@ -669,13 +669,13 @@ We will now describe how this works, but we also provide the
 ``cam2map4stereo.py`` program (:numref:`cam2map4stereo.py`) which does
 this automatically.
 
-The ISIS ``cam2map`` program will map-project these images::
+The ISIS ``cam2map`` program will mapproject these images::
 
     ISIS> cam2map from=M0100115.cub to=M0100115.map.cub
     ISIS> cam2map from=E0201461.cub to=E0201461.map.cub \
             map=M0100115.map.cub matchmap=true
 
-At this stage we can run the stereo program with map-projected images:
+At this stage we can run the stereo program with mapprojected images:
 
 ::
 
@@ -696,12 +696,12 @@ Advanced discussion of mapprojection
 ------------------------------------
 
 Notice the order in which the images were run through ``cam2map``. The
-first projection with ``M0100115.cub`` produced a map-projected image
+first projection with ``M0100115.cub`` produced a mapprojected image
 centered on the center of that image. The projection of ``E0201461.cub``
 used the ``map=`` parameter to indicate that ``cam2map`` should use the
 same map projection parameters as those of ``M0100115.map.cub``
 (including center of projection, map extents, map scale, etc.) in
-creating the projected image. By map-projecting the image with the worse
+creating the projected image. By mapprojecting the image with the worse
 resolution first, and then matching to that, we ensure two things: (1)
 that the second image is summed or scaled down instead of being
 magnified up, and (2) that we are minimizing the file sizes to make
@@ -777,7 +777,7 @@ intersection to use as the boundaries for ``cam2map``:
 
 The boundaries need to be set explicitly only for the first run of
 ``cam2map``, because the second one uses the ``map=`` parameter to mimic
-the map-projection of the first. These two images are not radically
+the mapprojection of the first. These two images are not radically
 different in spatial coverage, so this is only an example.
 
 Normally ``cam2map4stereo.py`` (:numref:`cam2map4stereo.py`) takes care of

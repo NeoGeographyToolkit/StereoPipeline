@@ -301,7 +301,7 @@ above.
       from=image.cub to=output_isis.cub
 
 The CSM and SPICE camera models differ somewhat in implementation. When
-comparing map-projected images obtained with the two, the pixel difference
+comparing mapprojected images obtained with the two, the pixel difference
 may be on the order of 1e-4, and the extents may differ too.
 
 However, ``mapproject`` and ``cam2map asp_map=true`` will still agree to

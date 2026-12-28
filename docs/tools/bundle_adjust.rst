@@ -1943,7 +1943,7 @@ Mapprojection
 ^^^^^^^^^^^^^
 
 --mapprojected-data <string (default: "")>
-    Given map-projected versions of the input images and the DEM they were
+    Given mapprojected versions of the input images and the DEM they were
     mapprojected onto, create interest point matches between the mapprojected
     images. Unproject and save those matches, then continue with bundle adjustment.
     Existing match files will be reused. Specify the mapprojected images and the

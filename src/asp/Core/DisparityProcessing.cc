@@ -563,7 +563,7 @@ public:
     vw::TransformPtr local_left_transform;
     vw::TransformPtr local_right_transform;
 
-    // For map-projected images the transforms are not thread-safe,
+    // For mapprojected images the transforms are not thread-safe,
     // hence need to make a copy of them.
     if (!m_is_map_projected) {
       local_left_transform = m_left_transform;

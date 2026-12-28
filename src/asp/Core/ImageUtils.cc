@@ -167,7 +167,7 @@ double meanDatumRadius(vw::Datum const& datum) {
 }
 
 /// Take an interest point from a map projected image and convert it
-/// to the corresponding IP in the original non-map-projected image.
+/// to the corresponding IP in the original non-mapprojected image.
 /// - Return false if the pixel could not be converted.
 bool projected_ip_to_raw_ip(vw::InterestPoint &P,
                             vw::ImageViewRef<vw::PixelMask<double>> const& interp_dem,
@@ -239,7 +239,7 @@ void read_cam2map_pvl(std::string const& map_file,
   GDALClose(ds);
 }
 
-// Read keywords that describe how the images were map-projected.
+// Read keywords that describe how the images were mapprojected.
 void read_mapproj_header(std::string const& map_file,
                          // Outputs
                          std::string & adj_key, std::string & img_file_key,

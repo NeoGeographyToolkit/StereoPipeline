@@ -277,7 +277,7 @@ split into the individual horizontal and vertical disparity files
 using ``disparitydebug`` (:numref:`disparitydebug`), then they can be
 seen in this viewer as well.
 
-If the input images are map-projected (georeferenced) and the
+If the input images are mapprojected (georeferenced) and the
 alignment method is ``none``, all the output images listed above, will
 also be georeferenced, and hence can be overlaid in ``stereo_gui`` on
 top of the input images (the outputs of ``disparitydebug`` will then
@@ -285,7 +285,7 @@ be georeferenced as well).
 
 The point cloud file saves the datum (and projection if available)
 inferred from the input images, regardless of whether these images
-are map-projected or not.
+are mapprojected or not.
 
 The ``point2mesh`` (:numref:`point2mesh`) and ``point2dem``
 (:numref:`point2dem`) programs can be used to convert the point cloud

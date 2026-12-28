@@ -101,7 +101,7 @@ void matchesFromMapprojImages(int i, int j,
   std::vector<vw::InterestPoint> ip1_cam, ip2_cam;
   vw::read_match_file(map_match_file, ip1, ip2, matches_as_txt);
 
-  // Undo the map-projection
+  // Undo the mapprojection
   vw::CamPtr left_map_proj_cam, right_map_proj_cam;
   session->read_mapproj_cams(map_files[i], map_files[j],
                              opt.camera_files[i], opt.camera_files[j],

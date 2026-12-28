@@ -333,8 +333,8 @@ void separate_images_from_cameras(std::vector<std::string> const& inputs,
   // Let the first half of the data be images, and the second half be cameras.
   // Unless we have only .cub files, when all the data are images.
   // Special case: if all are .cub and we have an even number >= 4, check if
-  // the first half are map-projected (have georef). This handles cam2map
-  // asp_map output where map-projected .cub + camera .cub are all .cub.
+  // the first half are mapprojected (have georef). This handles cam2map
+  // asp_map output where mapprojected .cub + camera .cub are all .cub.
   bool all_cub_mapproj = false;
   if (has_cub && !has_nocub && inputs2.size() >= 4 && inputs2.size() % 2 == 0) {
     int half = inputs2.size() / 2;
@@ -352,7 +352,7 @@ void separate_images_from_cameras(std::vector<std::string> const& inputs,
     }
     if (first_half_has_georef) {
       all_cub_mapproj = true;
-      vw::vw_out() << "Detected map-projected .cub inputs with camera .cub files.\n";
+      vw::vw_out() << "Detected mapprojected .cub inputs with camera .cub files.\n";
     }
   }
   if (((has_cub && !has_nocub) && !all_cub_mapproj) || (!has_cam)) {

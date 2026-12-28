@@ -189,7 +189,7 @@ protected: // Variables
   CameraModelLoader m_camera_loader;
 
   /// Storage for the camera models used to map project the input images.
-  /// - Not used in non map-projected sessions.
+  /// - Not used in non mapprojected sessions.
   vw::CamPtr m_left_map_proj_model, m_right_map_proj_model;
 
   // If a camera used in mapprojection was loaded with a session of another

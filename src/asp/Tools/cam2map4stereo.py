@@ -39,7 +39,7 @@ def man(option, opt, value, parser):
 This program takes similar arguments as the ISIS3 cam2map program,
 but takes two input images.  With no arguments, the program determines
 the minimum overlap of the two images, and the worst common resolution,
-and then map-projects the two images to this identical area and resolution.
+and then mapprojects the two images to this identical area and resolution.
 
 Using the --lat and --lon options allows you to select portions of
 the image, ideal for small initial test runs or cropping out just

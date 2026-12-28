@@ -174,7 +174,7 @@ Run the ``mocproc`` program as::
 The ``Ingestion`` and ``Calibration`` parameters default to ``YES``.
 They bring the image into the ISIS format and perform radiometric
 calibration. With ``Mapping`` set to ``NO``, the result is an ISIS cube
-file that is calibrated, but not map-projected. The Ingestion portion of
+file that is calibrated, but not mapprojected. The Ingestion portion of
 ``mocproc`` also runs ``spiceinit``. Its record is in the ISIS Session
 Log, usually written to a file named ``print.prt``. :numref:`p19-images`
 shows the results at this stage of processing.
@@ -258,7 +258,7 @@ Our implementation of the Digital Globe linear camera model accounts
 for the sensor geometry, velocity aberration and atmospheric
 refraction (:numref:`dg_csm`).
 
-The next two sections show how to process unmodified and map-projected
+The next two sections show how to process unmodified and mapprojected
 variants of WorldView images. The example is of an urban location, which
 is a non-ideal case for stereo, but the images are available for
 download, so the steps can be followed along.
@@ -341,11 +341,11 @@ Many more stereo processing examples can be found in :numref:`examples`.
 
 .. _mapproj:
 
-Processing map-projected images
+Processing mapprojected images
 --------------------------------
 
 ASP computes the highest quality 3D terrain if used with images
-map-projected onto a low-resolution DEM that is used as an initial
+mapprojected onto a low-resolution DEM that is used as an initial
 guess. This process is described in :numref:`mapproj-example`.
 
 .. _handling_clouds:
@@ -418,7 +418,7 @@ This tool can be invoked as follows::
 The corrected images can be used just as the originals, and the camera
 models do not change. When working with such images, we recommend that
 CCD artifact correction happen first, on original un-projected images.
-Afterward images can be mosaicked with ``dg_mosaic``, map-projected, and
+Afterward images can be mosaicked with ``dg_mosaic``, mapprojected, and
 the resulting data used to run stereo and create terrain models.
 
 This tool is described in :numref:`wv_correct`, and an

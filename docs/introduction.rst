@@ -69,7 +69,7 @@ required for processing terrestrial images (:numref:`dg_tutorial`).
 
 ISIS is widely used in the planetary science community for processing raw
 spacecraft images into high level data products of scientific interest such as
-map-projected and mosaicked images
+mapprojected and mosaicked images
 :cite:`2004LPI.35.2039A,1997LPI.28.387G,ISIS_website`.
 
 .. _get-help:

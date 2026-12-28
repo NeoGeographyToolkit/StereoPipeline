@@ -480,8 +480,8 @@ int main(int argc, char* argv[]) {
         if (is_rotated)
           vw_out() << "The input image has a rotated georeference. It is ignored.\n";
         else
-          vw_out(WarningMessage) << "Your input camera image is already map-"
-                                 << "projected. The expected input is required "
+          vw_out(WarningMessage) << "Your input camera image is already "
+                                 << "mapprojected. The expected input is required "
                                  << "to be unprojected or raw camera imagery.\n";
       }
     }
