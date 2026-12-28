@@ -41,6 +41,7 @@
 #include <boost/program_options.hpp>
 
 #include <algorithm>
+#include <cmath>
 
 namespace po = boost::program_options;
 namespace fs = boost::filesystem;
@@ -557,6 +558,12 @@ void loadValidateBaOptions(po::variables_map const& vm,
     vw::read_matrix_as_txt(opt.initial_transform_file, opt.initial_transform);
     if (opt.initial_transform.cols() != 4 || opt.initial_transform.rows() != 4)
       vw::vw_throw(vw::ArgumentErr() << "Could not read the initial transform.\n");
+    // A similarity transform must have the last row 0 0 0 1
+    for (int c = 0; c < 4; c++) {
+      if (std::abs(opt.initial_transform(3, c) - (c == 3 ? 1.0 : 0.0)) > 1e-10)
+        vw::vw_throw(vw::ArgumentErr() << "The last row of the initial transform "
+                     << "must be 0 0 0 1.\n");
+    }
     vw::vw_out() << "Initial transform:\n" << opt.initial_transform << "\n";
   }
 
