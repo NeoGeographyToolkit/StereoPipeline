@@ -51,9 +51,6 @@ Usage
 Command-line options
 ~~~~~~~~~~~~~~~~~~~~
 
---orientation <string (default: horizontal)>
-    Specify the image layout.  Currently only supports horizontal.
-
 --reverse
     Mosaic the images in reverse order.
 

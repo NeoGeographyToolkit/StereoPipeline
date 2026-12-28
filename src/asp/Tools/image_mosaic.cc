@@ -61,7 +61,7 @@ void fix_tile_multiple(int &size) {
 
 struct Options: vw::GdalWriteOptions {
   std::vector<std::string> image_files;
-  std::string orientation, output_image, output_type, out_prefix;
+  std::string output_image, output_type, out_prefix;
   int    overlap_width, band, blend_radius, ip_per_tile, num_ransac_iterations;
   bool   has_input_nodata_value, has_output_nodata_value, reverse, rotate,
          use_affine_transform, rotate90, rotate90ccw;
@@ -231,18 +231,17 @@ Matrix<double> compute_relative_transform(std::string const& image1,
   Vector2i size1 = file_image_size(image1);
   Vector2i size2 = file_image_size(image2);
 
-  // Set up the ROIs for the two images based on the selected orientation.
-  // - Currently only horizontal orientation is supported.
+  // The images are side by side. Match the right edge of the first image
+  // with the left edge of the second one.
   BBox2i roi1, roi2;
-  if (opt.orientation == "horizontal") {
-    roi1.min() = Vector2(std::max(size1[0] - opt.overlap_width, 0), 0);
-    roi1.max() = size1; // Bottom right corner
-    roi2.min() = Vector2(0, 0); // Top left corner
-    roi2.max() = Vector2(std::min(opt.overlap_width, size2[0]), size2[1]); // Bottom right
-  }
+  roi1.min() = Vector2(std::max(size1[0] - opt.overlap_width, 0), 0);
+  roi1.max() = size1; // Bottom right corner
+  roi2.min() = Vector2(0, 0); // Top left corner
+  roi2.max() = Vector2(std::min(opt.overlap_width, size2[0]), size2[1]); // Bottom right
 
   if (roi1.empty() || roi2.empty())
-    vw_throw(ArgumentErr() << "Unrecognized image orientation!");
+    vw_throw(ArgumentErr() << "The overlap region of " << image1 << " and " << image2
+             << " is empty. Check the image sizes and --overlap-width.\n");
 
   Matrix<double> tf;
   
@@ -312,8 +311,7 @@ void compute_all_image_positions(Options & opt,
   transforms[0] = boost::shared_ptr<vw::Transform>(new AffineTransform(mo, to));
   bboxes    [0] = output_bbox;
   
-  // This approach only works for serial pairs, if we add another type of
-  //  orientation it will need to be changed.
+  // Chain the transforms of consecutive image pairs
   Matrix<double> last_transform = identity_matrix(3);
   
   for (size_t i=1; i<num_images; ++i) {
@@ -597,8 +595,6 @@ void handle_arguments(int argc, char *argv[], Options& opt) {
   // Add the reverse option
   general_options.add(vw::GdalWriteOptionsDescription(opt));
   general_options.add_options()
-    ("orientation", po::value(&opt.orientation)->default_value("horizontal"),
-     "Choose a supported image layout from [horizontal].")
     ("reverse", po::bool_switch(&opt.reverse)->default_value(false),
      "Mosaic the images in reverse order.")
     ("rotate", po::bool_switch(&opt.rotate)->default_value(false),

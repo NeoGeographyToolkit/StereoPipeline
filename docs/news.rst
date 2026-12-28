@@ -63,6 +63,8 @@ Misc:
   * ``image_calc`` correctly reads the first band of a multi-band image.
   * ``image2qtree`` no longer makes black tiles for 8-bit images, and scales
     16-bit and float images properly (:numref:`image2qtree`).
+  * Removed the ``image_mosaic`` option ``--orientation``. Its only value was
+    the default, ``horizontal`` (:numref:`image_mosaic`).
   * Removed the remaining OpenEXR support. The left and right alignment
     matrices are read only from plain text files (:numref:`outputfiles`).
 
