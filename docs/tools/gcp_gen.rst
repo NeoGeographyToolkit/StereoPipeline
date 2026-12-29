@@ -21,7 +21,7 @@ The context and next steps after using this program are discussed in
 See the related program named ``dem2gcp`` (:numref:`dem2gcp`).
 
 A full workflow, from matching images to a lidar reference to the bundle
-adjustment of many images with few GCP, is in :numref:`lidar_registration`.
+adjustment of many images, is in :numref:`lidar_registration`.
 
 Examples
 ~~~~~~~~

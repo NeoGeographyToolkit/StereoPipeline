@@ -398,7 +398,7 @@ it larger will ensure it does not prevent convergence.
 
 The DEM constraint also holds the triangulated points horizontally, where the
 input cameras put them, so it resists any GCP (:numref:`ba_gcp_balance`). For
-an example with few GCP and a loose DEM constraint see
+an example with GCP, tie points and a DEM constraint see
 :numref:`lidar_registration`.
 
 It is *strongly suggested* to use dense interest points (:numref:`dense_ip`), if

@@ -7,7 +7,7 @@ Changes since last release
 --------------------------
 
 Added an example of registering satellite images to a lidar reference with GCP,
-for one image at a time and for many images with GCP on only one of them
+for one image at a time and for many images jointly
 (:numref:`lidar_registration`).
 
 cam_gen (:numref:`cam_gen`):
