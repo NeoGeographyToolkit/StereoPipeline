@@ -34,6 +34,16 @@ def raise_error(msg, code=-1):
     print('Error: ' + str(msg), file=sys.stderr)
     sys.exit(code)
 
+def put_isis_bin_first_on_path():
+    '''ISIS spiceinit loads ALE with the Python it finds on PATH. A packaged ASP
+    bin dir has its own Python without ALE, and then spiceinit silently uses
+    ISIS SPICE instead. Put $ISISROOT/bin first, for the ISIS programs run here.'''
+    if 'ISISROOT' not in os.environ:
+        return
+    isis_bin = os.path.join(os.environ['ISISROOT'], 'bin')
+    if os.path.isdir(isis_bin):
+        os.environ['PATH'] = isis_bin + os.pathsep + os.environ.get('PATH', '')
+
 def verify_python_version_is_supported():
     '''Verifies that a supported version of Python is being used.'''
     

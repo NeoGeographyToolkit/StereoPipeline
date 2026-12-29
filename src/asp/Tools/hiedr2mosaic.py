@@ -29,6 +29,7 @@ from asp_system_utils import get_asp_version
 
 import asp_system_utils
 asp_system_utils.verify_python_version_is_supported()
+asp_system_utils.put_isis_bin_first_on_path()
 
 job_pool = []
 g_dry_run = False

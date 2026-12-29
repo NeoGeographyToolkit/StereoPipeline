@@ -32,6 +32,7 @@ from asp_system_utils import mkdir_p
 
 import asp_system_utils
 asp_system_utils.verify_python_version_is_supported()
+asp_system_utils.put_isis_bin_first_on_path()
 
 def man(option, opt, value, parser):
     print (parser.usage, file=sys.stderr)
