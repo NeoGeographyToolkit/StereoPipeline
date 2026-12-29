@@ -71,7 +71,8 @@ void load_cloud_as_mat(std::string const& file_name,
                        bool   & is_lola_rdr_format,
                        double & median_longitude,
                        bool verbose,
-                       Eigen::MatrixXd & data);
+                       Eigen::MatrixXd & data,
+                       bool random_subpixel = false);
 
 /// Load a file from disk and convert to libpointmatcher's format
 void load_cloud(std::string const& file_name,
@@ -85,7 +86,8 @@ void load_cloud(std::string const& file_name,
                 bool   & is_lola_rdr_format,
                 double & median_longitude,
                 bool verbose,
-                typename PointMatcher<double>::DataPoints & data);
+                typename PointMatcher<double>::DataPoints & data,
+                bool random_subpixel = false);
 
 /// Calculate the lon-lat bounding box of the points and bias it based
 /// on max displacement (which is in meters). This is used to throw

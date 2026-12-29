@@ -52,11 +52,12 @@ void load_csv(std::string const& file_name,
               double & median_longitude, bool verbose,
               Eigen::MatrixXd & data);
   
-// Load a DEM, perhaps subsampling it along the way
+// Load a DEM, perhaps subsampling it along the way. With random_subpixel, each
+// point is at a random position within its pixel, with bilinear interpolation.
 void load_dem(std::string const& file_name,
               std::int64_t num_points_to_load, vw::BBox2 const& lonlat_box,
               bool calc_shift, vw::Vector3 & shift, bool verbose, 
-              Eigen::MatrixXd & data);
+              Eigen::MatrixXd & data, bool random_subpixel = false);
 
 // Load an ASP point cloud, perhaps subsampling it along the way  
 void load_pc(std::string const& file_name,

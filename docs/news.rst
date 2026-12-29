@@ -55,6 +55,13 @@ bundle_adjust (:numref:`bundle_adjust`):
   * An initial transform with a scale can be applied to CSM Frame cameras, and
     this is exact. Warn that for linescan and RPC cameras it is approximate.
 
+pc_align (:numref:`pc_align`):
+  * With two DEMs and point-to-plane ICP, sample the source DEM at a random
+    position within each pixel and compute the normals at all reference
+    points. Before, the horizontal translation was pulled toward the offset
+    between the two grids, by up to several pixels (:numref:`pc_icp`). This
+    uses as much memory as ``--highest-accuracy``.
+
 point2dem (:numref:`point2dem`):
   * Fixed a crash when ``--t_srs`` is an EPSG code and ``--datum`` is set.
   * Fail if the datum is of another planet than the input cloud.
