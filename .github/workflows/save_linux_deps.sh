@@ -33,6 +33,12 @@ aspDepsPrefix=$(conda env list | awk '$1=="asp_deps"{print $NF}')
 echo "Auditing $aspDepsPrefix for conda-meta overlays before packing..."
 python3 "$here/audit_env_overlays.py" "$aspDepsPrefix"
 
+# The tarballs promise glibc 2.17. Refuse to pack an env that needs newer (an env
+# solved without CONDA_OVERRIDE_GLIBC=2.17 picks packages built for the host glibc).
+for e in asp_deps python_isis10; do
+  python3 "$here/check_env_glibc.py" "$(conda env list | awk -v e=$e '$1==e{print $NF}')"
+done
+
 # conda-pack must be installed (conda install -n base conda-pack, or pip).
 echo "Packing asp_deps (excluding VW/ASP)..."
 conda pack -n asp_deps -o asp_deps.tar.gz --n-threads -1 --force \
@@ -57,14 +63,16 @@ else
     mv -f asp_deps.tar.gz asp_deps_p1.tar.gz
 fi
 
-# Upload with --clobber on the existing release, or create it if the tag is
-# absent. More robust than delete-then-create, which can leave the release gone.
+# Replace each asset of the existing release with upload_release_asset.sh, which
+# keeps the old asset until the new one is in, or create the release if the tag
+# is absent.
 gh=$(ls -d $HOME/*conda3/envs/gh/bin/gh 2>/dev/null | head -1)
 repo=NeoGeographyToolkit/BinaryBuilder
 if $gh api "repos/$repo/releases/tags/$tag" >/dev/null 2>&1; then
-    $gh release upload "$tag" -R "$repo" --clobber asp_deps_p1.tar.gz python_isis10.tar.gz
+    $here/upload_release_asset.sh "$tag" "$repo" asp_deps_p1.tar.gz
+    $here/upload_release_asset.sh "$tag" "$repo" python_isis10.tar.gz
     if [ -f asp_deps_p2.tar.gz ]; then
-        $gh release upload "$tag" -R "$repo" --clobber asp_deps_p2.tar.gz
+        $here/upload_release_asset.sh "$tag" "$repo" asp_deps_p2.tar.gz
     else
         # Drop a stale p2 from a prior 2-part split, else the consumer's
         # cat asp_deps_p*.tar.gz appends garbage.

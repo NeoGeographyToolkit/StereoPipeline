@@ -37,8 +37,7 @@ select the three types of declassified data available, then in the
 ``Additional Criteria`` tab choose ``Declass 1``, and in the
 ``Entity ID`` field in that tab paste the above frames (if no results
 are returned, one can attempt switching above to ``Declass 2``, etc).
-Clicking on the ``Results`` tab presents the user with information about
-these frames.
+The ``Results`` tab shows information about these frames.
 
 Clicking on ``Show Metadata and Browse`` for every image will pop-up a
 table with meta-information. That one can be pasted into a text file,
@@ -114,9 +113,8 @@ to be cropped to remove the most of empty area around the image. The
 four corners of the valid image area can be manually found by clicking
 on the corners in ``stereo_gui``. Note that for some input images it can
 be unclear where the proper location for the corner is due to edge
-artifacts in the film. Do your best to select the image corners such
-that obvious artifacts are kept out and all reasonable image sections
-are kept in. 
+artifacts in the film. Select the corners so that obvious artifacts are
+kept out and all reasonable image sections are kept in.
 
 ASP provides a simple Python tool called ``historical_helper.py`` to rotate the
 image so that the top edge is horizontal while also cropping the boundaries.
@@ -194,9 +192,8 @@ the other image (aft camera) the forward tilt was set to -0.2618 and
 scan_dir was set to 'left'. The correct values for scan_dir (left or
 right) and use_motion_compensation (1.0 or -1.0) are not known for
 certain due to uncertainties about how the images were recorded and may
-even change between launches of the KH-4 satellite. You will need to
-experiment to see which combination of settings produces the best
-results for your particular data set.
+even change between launches of the KH-4 satellite. Experiment to find
+the combination that works best for a given data set.
 
 The metadata table from Earth Explorer has the following entries for
 DS1105-2248DF076::
@@ -233,10 +230,9 @@ tool.
 Bundle adjustment and stereo
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Before processing the input images it is a good idea to experiment with
-reduced resolution copies in order to accelerate testing. You can easily
-generate reduced resolution copies of the images using ``gdal_translate``
-(:numref:`gdal_tools`) as shown below.
+Before processing the input images, it is a good idea to experiment with
+reduced resolution copies to accelerate testing. Create them with
+``gdal_translate`` (:numref:`gdal_tools`).
 
 ::
 
@@ -254,7 +250,7 @@ files need to be adjusted by updating the image_size, image_center (divide by th
 resolution factor, which is 8 here), and the pitch (multiply by the resolution
 factor) to account for the downsample amount.
 
-You can now run bundle adjustment on the downsampled images::
+Run bundle adjustment on the downsampled images::
 
      bundle_adjust for_small.tif aft_small.tif \
        for_small.tsai aft_small.tsai           \
@@ -542,8 +538,8 @@ being careful of the order of coordinates.
 
 A quick way to evaluate the camera models is to use the
 ``camera_footprint`` tool to create KML footprint files, then look at
-them in Google Earth. For a more detailed view, you can mapproject them
-and overlay them on the reference DEM in ``stereo_gui``.
+them in Google Earth. For a more detailed view, mapproject them and
+overlay them on the reference DEM in ``stereo_gui``.
 
 ::
 
@@ -554,8 +550,7 @@ and overlay them on the reference DEM in ``stereo_gui``.
 
 The output files from ``cam_gen`` will be roughly accurate but they may
 still be bad enough that ``bundle_adjust`` has trouble finding a
-solution. One way to improve your initial models is to use ground
-control points. 
+solution. Ground control points can improve the initial models.
 
 For this test case it was possible to match features along the rivers to the
 same rivers in a hillshaded version of the reference DEM. Three sets of GCPs
@@ -581,8 +576,8 @@ Check the GCP pixel residuals at the end of the produced residual file
 (:numref:`ba_err_per_point`).
 
 At this point it is a good idea to experiment with lower-resolution copies of
-the input images before running processing with the full size images. You can
-generate these using ``gdal_translate`` (:numref:`gdal_tools`)::
+the input images before processing the full size images. Create these with
+``gdal_translate`` (:numref:`gdal_tools`)::
 
      gdal_translate         \
        -outsize 6.25% 6.25% \
@@ -600,9 +595,8 @@ of the camera files for the smaller images::
 
 Multiply the pitch in the produced cameras by the resolution scale factor.
 
-Now we can run ``bundle_adjust`` and ``parallel_stereo``. If you are using the
-GCPs from earlier, the pixel values will need to be scaled to match the
-subsampling applied to the input images.
+Now run ``bundle_adjust`` and ``parallel_stereo``. GCPs from earlier need
+their pixel values scaled to match the subsampling of the input images.
 
 ::
 
@@ -1043,7 +1037,7 @@ camera position constraint (:numref:`jitter_camera`) to constrain the poses
 in those regions.
 
 The number and uncertainty of anchor points need care. If too loose, they
-have no effect; if too tight, they prevent convergence.
+have no effect. If too tight, they prevent convergence.
 
 Set ``--heights-from-dem-uncertainty`` to be at least twice the GCP sigma, so
 the DEM constraint does not over-constrain the points at their initial positions

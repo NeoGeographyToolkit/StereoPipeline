@@ -23,7 +23,6 @@ endif()
 if (CORE_ASP_ONLY)
   message(STATUS "Building core ASP only.")
   set(USE_ISIS OFF)
-  set(USE_OPENEXR OFF)
 endif()
 
 # Where to search for dependencies
@@ -221,14 +220,6 @@ find_external_library(GDAL    ${ASP_DEPS_DIR} "" "gdal"      REQUIRED)
 # Link PROJ directly so it can find proj.db
 find_external_library(PROJ    ${ASP_DEPS_DIR} "" "proj"      REQUIRED)
 
-if (USE_OPENEXR)
-  set(ILMBASE_LIB_NAMES Half Iex Imath IlmThread)
-  find_external_library(ILMBASE ${ASP_DEPS_DIR} "" "${ILMBASE_LIB_NAMES}" REQUIRED)
-  find_external_library(OPENEXR ${ASP_DEPS_DIR} "OpenEXR" "IlmImf;IlmThread" REQUIRED)
-else()
-  message(STATUS "OpenEXR will not be used.")
-endif()
-
 find_external_library(XERCESC ${ASP_DEPS_DIR} "" "xerces-c" REQUIRED)
 find_external_library(PROTOBUF ${ASP_DEPS_DIR} "" "protobuf" REQUIRED)
 
@@ -318,17 +309,6 @@ find_external_library(PDAL ${ASP_DEPS_DIR} "pdal" "${PDAL_LIB_NAMES}" REQUIRED)
 set(TBB_LIB_NAMES tbb tbbmalloc tbbmalloc_proxy)
 find_external_library(TBB ${ASP_DEPS_DIR} "" "${TBB_LIB_NAMES}" REQUIRED)
 
-# This is an experiment, to be continued
-# Use only a small portion of VTK, and only in one stand-alone
-# tool. That one is a giant library. Thse are installed using
-# a custom conda package which only has the minimum needed libs.
-#set(VTK_LIB_NAMES    vtkCommonDataModel-9.1 vtkCommonTransforms-9.1
-#                     vtkCommonMath-9.1      vtkkissfft-9.1
-#                     vtkCommonCore-9.1      vtksys-9.1
-#                     vtkCommonMisc-9.1      vtkCommonSystem-9.1
-#                     vtkloguru-9.1)
-#find_external_library(VTK ${ASP_DEPS_DIR} "vtk-9.1" "${VTK_LIB_NAMES}" REQUIRED)
-
 # For convenience, list some libraries that ASP deneds on
 set(ASP_3RD_PARTY_LIBS ${Z_LIBRARIES} ${OPENCV_LIBRARIES}
     ${GDAL_LIBRARIES} ${PROJ_LIBRARIES} ${LAPACK_LIBRARIES} ${Boost_LIBRARIES}
@@ -336,9 +316,6 @@ set(ASP_3RD_PARTY_LIBS ${Z_LIBRARIES} ${OPENCV_LIBRARIES}
     ${PNG_LIBRARIES} ${FLANN_LIBRARIES} ${LZ4_LIBRARIES}
     ${ASP_QT_CORE_LIB} ${PROTOBUF_LIBRARIES} 
     ${QWT_LIBRARIES} ${TBB_LIBRARIES})
-if (USE_OPENEXR)
-  list(APPEND ASP_3RD_PARTY_LIBS ${OPENEXR_LIBRARIES} ${ILMBASE_LIBRARIES})
-endif()
 
 if (USE_ISIS)
   list(APPEND ASP_3RD_PARTY_LIBS ${ARMADILLO_LIBRARIES} ${EMBREE_LIBRARIES}
@@ -359,8 +336,10 @@ if (NOT CORE_ASP_ONLY AND NOT ASP_STEREO_ONLY)
   find_external_library(TEXRECON ${ASP_DEPS_DIR} "" "texture_reconstruction" REQUIRED)
 endif()
 
-# Prioratize including files from the local code base and VW
+# Prioritize the local code base, then the generated config headers, then VW.
+# VW may be installed where ASP installs, with older copies of these headers.
 include_directories(BEFORE ${VISIONWORKBENCH_INCLUDE_DIR})
+include_directories(BEFORE ${CMAKE_BINARY_DIR}/src)
 include_directories(BEFORE ../)
 
 # Now that we have found all our external dependencies, generate a config.h file
@@ -462,6 +441,7 @@ set(ASP_SESSIONS_LIB_DEPENDENCIES AspCore AspCamera)
 # Add all of the library subdirectories
 
 add_subdirectory(Core)
+add_dependencies(AspCore asp_date_config)
 if (USE_ISIS)
     add_subdirectory(IsisIO)
 endif()

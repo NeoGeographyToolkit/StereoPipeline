@@ -790,6 +790,9 @@ We found that decreasing ``--heights-from-dem-uncertainty`` from 10 to 1, for
 example, does not make the vertical registration better globally. It introduces
 seams and local tilts.
 
+How a DEM constraint competes with GCP, for many images with few GCP, is
+discussed in :numref:`lidar_registration`.
+
 .. _cassis_stereo:
 
 Pairwise stereo and blending

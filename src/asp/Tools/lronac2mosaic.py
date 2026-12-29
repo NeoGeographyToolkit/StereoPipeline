@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 # __BEGIN_LICENSE__
-#  Copyright (c) 2009-2013, United States Government as represented by the
+#  Copyright (c) 2009-2026, United States Government as represented by the
 #  Administrator of the National Aeronautics and Space Administration. All
 #  rights reserved.
 #
@@ -74,6 +74,9 @@ def build_cube_pairs(cubePaths):
     for cube in cubePaths:
         print(cube)
         m = re.search(r'\D*(\d+)(.).*',os.path.basename(cube))
+        if m is None:
+            raise Exception('Expecting an LRO NAC file name with a number and '
+                            'L or R, such as M123456789LE.IMG. Got: ' + cube)
         number     = m.group(1)
         sideLetter = m.group(2)
 

@@ -51,7 +51,7 @@ namespace asp {
   
   
   /// Specialization of the StereoSessionGDAL class to use RPC
-  /// map-projected inputs with the DG sensor model.
+  /// mapprojected inputs with the DG sensor model.
   class StereoSessionDGMapRPC: public StereoSessionMapProj {
   public:
     StereoSessionDGMapRPC(){};
@@ -74,7 +74,7 @@ namespace asp {
   };
 
   /// Specialization of the StereoSessionGDAL class to use DG
-  /// map-projected inputs with the DG sensor model.
+  /// mapprojected inputs with the DG sensor model.
   class StereoSessionDGMapDG: public StereoSessionMapProj {
   public:
     StereoSessionDGMapDG(){};
@@ -97,7 +97,7 @@ namespace asp {
   };
 
   /// Specialization of the StereoSessionGDAL class to use RPC
-  /// map-projected inputs with the RPC sensor model.
+  /// mapprojected inputs with the RPC sensor model.
   class StereoSessionRPCMapRPC: public StereoSessionMapProj  {
   public:
     StereoSessionRPCMapRPC(){};
@@ -122,7 +122,7 @@ namespace asp {
 #if defined(ASP_HAVE_PKG_ISIS) && ASP_HAVE_PKG_ISIS == 1
 
   /// Specialization of the StereoSessionGDAL class to use (ISIS)
-  /// map-projected inputs with the ISIS sensor model.
+  /// mapprojected inputs with the ISIS sensor model.
   class StereoSessionIsisMapIsis: public StereoSessionMapProj  {
   public:
     StereoSessionIsisMapIsis() {};
@@ -152,7 +152,7 @@ namespace asp {
 #endif // defined(ASP_HAVE_PKG_ISIS) && ASP_HAVE_PKG_ISIS == 1
 
   /// Specialization of the StereoSessionGDAL class to use Pinhole
-  /// map-projected inputs with the Pinhole sensor model.
+  /// mapprojected inputs with the Pinhole sensor model.
   class StereoSessionPinholeMapPinhole: public StereoSessionMapProj{
   public:
     StereoSessionPinholeMapPinhole() {}
@@ -177,7 +177,7 @@ namespace asp {
   };
 
   /// Specialization of the StereoSessionGDAL class to use optical bar
-  /// map-projected inputs with the optical bar sensor model.
+  /// mapprojected inputs with the optical bar sensor model.
   class StereoSessionBarMapBar: public StereoSessionMapProj{
   public:
     StereoSessionBarMapBar() {}
@@ -200,7 +200,7 @@ namespace asp {
   };
 
   /// Specialization of the StereoSessionGDAL class to use CSM
-  /// map-projected inputs with the CSM sensor model.
+  /// mapprojected inputs with the CSM sensor model.
   class StereoSessionCsmMapCsm: public StereoSessionMapProj{
   public:
     StereoSessionCsmMapCsm() {}
@@ -223,7 +223,7 @@ namespace asp {
   };
 
   /// Specialization of the StereoSessionGDAL class to use RPC
-  /// map-projected inputs with the CSM sensor model. The 
+  /// mapprojected inputs with the CSM sensor model. The 
   /// loading of the camera model used to undo the mapprojection
   /// happens in read_mapproj_cams().
   class StereoSessionCsmMapRpc: public StereoSessionMapProj{
@@ -249,7 +249,7 @@ namespace asp {
   };
 
   /// Specialization of the StereoSessionGDAL class to use RPC
-  /// map-projected inputs with the SPOT5 sensor model.
+  /// mapprojected inputs with the SPOT5 sensor model.
   class StereoSessionSpot5MapRPC: public StereoSessionMapProj  {
   public:
     StereoSessionSpot5MapRPC(){};
@@ -273,7 +273,7 @@ namespace asp {
   };
 
   /// Specialization of the StereoSessionGDAL class to use RPC
-  /// map-projected inputs with the ASTER sensor model.
+  /// mapprojected inputs with the ASTER sensor model.
   class StereoSessionASTERMapRPC: public StereoSessionMapProj  {
   public:
     StereoSessionASTERMapRPC(){};
@@ -297,7 +297,7 @@ namespace asp {
   };
 
   /// Specialization of the StereoSessionGDAL class to use ASTER
-  /// map-projected inputs with the ASTER sensor model.
+  /// mapprojected inputs with the ASTER sensor model.
   class StereoSessionASTERMapASTER: public StereoSessionMapProj  {
   public:
     StereoSessionASTERMapASTER(){};
@@ -322,7 +322,7 @@ namespace asp {
 
 
   /// Specialization of the StereoSessionGDAL class to use Pleiades
-  /// map-projected inputs with the Pleiades sensor model.
+  /// mapprojected inputs with the Pleiades sensor model.
   class StereoSessionPleiadesMapPleiades: public StereoSessionMapProj  {
   public:
     StereoSessionPleiadesMapPleiades(){};
@@ -345,7 +345,7 @@ namespace asp {
     
   };
 
-  /// Specialization for SPOT 6/7 map-projected inputs.
+  /// Specialization for SPOT 6/7 mapprojected inputs.
   class StereoSessionSpot67MapSpot67: public StereoSessionMapProj {
   public:
     StereoSessionSpot67MapSpot67(){};

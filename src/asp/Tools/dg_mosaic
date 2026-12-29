@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # __BEGIN_LICENSE__
-#  Copyright (c) 2009-2013, United States Government as represented by the
+#  Copyright (c) 2009-2026, United States Government as represented by the
 #  Administrator of the National Aeronautics and Space Administration. All
 #  rights reserved.
 #
@@ -646,7 +646,7 @@ def main():
             parser.set_defaults(band=0)
             parser.set_defaults(input_nodata_value=None)
             parser.set_defaults(output_nodata_value=None)
-            parser.add_option("--target_resolution", dest="target_resolution", type="float",
+            parser.add_option("--target-resolution", "--target_resolution", dest="target_resolution", type="float",
                               help="Choose the output resolution in meters per pixel on the ground (note that a coarse resolution may result in aliasing).")
             parser.add_option("--reduce-percent", dest="reduce_percent", type="float",
                               help="Render a reduced resolution image and xml based on this percentage. This can result in aliasing artifacts.")
@@ -671,7 +671,7 @@ def main():
             parser.add_option('--fix-seams', dest='fix_seams', default=False,
                               action='store_true', help="Fix seams in the output mosaic due to inconsistencies between image and camera data using interest point matching.")
             parser.add_option('--ignore-inconsistencies', dest='ignore_incon', default=False,
-                              action='store_true', help="Ignore the fact that some of the files to be mosaicked have inconsistent EPH/ATT values. Do this at your own risk.")
+                              action='store_true', help="Ignore the fact that some of the files to be mosaicked have inconsistent EPH/ATT values. Use with caution.")
             parser.add_option("--preview", dest="preview",
                               action="store_true",
                               help="Render a small 8 bit png of the input for preview.")
@@ -902,6 +902,11 @@ def main():
             # Compute the reduce percentage based on GSD
             current_gsd = estimate_ground_resolution(ET.parse(xml_name(args[0])))
             options.reduce_percent = (current_gsd / options.target_resolution) * 100
+            if options.reduce_percent > 100:
+                raise Exception('The value of --target-resolution (' +
+                                str(options.target_resolution) + ') is finer than '
+                                'the ground resolution of the input (' +
+                                str(current_gsd) + ').')
 
         # Compute scale factor for adjusting XML values
         scale  = options.reduce_percent / 100.0
@@ -1079,7 +1084,9 @@ def main():
             if options.fix_seams:
                 mosaic_args += ['--fix-seams']
             print(mosaic_cmd + " " + " ".join(mosaic_args))
-            subprocess.call([mosaic_cmd] +  mosaic_args)
+            code = subprocess.call([mosaic_cmd] +  mosaic_args)
+            if code != 0:
+                raise Exception('Failed to run: ' + mosaic_cmd)
 
             # For some reason, the xml file goes missing when
             # tif_mosaic is invoked. Very strange. Write it again, for now.

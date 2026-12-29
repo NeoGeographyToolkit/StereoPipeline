@@ -85,8 +85,7 @@ Command-line options
 
 --center
     Let the origin be the midpoint of the bounding box of the
-    cloud. Use this option if you are experiencing numerical precision
-    issues.
+    cloud. Use this option if there are numerical precision issues.
 
 --precision <integer (default: 17)>
     How many digits of precision to save.

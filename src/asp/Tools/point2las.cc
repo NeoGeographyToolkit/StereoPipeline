@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -339,9 +339,14 @@ int main(int argc, char *argv[]) {
           opt.target_srs_string = georef.get_wkt();
       
         if (have_user_datum || !opt.target_srs_string.empty()) {
-          // Set the srs string into georef
-          vw::set_srs_string(opt.target_srs_string,
-                              have_user_datum, datum, georef);
+          // Set the srs string into georef. If it has no datum, use the input one.
+          bool have_datum = have_user_datum;
+          if (!have_datum && have_input_georef &&
+              !vw::srsHasDatum(opt.target_srs_string)) {
+            have_datum = true;
+            datum = georef.datum();
+          }
+          vw::set_srs_string(opt.target_srs_string, have_datum, datum, georef);
           have_out_georef = true;
           datum = georef.datum();
         }
@@ -351,6 +356,7 @@ int main(int argc, char *argv[]) {
       point_image = asp::read_asp_point_cloud_3(opt.pointcloud_file);
       
       if (have_out_georef) {
+        asp::checkCloudDatum(point_image, georef.datum());
         // See if to use [-180, 180] or [0, 360]
         vw::BBox2 lonlat_box = asp::estim_lonlat_box(point_image, georef.datum());
         georef.set_image_ll_box(lonlat_box);

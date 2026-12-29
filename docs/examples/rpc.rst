@@ -23,14 +23,12 @@ camera model providing a simple approximation to complex exact camera
 models that are unique to each vendor. The only downside is that it has
 less precision in our opinion compared to the exact camera models.
 
-Our RPC read driver is GDAL. If the command ``gdalinfo``
-(:numref:`gdal_tools`) can identify the RPC information inside the
-headers of your image files (whether that information is actually
-embedded in the images, or stored separately in some auxiliary files
-with a convention GDAL understands), ASP will likely be able to see it
-as well. This means that sometimes we can get away with only providing
-a left and right image, with no extra files containing camera
-information. This is specifically the case for GeoEye, and
+Our RPC read driver is GDAL. If ``gdalinfo`` (:numref:`gdal_tools`)
+can identify the RPC information in the image headers (whether embedded
+in the images, or stored in auxiliary files with a convention GDAL
+understands), ASP will likely be able to see it as well. Then only a
+left and right image may be needed, with no extra files containing
+camera information. This is specifically the case for GeoEye, and
 Cartosat-1. 
 
 Otherwise, the camera files must be specified separately in XML files, as done

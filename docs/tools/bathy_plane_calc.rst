@@ -86,8 +86,8 @@ The DEM and camera to be passed to ``bathy_plane_calc`` must be
 in the same coordinate system.
 
 That is the case, for example, for Digital Globe images, when no
-bundle adjustment or alignment is performed by the user. Without
-these, given a stereo pair having multispectral and PAN images, the
+bundle adjustment or alignment is performed. Without these, given a
+stereo pair having multispectral and PAN images, the
 DEM obtained with the multispectral images and cameras themselves are
 consistent with the DEM obtained from the PAN images and corresponding
 cameras, with the only difference being that the multispectral images
@@ -371,8 +371,8 @@ discrete tidal zoning information provided by the
 `CO-OPS Discrete Tidal Zoning Map <https://noaa.maps.arcgis.com/home/item.html?id=21d7b399e6fa42e18a72ee30be9aa5c9>`_. An organizational Esri GIS online login is needed to access the data.
 
 Each polygon on the map is a discrete tidal zone, within which NOAA
-considers the tide characteristics the same. If the user clicks a
-polygon on the map, a window will pop up and show the control tide
+considers the tide characteristics the same. Clicking a polygon on
+the map pops up a window that shows the control tide
 station (ControlStn) for that zone, average time corrector
 (AvgTimeCorr, in minutes), and range ratio (RangeRatio). Note that:
 
@@ -385,26 +385,25 @@ station (ControlStn) for that zone, average time corrector
  - ``Range ratio`` is the ratio of tide range at the tidal zone
    divided by that at the control station.
 
-The user can access tidal gauge data for
-the satellite day and time of acquisition at the
+Tidal gauge data for the satellite day and time of acquisition is
+available at the
 `Center for Operational Oceanographic Products and Services
 <https://opendap.co-ops.nos.noaa.gov/axis/>`_. Choose Verified Data->
 Six Minutes Data->Try me.
 
-The user can download tide data in any reference as long as the value is
+Tide data can be downloaded in any reference as long as the value is
 expressed in meters. This value needs to be transformed into an ellipsoid
 heights value relative to the WGS_1984 datum. For this the `NOAA VDATUM Java
 program <https://vdatum.noaa.gov/>`_ can be used, or the `NOAA online app
 <https://www.vdatum.noaa.gov/vdatumweb/>`_.
 
-Please note that even if lots of points on the land/water limit belong to the
-same tidal zone polygon, so they will have same elevation value, the
-transformation in ellipsoid heights with VDATUM will result in different
-ellipsoid heights since VDATUM uses the position of the point in
-latitude/longitude besides the height of the point.
+Even if many points on the land/water limit belong to the same tidal zone
+polygon, and so have the same elevation value, the transformation to
+ellipsoid heights with VDATUM will give different ellipsoid heights, since
+VDATUM uses the latitude and longitude of the point besides its height.
 
-Export your data to a CSV file with a header containing ID, longitude, latitude,
-and WGS_1984 height measurements.
+Export the data to a CSV file with a header containing ID, longitude,
+latitude, and WGS_1984 height measurements.
 
 .. _global_tides:
 

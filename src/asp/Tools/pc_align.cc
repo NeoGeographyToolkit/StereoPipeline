@@ -1259,7 +1259,6 @@ int main(int argc, char *argv[]) {
     if (opt.verbose)
       vw_out() << "Loading the reference point cloud took "
                << sw1.elapsed_seconds() << " s\n";
-    //ref_point_cloud.save(outputBaseFile + "_ref.vtk");
 
     // So far we shifted by first point in reference point cloud to reduce
     // the magnitude of all loaded points. Now that we have loaded all

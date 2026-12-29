@@ -66,16 +66,16 @@ The scenes below cover the Harrat volcanic field near Badia, northeast Jordan
      - Incidence angle
    * - ``11222858704220824352P``
      - 1987-04-22
-     - +2.2° (near-nadir)
+     - +2.2 degrees (near-nadir)
    * - ``11222858708240840372P``
      - 1987-08-24
-     - +28.2° (east look)
+     - +28.2 degrees (east look)
    * - ``11222858709050809462P``
      - 1987-09-05
-     - -23.7° (west look)
+     - -23.7 degrees (west look)
 
 Pairing either off-nadir scene with the near-nadir 1987-04-22 scene gives a
-convergence of about 26°, which is suitable for stereo.
+convergence of about 26 degrees, which is suitable for stereo.
 
 After download, each scene arrives as a directory with the image in
 ``IMAGERY.TIF`` and the metadata in ``METADATA.DIM``. Since bundle adjustment

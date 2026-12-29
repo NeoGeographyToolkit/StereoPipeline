@@ -64,7 +64,8 @@ points (:numref:`bagcp`) are used::
       --fix-gcp-xyz              \
       -o run_ba/run
 
-How to use the adjusted cameras is shown in :numref:`ba_use`.
+How to use the adjusted cameras is shown in :numref:`ba_use`. How to balance GCP
+with other constraints is discussed in :numref:`ba_gcp_balance`.
 
 Using the proper value for ``--datum`` is very important, otherwise the
 longitude-latitude-height values in the GCP files will not be interpreted
@@ -291,6 +292,10 @@ cameras that were used to create that DEM.
 The initial transform can have a rotation, translation, and scale, and it is
 applied after the input adjustments are read, if those are present. An example
 is shown in :numref:`ba_pc_align`.
+
+The scale is applied exactly to Pinhole and CSM Frame cameras. For other
+cameras, it is exact only at the camera center, so the result is approximate for
+linescan and RPC cameras. A scale is not supported for CSM linescan cameras.
 
 .. _ba_validation:
 
@@ -608,6 +613,9 @@ For use with SfM, see :numref:`sfm_world_coords`.
 The option ``--fix-gcp-xyz`` fixes the GCP coordinates during optimization. This
 is useful when the GCP are very accurate. Otherwise set per-GCP sigma.
 
+With many interest point matches and only a few GCP, the GCP may have little
+effect unless other constraints are relaxed (:numref:`ba_gcp_balance`).
+
 The option ``--save-cnet-as-gcp`` can be invoked to save the optimized control
 network in the GCP format, after outlier filtering. Any input GCP are included
 in the output. This can be useful for inspecting the final triangulated points.
@@ -676,6 +684,33 @@ will be printed in a report file as well. See :numref:`ba_out_files` for more
 details.
 
 To not optimize the GCP, use the option ``--fix-gcp-xyz``.
+
+.. _ba_gcp_balance:
+
+Balancing GCP with other constraints
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+With many interest point matches and only a few GCP, the GCP may have little
+effect. They act on the cameras only through their pixel observations, which get
+the same robust cost function as the other matches (``--robust-threshold``). So
+GCP that disagree with the rest by more than a pixel or so are discounted. A
+smaller GCP pixel sigma does not help, as the robust cost function then
+discounts them even more.
+
+Other constraints resist the GCP. The ``--tri-weight`` option keeps the
+triangulated points near where they started. The ``--heights-from-dem`` option
+ties them in 3D to where the rays from the input cameras meet the DEM, which
+holds the input cameras in place. These can be loosened so that the GCP can move
+the cameras (``--tri-weight`` of 0.001 or 0, a larger
+``--heights-from-dem-uncertainty``), but not so much that the heights drift.
+Each constraint has its own parameters and they interact, so this needs some
+experimentation.
+
+More GCP help the most. GCP on only a few of many images remove the shift common
+to all of them, while the other images are only as accurate as the tie points
+make them agree. Check the GCP reprojection errors (:numref:`ba_out_files`) and
+how much the cameras moved (:numref:`ba_camera_offsets`). Worked examples are in
+:numref:`lidar_registration` and :numref:`cassis_ba`.
 
 .. _control_network:
 
@@ -1122,6 +1157,36 @@ these errors are measured on the ground in meters, and not in the cameras
 in pixels. This file can be displayed and colorized in ``stereo_gui``
 as a scatterplot (:numref:`plot_csv`).
 
+.. _ba_cost_per_type:
+
+Cost per constraint type
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+Before and after optimization, the log prints, for each constraint type (pixel
+reprojection, GCP and heights from DEM, camera position, triangulated points,
+etc.), the number of residual blocks, their cost, and the percent of the total
+cost. The robust loss is applied, so this is the effective weight of each
+constraint type, as in ``jitter_solve`` (:numref:`jitter_cost_per_type`).
+
+.. _ba_optical_bar_motion:
+
+Optical bar motion
+^^^^^^^^^^^^^^^^^^
+
+For optical bar cameras (:numref:`kh9`), the file::
+
+    {output-prefix}-optical_bar_motion.csv
+
+has, for each camera after optimization, the speed (the norm of the velocity,
+in meters per scan), the angle in degrees between the velocity and the block
+track, the motion compensation factor, and the rotation from the initial to the
+final pose. The block track is the main direction of the camera centers. The
+rotation is a rotation vector in camera coordinates, with its components in
+degrees.
+
+The velocity of all cameras in a block should be close to the block track. A
+large angle suggests that the solver absorbed other errors into the motion.
+
 .. _adjust_files:
 
 Format of .adjust files
@@ -1482,6 +1547,10 @@ Optimization
     Stop when the relative error in the variables being optimized is less than
     this. When ``--solve-intrinsics`` is used, the default is 1e-12. Otherwise,
     when ``--camera-position-uncertainty`` is used, the default is 1e-10.
+
+--function-tolerance <double (default: 1e-16)>
+    Stop when the relative decrease in the cost function is less than this.
+    Available as of build 2026/12 (:numref:`release`).
 
 --num-passes <integer (default: 2)>
     How many passes of bundle adjustment to do, with given number
@@ -1874,7 +1943,7 @@ Mapprojection
 ^^^^^^^^^^^^^
 
 --mapprojected-data <string (default: "")>
-    Given map-projected versions of the input images and the DEM they were
+    Given mapprojected versions of the input images and the DEM they were
     mapprojected onto, create interest point matches between the mapprojected
     images. Unproject and save those matches, then continue with bundle adjustment.
     Existing match files will be reused. Specify the mapprojected images and the

@@ -41,6 +41,13 @@ enum DetectIpMethod {
   DETECT_IP_METHOD_KAZE     = 5
 };
 
+// ORB, AKAZE, and BRISK have binary descriptors, compared with the Hamming distance
+inline bool isBinaryDescriptor(int detect_method) {
+  return (detect_method == DETECT_IP_METHOD_ORB ||
+          detect_method == DETECT_IP_METHOD_AKAZE ||
+          detect_method == DETECT_IP_METHOD_BRISK);
+}
+
 // Given a value x, find all n such that x is in the interval 
 // [n*tile_size - extra, (n+1)*tile_size + extra]. We assume
 // that extra is at most half of tile size, so there are at most 

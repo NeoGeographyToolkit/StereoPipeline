@@ -331,12 +331,12 @@ void camerasFromExteriorOrientation(EoOptions const& opt) {
     vw_throw(vw::ArgumentErr() << "Must set --intrinsics (vendor interior "
              << "orientation) or --sample-file (a sample .tsai with the intrinsics).\n");
 
-  // Georeference for the projected CRS -> lon/lat and ECEF. Let the CRS string
-  // (e.g. EPSG:32617) define the datum; do not force a user datum, which would
-  // build a non-single CRS.
-  vw::Datum datum(opt.datum_str.empty() ? "WGS_1984" : opt.datum_str);
+  // Georeference for the projected CRS -> lon/lat and ECEF. The CRS string
+  // (e.g. EPSG:32617) defines the datum, unless the user set one.
+  bool have_user_datum = !opt.datum_str.empty();
+  vw::Datum datum(have_user_datum ? opt.datum_str : "WGS_1984");
   vw::GeoReference geo;
-  vw::set_srs_string(opt.proj_str, false, datum, geo);
+  vw::set_srs_string(opt.proj_str, have_user_datum, datum, geo);
 
   // Interior orientation (in pixels, pitch = 1). dist is the radtan lens
   // distortion (TsaiLensDistortion order), empty if the camera is undistorted.

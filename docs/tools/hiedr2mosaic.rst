@@ -5,11 +5,11 @@ hiedr2mosaic.py
 
 Assemble a collection of HiRISE EDR files into a single image. This runs
 the sequence of ISIS preprocessing commands, followed by hijitreg, to
-assemble the input images into a single output image. You can either
-download the input files yourself and pass them all in or specify a
-download folder and pass in only a URL such as
+assemble the input images into a single output image. Either download
+the input files and pass them all in, or specify a download folder and
+pass in only a URL such as
 http://hirise-pds.lpl.arizona.edu/PDS/EDR/ESP/ORB_029400_029499/ESP_029421_2300/.
-If you use a URL, the program will attempt to download all of the HiRISE
+Given a URL, the program will attempt to download all of the HiRISE
 images found at that location and then run the processing script. See
 the "Mars Reconnaissance Orbiter HiRISE" section in the examples chapter
 for a more detailed explanation.

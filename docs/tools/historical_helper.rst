@@ -16,7 +16,7 @@ To install the correct ``convert`` tool with conda, run::
 
     conda create -n imagemagick -c conda-forge imagemagick -y
 
-Then, either prepend the path to ``convert`` to your ``PATH``,
+Then, either prepend the path to ``convert`` to the ``PATH``,
 or invoke ``historical_helper.py`` with the option::
 
     --convert-path $HOME/miniconda3/envs/imagemagick/bin/convert

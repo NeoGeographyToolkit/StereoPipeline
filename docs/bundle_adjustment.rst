@@ -396,6 +396,11 @@ aligned::
 One should be careful with setting ``--heights-from-dem-uncertainty``. Having
 it larger will ensure it does not prevent convergence.
 
+The DEM constraint also holds the triangulated points horizontally, where the
+input cameras put them, so it resists any GCP (:numref:`ba_gcp_balance`). For
+an example with few GCP and a loose DEM constraint see
+:numref:`lidar_registration`.
+
 It is *strongly suggested* to use dense interest points (:numref:`dense_ip`), if
 solving for intrinsics, and have ``--max-pairwise-matches`` large enough to not
 throw some of them out. Here ``--camera-position-weight 0`` is set, as the
@@ -1583,16 +1588,16 @@ Fetch the MOC images anc convert them to ISIS cubes.
      ISIS> mocproc from=E0201461.imq to=E0201461.cub mapping=no
      ISIS> mocproc from=M0100115.imq to=M0100115.cub mapping=no
 
-Note that the resulting images are not map-projected. That because bundle
+Note that the resulting images are not mapprojected. That because bundle
 adjustment requires the ability to project arbitrary 3D points into the camera
-frame. The process of map-projecting an image dissociates the camera model from
-the image. Map-projecting can be perceived as the generation of a new infinitely
+frame. The process of mapprojecting an image dissociates the camera model from
+the image. Mapprojecting can be perceived as the generation of a new infinitely
 large camera sensor that may be parallel to the surface, a conic shape, or
 something more complex. That makes it extremely hard to project a random point
 into the camera's original model. The math would follow the transformation from
 projection into the camera frame, then projected back down to surface that ISIS
 uses, then finally up into the infinitely large sensor. ``Jigsaw`` does not
-support this and thus does not operate on map-projected images. 
+support this and thus does not operate on mapprojected images. 
 
 ASP's ``bundle_adjust`` program, however, can create and match features
 on mapprojected images, and then project those into the original images

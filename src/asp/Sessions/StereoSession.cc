@@ -34,6 +34,7 @@
 #include <asp/Core/ImageUtils.h>
 #include <asp/Core/BaseCameraUtils.h>
 #include <asp/Core/AlignmentUtils.h>
+#include <asp/Core/PointUtils.h>
 
 #include <vw/Core/Exception.h>
 #include <vw/Core/Log.h>
@@ -51,6 +52,7 @@
 
 #include <map>
 #include <utility>
+#include <vector>
 #include <string>
 
 using namespace vw;
@@ -85,7 +87,7 @@ namespace asp {
                         m_left_map_proj_model, m_right_map_proj_model);
   }
 
-  // Read keywords that describe how the images were map-projected.
+  // Read keywords that describe how the images were mapprojected.
   // Do sanity checks.
   void read_mapproj_header_session(std::string const& map_file,
                                    std::string const& input_cam_file,
@@ -150,7 +152,20 @@ namespace asp {
 
     // The DEM the user provided better be the one used for map projection.
     // Give an error, as the results can be very different with the wrong DEM.
-    if (input_dem != dem_file && !asp::stereo_settings().accept_provided_mapproj_dem
+    // The geoheader path may be relative to the current or the image directory.
+    bool same_dem = (input_dem == dem_file);
+    if (!same_dem && input_dem != "" && dem_file != "") {
+      fs::path dem_path(dem_file);
+      std::vector<fs::path> candidates = {dem_path};
+      if (dem_path.is_relative())
+        candidates.push_back(fs::path(map_file).parent_path() / dem_path);
+      for (auto const& candidate: candidates) {
+        boost::system::error_code ec;
+        if (fs::equivalent(input_dem, candidate, ec) && !ec)
+          same_dem = true;
+      }
+    }
+    if (!same_dem && !asp::stereo_settings().accept_provided_mapproj_dem
         && !have_heights)
       vw::vw_throw(ArgumentErr()
           << "The DEM used for map projection is different from the one "
@@ -178,7 +193,28 @@ namespace asp {
                                        vw::CamPtr & map_proj_cam) {
 
     const Vector2 zero_pixel_offset(0,0);
+
+    // The camera type this session loads natively. For XmapY it is X.
+    std::string native_type = this->name();
+    if (native_type.find("map") != std::string::npos) {
+      std::string mapproj_type;
+      asp::parseCamTypes(this->name(), native_type, mapproj_type);
+    }
+
+    // If the mapprojection camera is of another type, a native load fails with
+    // spurious errors, so go straight to a session of that type. Except that an
+    // isis cube that gained a CSM state after mapprojection loads only as csm.
+    bool same_type = (cam_type == native_type ||
+                      (cam_type == "pinhole" && native_type == "nadirpinhole") ||
+                      (cam_type == "nadirpinhole" && native_type == "pinhole") ||
+                      (cam_type == "isis" && native_type == "csm"));
+    bool try_native = (cam_type == "rpc" || cam_type.empty() ||
+                       cam_type.find("map") != std::string::npos || same_type);
+
     try {
+      if (!try_native)
+        vw_throw(ArgumentErr() << "The mapprojection camera type is " << cam_type
+                 << ", while the session loads " << native_type << " cameras.\n");
       if (cam_type == "rpc") {
         map_proj_cam = load_rpc_camera_model(image_file, cam_file,
                                              adj_prefix, zero_pixel_offset);
@@ -198,6 +234,8 @@ namespace asp {
                              out_prefix));
         map_proj_cam = session->load_camera_model(image_file, cam_file,
                                                   adj_prefix, zero_pixel_offset);
+        if (!session->supports_multi_threading())
+          m_mapproj_cams_single_threaded = true;
       } catch (std::exception const& e) {
         vw_throw(ArgumentErr() << "Failed to load the camera model from " << cam_file
                 << " for image: " << image_file << ".\n"
@@ -342,7 +380,7 @@ vw::GeoReference StereoSession::get_georef() {
 
   vw::GeoReference georef;
 
-  // First try to see if the image is map-projected.
+  // First try to see if the image is mapprojected.
   bool has_georef = read_georeference(georef, m_left_image_file);
 
   bool has_datum = false;
@@ -524,11 +562,6 @@ vw::TransformPtr StereoSession::tx_right_homography() const {
   vw::Matrix<double> tx
     = asp::alignmentMatrix(m_in_prefix, asp::stereo_settings().alignment_method,
                            "right");
-  return vw::TransformPtr(new vw::HomographyTransform(tx));
-}
-
-vw::TransformPtr StereoSession::tx_identity() const {
-  Matrix<double> tx = vw::identity_matrix<3>();
   return vw::TransformPtr(new vw::HomographyTransform(tx));
 }
 

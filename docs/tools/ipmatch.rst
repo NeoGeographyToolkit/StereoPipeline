@@ -101,8 +101,8 @@ Command-line options for ipmatch:
     interest points.
 
 --distance-metric <L2|Hamming (default: L2)>
-    Distance metric to use.  Hamming should only be used for binary
-    types like ORB.
+    Distance metric to use. Hamming should only be used for the binary
+    descriptors ORB, AKAZE, and BRISK.
 
 --ransac-constraint <similarity|homography|fundamental|none>
     RANSAC constraint type.

@@ -42,7 +42,7 @@ with each observation in its own subdirectory.
 
 The example below uses the south-polar pair acquired on 2024-12-11
 (day 346): ``M074289249SE`` and ``M074296291SE``. The calibrated
-shadowed-extract cubes, their PDS4 labels, and the map-projected stretched
+shadowed-extract cubes, their PDS4 labels, and the mapprojected stretched
 orthoimages can be fetched with::
 
     base=https://pds.shadowcam.im-ldi.com/observation/2024/346

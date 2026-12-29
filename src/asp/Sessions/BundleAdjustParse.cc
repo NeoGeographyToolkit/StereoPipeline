@@ -41,6 +41,7 @@
 #include <boost/program_options.hpp>
 
 #include <algorithm>
+#include <cmath>
 
 namespace po = boost::program_options;
 namespace fs = boost::filesystem;
@@ -557,6 +558,12 @@ void loadValidateBaOptions(po::variables_map const& vm,
     vw::read_matrix_as_txt(opt.initial_transform_file, opt.initial_transform);
     if (opt.initial_transform.cols() != 4 || opt.initial_transform.rows() != 4)
       vw::vw_throw(vw::ArgumentErr() << "Could not read the initial transform.\n");
+    // A similarity transform must have the last row 0 0 0 1
+    for (int c = 0; c < 4; c++) {
+      if (std::abs(opt.initial_transform(3, c) - (c == 3 ? 1.0 : 0.0)) > 1e-10)
+        vw::vw_throw(vw::ArgumentErr() << "The last row of the initial transform "
+                     << "must be 0 0 0 1.\n");
+    }
     vw::vw_out() << "Initial transform:\n" << opt.initial_transform << "\n";
   }
 
@@ -712,6 +719,8 @@ void loadValidateBaOptions(po::variables_map const& vm,
   if (have_camera_position_uncertainty)
    asp::handleCameraPositionUncertainty(opt, have_datum, user_set_param_tol);
   vw::vw_out() << "Parameter tolerance: " << opt.parameter_tolerance << "\n";
+  if (opt.function_tolerance < 0.0)
+    vw::vw_throw(vw::ArgumentErr() << "The function tolerance must be non-negative.\n");
 
   // Set camera weight to 0 if camera position weight is positive
   if (opt.camera_position_weight > 0) {
@@ -951,6 +960,8 @@ void handleBaArgs(int argc, char *argv[], asp::BaOptions& opt) {
      "Stop when the relative error in the variables being optimized is less than this. "
      "When --solve-intrinsics is used, the default is 1e-12. Otherwise, when "
      "--camera-position-uncertainty is used, the default is 1e-10.")
+    ("function-tolerance",  po::value(&opt.function_tolerance)->default_value(1e-16, "1e-16"),
+     "Stop when the relative decrease in the cost function is less than this.")
     ("num-passes",
      po::value(&opt.num_passes)->default_value(2),
      "How many passes of bundle adjustment to do, with given number of iterations in each "
@@ -1151,7 +1162,7 @@ void handleBaArgs(int argc, char *argv[], asp::BaOptions& opt) {
      "bounds on the parameter values, not ratios relative to the initial values. Values "
      "must be in min max pairs and are applied in the order [focal length, optical center, "
      "other intrinsics] until all of the limits are used. Check the documentation to "
-     "determine how many intrinsic parameters are used for your cameras.")
+     "determine how many intrinsic parameters each camera model has.")
     ("min-distortion",
      po::value(&opt.min_distortion)->default_value(0.0),
      "Distortion parameters that are optimized and that are smaller in magnitude than this "
@@ -1233,7 +1244,7 @@ void handleBaArgs(int argc, char *argv[], asp::BaOptions& opt) {
 
     // Mapprojection
     ("mapprojected-data",  po::value(&opt.mapprojected_data)->default_value(""),
-     "Given map-projected versions of the input images and the DEM they were mapprojected "
+     "Given mapprojected versions of the input images and the DEM they were mapprojected "
      "onto, create interest point matches between the mapprojected images. Unproject and "
      "save those matches, then continue with bundle adjustment. Existing match files will "
      "be reused. Specify the mapprojected images and the DEM as a string in quotes, "

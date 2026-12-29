@@ -63,7 +63,7 @@ Sample invocation
     sparse_disp left.tif right.tif      \
       output/run                        \
       --coarse 100 --fine 100           \
-      --subpixel-mode 1                 \
+      --subpixel-mode 20                \
       --metric cramer_rao               \
       --save-match-file                 \
       --match-points-geopackage out.gpkg
@@ -73,11 +73,10 @@ Here, ``left.tif`` and ``right.tif`` are full-resolution images, such as the
 the input images should be in reasonable alignment, or mapprojected with the
 same grid size and projection.
 
-The option ``--subpixel-mode 1`` fits a parabola around the correlation peak, so
-each offset is computed to sub-pixel accuracy. This is not the best subpixel
-method but is rather fast (:numref:`subpixel_options`). The default,
-``--subpixel-mode 0``, leaves the offset at the integer peak, which is the
-behavior used for the seed disparity.
+The option ``--subpixel-mode 20`` fits a parabola around the correlation peak,
+so each offset is computed to sub-pixel accuracy (:numref:`sparse_disp_subpixel`).
+The default, ``--subpixel-mode 0``, leaves the offset at the integer peak, which
+is the behavior used for the seed disparity.
 
 The sampling rate is set with ``--coarse`` and ``--fine``. These are the coarsest
 and finest *spacing* between search points, in pixels. They are a spacing, not a
@@ -94,18 +93,135 @@ lowered, with a printed message.
 The usual outputs, ``D_sub.tif`` and ``D_sub_spread.tif``, are still written.
 They are the low-resolution seed, gridded at ``--output_dec_scale`` times the
 input pixel size, with disparities in those coarse pixels. With
-``--subpixel-mode 1`` they are written as float, so the sub-pixel fractions are
-kept. Otherwise they are integers. For accurate sub-pixel offsets at
+a nonzero ``--subpixel-mode`` they are written as float, so the sub-pixel
+fractions are kept. Otherwise they are integers. For accurate sub-pixel offsets at
 full resolution use the match file or GeoPackage outputs below.
+
+.. _sparse_disp_subpixel:
+
+Sub-pixel modes
+^^^^^^^^^^^^^^^
+
+The integer correlation peak is refined with ``--subpixel-mode``. Mode 0 has the
+same meaning as in stereo (:numref:`subpixel_options`). Modes 20 and up exist
+only in this tool, and are numbered apart from the stereo modes, as they are
+different methods.
+
+- 0: The integer peak.
+- 20: A parabola through the peak and its two neighbors, along each image axis.
+  This is fast, but biased toward whole pixels (pixel locking). It differs from
+  stereo subpixel mode 1 (:numref:`subpixel_options`), which fits a 2D surface
+  to a 3 x 3 neighborhood of a different cost function.
+- 21: Mode 20, then a Lucas-Kanade refinement of the shift, on the filtered
+  images, with bicubic interpolation and normalized brightness. If the
+  refinement fails, the mode 20 result is kept.
+- 22: As 21, but the template may also stretch, shear, and rotate (an affine
+  map).
+
+Modes 20, 21, and 22 are in order of increasing accuracy and run time.
+
+In tests on 2048 x 2048 pixel images with known sub-pixel shifts, the bias of
+mode 20 was up to 0.02 pixels and its spread up to 0.04 pixels, for an image
+matched to a shifted copy of itself. Mode 21 reduced these to about 0.001
+pixels. Between an optical image and lidar intensity, mode 21 roughly halved the
+spread of mode 20.
+
+When the template is also slightly rotated or stretched, as with terrain relief
+or a different view, the shift-only modes 20 and 21 lose accuracy. With a 2
+degree rotation and a 2% scale, their spread was about 0.2 pixels, while mode 22
+stayed below 0.001 pixels (same image) and 0.04 pixels (optical vs lidar).
+
+Mode 22 is recommended for accurate matches. It takes about twice as long as
+mode 20, and only a little longer than mode 21.
+
+The option ``--left-right-tol`` removes false matches. Each found location in
+the second image is matched back to the first, over the same search range, and the
+match is kept only if the two offsets agree within this many pixels. A value of 1
+removed about 2% of the matches between optical and lidar images. That halved the
+share of errors above 1 pixel, and reduced the 99th percentile error from 5.6 to
+1.1 pixels. The check adds 35% to 85% to the run time.
+
+.. _sparse_disp_cost_mode:
+
+Cost mode
+^^^^^^^^^
+
+The option ``--cost-mode`` sets how a template (a small patch) in the first
+image is compared with patches in the second image. It takes a numerical value
+or a name. The values agree with the stereo ``--cost-mode``
+(:numref:`stereodefault`).
+
+- 2 or ``ncc`` (default): normalized cross-correlation (NCC) of the Laplacian of
+  Gaussian filtered images.
+- 5 or ``hopc``: the histogram of orientated phase congruency (HOPC) of
+  :cite:`ye2017hopc`, for images from different sensors.
+
+NCC fails when the two images have unrelated brightness, such as an optical
+image and a lidar DSM.
+
+HOPC compares edges rather than intensities, so the two images need only share
+structure, such as streets and building outlines. For each pixel, it finds the
+edge strength and orientation with the phase congruency of
+:cite:`kovesi1999phase`, which does not depend on brightness or contrast. These
+are summarized as orientation histograms over small blocks, and the similarity
+is the NCC of these descriptors.
+
+The use of ``sparse_disp`` for registering images to a lidar reference is shown
+in :numref:`lidar_registration`.
+
+Example::
+
+    sparse_disp left.tif right.tif    \
+      run/run                         \
+      --cost-mode hopc --template 100 \
+      --xsearch 140 --ysearch 140     \
+      --coarse 50 --fine 50           \
+      --subpixel-mode 20              \
+      --left-right-tol 1              \
+      --save-match-file
+
+The option ``--left-right-tol`` removes false matches by matching back from the
+second image to the first (:numref:`sparse_disp_subpixel`). In the test below,
+it raised the share of correct HOPC matches from 61% to 68% against the DSM,
+and from 46% to 54% against the hillshade, and added about 65% to the run time.
+It can be omitted for speed, if the matches are used by a tool that is robust to
+outliers, such as bundle adjustment (:numref:`how_ba_works`).
+
+HOPC searches the full range at full resolution, so the search range should be
+small. A template of 100 pixels is recommended. Only subpixel modes 0 and 20 are
+supported. Modes 21 and 22 count on the two images having similar intensities,
+which is not the case where HOPC is needed.
+
+HOPC was tested by matching a PlanetScope NIR image, mapprojected at 3 m, to
+three lidar products on the same grid, over 4.5 km of urban area. The table
+gives the fraction of matches within 1 pixel of the true location, which was
+found by dense correlation of the image with the lidar intensity.
+
+======================  =======  =======
+Lidar product           NCC      HOPC
+======================  =======  =======
+Intensity               100%     98%
+DSM                     30%      61%
+DSM hillshade           0%       46%
+======================  =======  =======
+
+HOPC helps when the images are from different modalities. When they look alike,
+NCC is preferred, as it was twice as precise and 12 times faster. HOPC fails in
+featureless areas, so outliers must still be filtered.
+
+.. _sparse_disp_outputs:
+
+Saving the matches
+~~~~~~~~~~~~~~~~~~
+
+The invocations above save the correspondences as interest point matches. These
+can be written in several formats. Each matched pair carries a localization
+uncertainty (:numref:`sparse_disp_uncertainty`).
 
 .. _sparse_disp_match:
 
 Match files
 ^^^^^^^^^^^
-
-The above invocation saves the produced correspondences as interest point
-matches, in several formats. Each matched pair carries a localization uncertainty
-(:numref:`sparse_disp_uncertainty`).
 
 The option ``--save-match-file`` writes the matches to an ASP ``.match`` file, in
 full-resolution left and right pixel coordinates. The file name is formed
@@ -151,7 +267,7 @@ converted with ``ogrinfo`` and ``ogr2ogr``.
 Match localization uncertainty
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-With ``--subpixel-mode 1``, the parabola fit to the correlation peak also yields a
+With ``--subpixel-mode 20``, the parabola fit to the correlation peak also yields a
 per-match localization uncertainty ``sigma``, in pixels. It is written to the
 ``scale`` field of the ``.match`` file (the field :ref:`bundle_adjust` reads as
 the per-pixel sigma) and to the ``metric`` field of the GeoPackage. The correlation
@@ -297,11 +413,24 @@ Command-line options
 
 --subpixel-mode <integer (default: 0)>
     Sub-pixel refinement of the correlation peak. 0 = none, the peak stays at the
-    integer location (as used for the low-resolution seed). 1 = fit a parabola to
-    the peak and use its vertex, giving sub-pixel matches.
+    integer location (as used for the low-resolution seed). 20 = a parabola along
+    each axis. 21 = as 20, then a Lucas-Kanade refinement of the shift. 22 = as
+    21, with an affine template. See :numref:`sparse_disp_subpixel`.
+
+--left-right-tol <float (default: -1)>
+    If positive, match each found location in the second image back to the first,
+    and keep the match only if the two offsets agree within this many pixels. See
+    :numref:`sparse_disp_subpixel`.
+
+--cost-mode <string (default: ncc)>
+    The cost function for template matching, as a number or a name. 2 or
+    ``ncc`` = normalized cross-correlation of the filtered images. 5 or
+    ``hopc`` = normalized cross-correlation of histograms of the orientation of
+    phase congruency, for images from different sensors. See
+    :numref:`sparse_disp_cost_mode`.
 
 --metric <string (default: cramer_rao)>
-    The per-match quality metric, written with ``--subpixel-mode 1``
+    The per-match quality metric, written with a nonzero ``--subpixel-mode``
     (see :numref:`sparse_disp_uncertainty` and
     :numref:`sparse_disp_quality_metrics`). ``parabola_curvature`` =
     ``sigma = 1/sqrt(k)``, from the parabola curvature ``k`` (small = good).
@@ -325,6 +454,10 @@ Command-line options
     (:numref:`txt_format`), instead of a binary ``.match`` file. The name is the
     same but ends in ``.txt``. The uncertainty is the per-match ``sigma`` (see
     ``--metric``).
+
+--max-offset-from-median <float (default: -1)>
+    If positive, remove the matches whose offset differs from the median offset
+    by more than this many pixels.
 
 --match-points-geopackage <string>
     In addition to the disparity, write the matches to this GeoPackage (``.gpkg``)

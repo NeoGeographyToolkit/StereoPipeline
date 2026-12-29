@@ -3,10 +3,10 @@ Ames Stereo Pipeline (ASP)
 ==========================
 
 .. image:: https://zenodo.org/badge/DOI/latest.svg
-   :target: https://zenodo.org/badge/latestdoi/714891
+   :target: https://doi.org/10.5281/zenodo.598174
 
-.. image:: https://zenodo.org/badge/DOI/Version%203.7.0.svg
-   :target: https://zenodo.org/records/20596670
+.. image:: https://zenodo.org/badge/DOI/Version%203.8.0.svg
+   :target: https://zenodo.org/records/25428293
 
 .. image:: https://readthedocs.org/projects/stereopipeline/badge/?version=latest
    :target: https://stereopipeline.readthedocs.io/en/latest/?badge=latest
@@ -159,4 +159,4 @@ license information for any third-party software or check the
 `THIRDPARTYLICENSES
 <https://github.com/NeoGeographyToolkit/StereoPipeline/blob/master/THIRDPARTYLICENSES.rst>`_
 file. In addition, various pieces of ASP depend on additional
-third-party libraries that the user is expected to have installed.
+third-party libraries that must be installed separately.

@@ -167,7 +167,7 @@ double meanDatumRadius(vw::Datum const& datum) {
 }
 
 /// Take an interest point from a map projected image and convert it
-/// to the corresponding IP in the original non-map-projected image.
+/// to the corresponding IP in the original non-mapprojected image.
 /// - Return false if the pixel could not be converted.
 bool projected_ip_to_raw_ip(vw::InterestPoint &P,
                             vw::ImageViewRef<vw::PixelMask<double>> const& interp_dem,
@@ -239,7 +239,7 @@ void read_cam2map_pvl(std::string const& map_file,
   GDALClose(ds);
 }
 
-// Read keywords that describe how the images were map-projected.
+// Read keywords that describe how the images were mapprojected.
 void read_mapproj_header(std::string const& map_file,
                          // Outputs
                          std::string & adj_key, std::string & img_file_key,
@@ -380,8 +380,10 @@ gather_stats(vw::ImageViewRef<vw::PixelMask<float>> image,
     }
   }
 
-  // Check if this stats file was computed after any image modifications.
-  if ((use_cache && asp::first_is_newer(stats_file, image_path)) ||
+  // Check if this stats file was computed after any image modifications. For a
+  // multi-band image the band in use may have changed, so do not reuse it.
+  bool multi_band = (use_cache && vw::get_num_channels(image_path) > 1);
+  if ((use_cache && !multi_band && asp::first_is_newer(stats_file, image_path)) ||
       (force_reuse_cache && fs::exists(stats_file))) {
     vw_out() << "\tReading statistics from file " + stats_file << "\n";
     Vector<float32> stats;

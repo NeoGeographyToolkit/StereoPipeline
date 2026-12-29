@@ -811,8 +811,8 @@ void addSmoothnessConstraint(asp::BaBaseOptions               const& opt,
 
   for (int icam = 0; icam < num_cams; icam++) {
 
-    // With a rig, only the ref sensor has rotation constraints 
-    if (have_rig && !rig.isRefSensor(rig_cam_info[icam].sensor_id))
+    // With a rig, the cameras whose poses follow the rig have no such constraints
+    if (have_rig && asp::rigDerived(rig, rig_cam_info[icam]))
       continue;
 
     // Get the underlying linescan models      

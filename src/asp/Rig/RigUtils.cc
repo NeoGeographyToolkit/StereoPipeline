@@ -223,45 +223,6 @@ void StampedPoseStorage::clear() { m_poses.clear(); }
 
 bool StampedPoseStorage::empty() const { return m_poses.empty(); }
 
-void readCameraPoses(std::string const& filename,
-                     std::map<double, double>& haz_depth_to_image_timestamps,
-                     std::map<std::string, std::map<double, Eigen::Affine3d> >&
-                     world_to_cam_poses) {
-  haz_depth_to_image_timestamps.clear();
-  world_to_cam_poses.clear();
-
-  std::ifstream ifs(filename.c_str());
-  std::string line;
-  while (std::getline(ifs, line)) {
-    std::istringstream is(line);
-
-    std::string str;
-    if (!(is >> str)) continue;
-
-    if (str == "nav_cam" || str == "sci_cam" || str == "haz_cam") {
-      double timestamp;
-      if (!(is >> timestamp)) continue;
-
-      Eigen::MatrixXd M(4, 4);
-      for (int row = 0; row < 4; row++) {
-        for (int col = 0; col < 4; col++) {
-          if (!(is >> M(row, col))) LOG(FATAL) << "Failure reading: " << filename;
-        }
-      }
-
-      world_to_cam_poses[str][timestamp].matrix() = M;
-
-    } else if (str == "haz_depth_to_image") {
-      double depth_time, image_time;
-      if (!(is >> depth_time >> image_time)) LOG(FATAL) << "Failure reading: " << filename;
-
-      haz_depth_to_image_timestamps[depth_time] = image_time;
-    }
-  }
-
-  ifs.close();
-}
-
 // Scale an image to correct for lightning variations by taking into
 // account that JPEG images have gamma correction applied to them.
 // See https://en.wikipedia.org/wiki/Gamma_correction.

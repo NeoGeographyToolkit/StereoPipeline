@@ -162,7 +162,7 @@ any holes::
       --tr 10 --search-radius-factor 10          \
       stereo/run-PC.tif
 
-(adjust the projection center for your location).
+(adjust the projection center for the location of interest).
 
 Inspect the produced DEM ``stereo/run-DEM.tif`` in ``stereo_gui`` in hillshading
 mode. Any additional holes can be filled with ``dem_mosaic``

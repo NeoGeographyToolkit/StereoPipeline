@@ -47,8 +47,8 @@ simply invert the obtained transform if desired (``pc_align`` outputs
 both the direct and inverse transform, and can output the reference
 point cloud transformed to match the source and vice-versa).
 
-The user can choose how many points to pick from the reference and
-source point clouds to perform the alignment. The amount of memory and
+Choose how many points to pick from the reference and source point
+clouds for the alignment. The amount of memory and
 processing time used by ``pc_align`` is directly proportional to these
 numbers, ideally the more points the better. Pre-cropping to judiciously
 chosen regions may improve the accuracy and/or run-time.
@@ -60,9 +60,9 @@ The max displacement option
 
 In many typical applications, the source and reference point clouds are
 already roughly aligned, but the source point cloud may cover a larger
-area than the reference. The user should provide to ``pc_align`` the
-expected maximum distance (displacement) source points may move by as
-result of alignment, using the option ``--max-displacement``.
+area than the reference. Set the expected maximum distance
+(displacement) source points may move by as result of alignment, using
+the option ``--max-displacement``.
 
 This number will help remove source points too far from the reference point
 cloud which may not match successfully and may degrade the accuracy. If
@@ -457,7 +457,7 @@ CSV
 
 By default, CSV files are expected to have on each line the latitude and
 longitude (in degrees), and the height above the datum (in meters), separated by
-commas or spaces. Alternatively, the user can specify the format of the CSV file
+commas or spaces. Alternatively, the format of the CSV file can be set
 via the ``--csv-format`` option. Entries in the CSV file can then be (in any
 order) (a) longitude, latitude (in degrees), height above datum (in meters), (b)
 longitude, latitude, distance from planet center (in meters or km), (c) easting,
@@ -891,15 +891,13 @@ cameras. See :numref:`bathy_reuse_run` and :numref:`mapproj_reuse`.
 Troubleshooting
 ~~~~~~~~~~~~~~~
 
-Remember that filtering is applied only to the source point cloud. If
-you have an input cloud with a lot of noise, make sure it is being used
-as the source cloud.
+Filtering is applied only to the source point cloud. An input cloud with
+a lot of noise should be used as the source cloud.
 
-If you are not getting good results with ``pc_align``, something that
-you can try is to convert an input point cloud into a smoothed DEM. Use
-``point2dem`` to do this and set ``--search-radius-factor`` if needed to
-fill in holes in the DEM. For some input data this can significantly
-improve alignment accuracy.
+If ``pc_align`` does not give good results, try converting an input point
+cloud into a smoothed DEM. Use ``point2dem`` for that, and set
+``--search-radius-factor`` if needed to fill in holes in the DEM. For some
+input data this can significantly improve alignment accuracy.
 
 See also
 ~~~~~~~~

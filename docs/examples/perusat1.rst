@@ -106,9 +106,9 @@ Example::
 
     point2dem run_map/run-PC.tif
 
-The projection string above needs to be modified for your area of interest. It
-is strongly suggested to use an auto-determined UTM or polar stereographic
-projection (:numref:`point2dem_proj`).
+Modify the projection string above for the area of interest. An
+auto-determined UTM or polar stereographic projection is strongly suggested
+(:numref:`point2dem_proj`).
 
 The value of the ``--tr`` option is the ground sample distance. It is normally
 0.7 meters for PeruSat-1 PAN images. The XML files should have the GSD value.

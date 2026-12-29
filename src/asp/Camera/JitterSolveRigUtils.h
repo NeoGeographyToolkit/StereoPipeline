@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -68,6 +68,10 @@ struct RigCamInfo {
   // within a contigious time interval. Acquisitions at at a different time
   // intervals and/or a different rig must have different group names.
   std::string rig_group;
+
+  // False for a non-reference camera whose times the reference sensor does not
+  // cover. Such a camera is solved for on its own, without the rig constraint.
+  bool on_rig;
    
   // Declare the constructor
   RigCamInfo();
@@ -85,6 +89,7 @@ void populateRigCamInfo(rig::RigSet const& rig,
                         std::vector<asp::CsmModel*> const& csm_models,
                         std::map<int, int> const& cam2group,
                         bool use_initial_rig_transforms,
+                        double bracket_len,
                         // Outputs
                         std::vector<RigCamInfo> & rig_cam_info,
                         std::vector<double>     & ref_to_curr_sensor_vec,
@@ -121,6 +126,78 @@ void updateLinescanWithRig(UsgsAstroLsSensorModel const & ref_ls_cam,
 // Update the rig with the optimized transforms
 void updateRig(std::vector<double> const& ref_to_curr_sensor_vec,
                rig::RigSet & rig);
+
+// The reference-sensor camera to use for camera icam at the given time: among
+// those in the same rig group whose pose time span contains the time, the one
+// whose middle time is closest. If there is none, the one whose pose time span
+// is nearest. A non-reference camera may span the times of several reference
+// cameras.
+int refCamForTime(rig::RigSet const& rig,
+                  std::vector<RigCamInfo> const& rig_cam_info,
+                  int icam, double time);
+
+// The distance in time from the given time to the nearest pose time span of a
+// reference-sensor camera in the rig group of camera icam, or 0 if covered.
+double refCoverageGap(rig::RigSet const& rig,
+                      std::vector<RigCamInfo> const& rig_cam_info,
+                      int icam, double time);
+
+// A non-reference linescan image can be used if the reference-sensor cameras
+// cover the times of all its lines, and its first and last pose samples are
+// within bracket_len of the covered times. Return also the uncovered line times,
+// if any, and the largest extrapolation of the pose samples.
+bool rigTimesUsable(rig::RigSet const& rig,
+                    std::vector<RigCamInfo> const& rig_cam_info,
+                    int icam, double line_t0, double line_t1,
+                    double sample_t0, double sample_t1,
+                    double bracket_len, int num_samples,
+                    // Outputs
+                    double & beg_gap, double & end_gap, double & max_extrap);
+
+// First pass at collecting info about relationships between cameras and the rig
+void populateInitRigCamInfo(rig::RigSet const& rig,
+                            std::vector<std::string> const& image_files,
+                            std::vector<std::string> const& camera_files,
+                            std::vector<asp::CsmModel*> const& csm_models,
+                            // Outputs
+                            std::vector<RigCamInfo> & rig_cam_info);
+
+// Find the non-reference linescan images that cannot be tied to the rig, per
+// rigTimesUsable(), and print a warning for each.
+void findRigImagesOffRig(rig::RigSet const& rig,
+                         std::vector<asp::CsmModel*> const& csm_models,
+                         std::vector<RigCamInfo> const& rig_cam_info,
+                         double bracket_len,
+                         // Outputs
+                         std::vector<int> & off_rig_indices);
+
+// If the poses of this camera are found from the reference sensor and the rig
+// transform, rather than being solved for on their own
+bool rigDerived(rig::RigSet const& rig, RigCamInfo const& info);
+
+// Check num_samples times from t0 to t1 for camera icam. Return true if some are
+// not in the pose time span of any reference-sensor camera of its rig group, with
+// the first and last such times.
+bool uncoveredTimeSpan(rig::RigSet const& rig,
+                       std::vector<RigCamInfo> const& rig_cam_info,
+                       int icam, double t0, double t1, int num_samples,
+                       // Outputs
+                       double & beg_gap, double & end_gap);
+
+// Throw if a non-reference linescan image has lines whose times no
+// reference-sensor camera covers.
+void checkRefCoverage(rig::RigSet const& rig,
+                      std::vector<asp::CsmModel*> const& csm_models,
+                      std::vector<RigCamInfo> const& rig_cam_info);
+
+// Update all poses of a non-reference linescan camera from the reference cameras
+// and the rig transform, finding the reference camera for each pose time.
+void updateLinescanWithRigByTime(rig::RigSet const& rig,
+                                 std::vector<RigCamInfo> const& rig_cam_info,
+                                 std::vector<asp::CsmModel*> const& csm_models,
+                                 double const* ref_to_curr_trans,
+                                 int icam,
+                                 UsgsAstroLsSensorModel & curr_ls_cam); // update this
 
 // Find the times and indices bracketing a given time
 bool timestampBrackets(double time, 

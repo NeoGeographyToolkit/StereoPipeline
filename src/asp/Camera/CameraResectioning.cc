@@ -214,8 +214,12 @@ void fit_camera_to_xyz_ht(vw::Vector3 const& known_cam_ctr,
   double scale;
   find_3D_transform(in, out, rotation, translation, scale);
   if (camera_type == "opticalbar") {
-    ((vw::OpticalBarModel*)out_cam.get())->apply_transform(rotation,
-                                   translation, scale);
+    vw::OpticalBarModel * ob_cam = (vw::OpticalBarModel*)out_cam.get();
+    ob_cam->apply_transform(rotation, translation, scale);
+    // The scale comes from the guessed distance to the fake points and is not
+    // physical, so undo it for the velocity. The rotation is kept.
+    if (ob_cam->get_have_velocity_vec())
+      ob_cam->set_velocity(ob_cam->get_velocity() / scale);
     if (known_cam_ctr != Vector3(0, 0, 0))
     ((vw::OpticalBarModel*)out_cam.get())->set_camera_center(known_cam_ctr);
   } else if (camera_type == "pinhole") {

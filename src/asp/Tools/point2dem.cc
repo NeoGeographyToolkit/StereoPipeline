@@ -385,9 +385,11 @@ void handle_arguments(int argc, char *argv[], DemOptions& opt) {
   }
 
   // If csv_srs is empty, use --t_srs as a substitute.
-  if (opt.csv_srs.empty() && !opt.target_srs_string.empty() && 
-      opt.target_srs_string != "auto")
+  if (opt.csv_srs.empty() && !opt.target_srs_string.empty() &&
+      opt.target_srs_string != "auto") {
     opt.csv_srs = opt.target_srs_string;
+    opt.csv_srs_from_t_srs = true;
+  }
 
   // This option is now the default so it is obsolete
   if (opt.auto_proj_center)
@@ -424,6 +426,15 @@ void handle_arguments(int argc, char *argv[], DemOptions& opt) {
 
 namespace {
 
+// If any input point cloud is a CSV file
+bool hasCsvInput(asp::DemOptions const& opt) {
+  for (auto const& file: opt.pointcloud_files) {
+    if (asp::is_csv(file))
+      return true;
+  }
+  return false;
+}
+
 bool csv_input_requires_explicit_georef(asp::DemOptions const& opt,
                                         asp::CsvConv const& csv_conv,
                                         bool have_user_datum) {
@@ -433,14 +444,7 @@ bool csv_input_requires_explicit_georef(asp::DemOptions const& opt,
   if (!csv_conv.is_configured())
     return false;
 
-  bool has_csv_input = false;
-  for (auto const& file: opt.pointcloud_files) {
-    if (asp::is_csv(file)) {
-      has_csv_input = true;
-      break;
-    }
-  }
-  if (!has_csv_input)
+  if (!hasCsvInput(opt))
     return false;
 
   // Pixel coordinates carry no geographic meaning. Every other format yields a
@@ -533,12 +537,27 @@ int main(int argc, char *argv[]) {
                << "--reference-spheroid, or both --semi-major-axis and --semi-minor-axis.\n");
     }
 
+    // Before the CSV files are converted to tif
+    bool has_csv_input = asp::hasCsvInput(opt);
+    if (has_csv_input && !have_user_datum && !opt.csv_srs.empty() &&
+        !vw::srsHasDatum(opt.csv_srs))
+      vw_throw(ArgumentErr() << "The projection string for CSV files has no datum or "
+               << "ellipsoid: \"" << opt.csv_srs << "\". Add one, or set --datum.\n");
+
     vw::GeoReference csv_georef;
     // TODO(oalexan1): The logic below is fragile. Check all locations
     // where parse_georef is called and see if a datum is always set before being used.
     if (have_user_datum)
       csv_georef.set_datum(user_datum); // Set the datum
     csv_conv.parse_georef(csv_georef); // This alone may not set the datum always
+    // The user datum overrides the --t_srs datum, so also for CSV input read
+    // with --t_srs. An explicit --csv-srs keeps its own datum.
+    if (have_user_datum && opt.csv_srs_from_t_srs && vw::srsHasDatum(opt.csv_srs)) {
+      // A datum of another planet is a mistake, not an override
+      bool warn_only = false;
+      vw::checkDatumConsistency(csv_georef.datum(), user_datum, warn_only);
+      csv_georef.set_datum(user_datum);
+    }
 
     // Convert any input LAS, CSV, PCD, or unorganized projected TIF files to
     // ASP's point cloud tif format
@@ -597,7 +616,14 @@ int main(int argc, char *argv[]) {
         vw::vw_throw(vw::ArgumentErr()
                      << "A datum, projection, or semi-axes must be set.\n");
     } else {
-      vw::set_srs_string(opt.target_srs_string, have_user_datum, user_datum, output_georef);
+      // A --t_srs with no datum takes the user datum, or else the input cloud one
+      bool have_datum = have_user_datum;
+      vw::Datum datum = user_datum;
+      if (!have_datum && have_input_georef && !vw::srsHasDatum(opt.target_srs_string)) {
+        have_datum = true;
+        datum = pc_georef.datum();
+      }
+      vw::set_srs_string(opt.target_srs_string, have_datum, datum, output_georef);
     }
 
     // Determine if we should be using a longitude range between [-180, 180] or
@@ -606,6 +632,7 @@ int main(int argc, char *argv[]) {
     // This logic needs the datum only, which is set up by now.
     vw::BBox2 lonlat_box;
     if (!opt.input_is_projected) {
+      asp::checkCloudDatum(point_image, output_georef.datum());
       lonlat_box = asp::estim_lonlat_box(point_image, output_georef.datum());
       output_georef.set_image_ll_box(lonlat_box);
     }
@@ -625,7 +652,7 @@ int main(int argc, char *argv[]) {
     
     // The provided datums must not be too different  
     bool warn_only = false; 
-    if (!opt.csv_srs.empty())
+    if (has_csv_input && !opt.csv_srs.empty())
       vw::checkDatumConsistency(output_georef.datum(), csv_georef.datum(), warn_only);
 
     // Convert xyz points to projected points

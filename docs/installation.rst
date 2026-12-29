@@ -25,14 +25,14 @@ Choose either the latest build (recommended) or a stable release from:
 No installation steps or administrative rights are necessary.  Extract the
 archive, and run the executables in the ``bin`` subdirectory as::
 
-    tar xvf StereoPipeline-3.7.0-2026-06-07-x86_64-Linux.tar.bz2
-    ./StereoPipeline-3.7.0-2026-06-07-x86_64-Linux/bin/stereo --help
+    tar xvf StereoPipeline-3.8.0-2026-12-19-x86_64-Linux.tar.bz2
+    ./StereoPipeline-3.8.0-2026-12-19-x86_64-Linux/bin/stereo --help
 
-Adjust the tarball name for your OS and architecture (Intel or Arm). The result
-of the last command should be a help message.
+Adjust the tarball name for the OS and architecture (Intel or Arm). The last
+command should print a help message. The Linux builds need glibc 2.17 or newer.
 
-To permanently add the ASP executable subdirectory to your PATH, add to your
-shell configuration (e.g., ``~/.bashrc``), a line similar to::
+To permanently add the ASP executable subdirectory to the PATH, add to the
+shell configuration (e.g., ``~/.bashrc``) a line similar to::
 
     export PATH="${PATH}":"/path/to/StereoPipeline/bin"
 
@@ -41,13 +41,13 @@ effect.
 
 The latest additions are documented in :numref:`news`.
 
-See note on custom-built packages for ASP 3.7.0 in :numref:`conda_intro`.
+See the note on custom-built packages for ASP 3.8.0 in :numref:`conda_intro`.
 
 MacOS
 ~~~~~
 
 ASP is available for the Mac Intel and Mac Arm architectures. The installation
-steps are the same as for Linux. It is important to note that:
+steps are the same as for Linux. Note that:
 
 - An error may be shown about not being able to verify the developers. That can
   be overridden in the Privacy & Security settings of the system. Consider using 
@@ -73,16 +73,17 @@ installation steps are the same as for Linux.
 Conda-based installation
 ------------------------
 
-The ASP 3.7.0 release (June 2026) can be installed via conda, together with ISIS
-10.0.0 (:numref:`planetary_images`) for Linux Intel, Linux Arm, Mac Intel,
-and Mac Arm.
+The ASP 3.8.0 release (December 2026) can be installed via conda, together with
+ISIS (:numref:`planetary_images`), for Linux Intel, Linux Arm, Mac Intel, and
+Mac Arm.
 
-This ASP release ships with *custom-built conda packages* of ISIS
-(``isis=10.0.0=asp*``), and also for ALE, USGSCSM, and SpiceQL, hosted on the
-``nasa-ames-stereo-pipeline`` channel. These provide fixes for bugs that are not
-yet part of the official releases of those packages. These are based on the
-latest dev source as of 2026-06-04. The ``asp`` build string distinguishes them
-from the official USGS and conda-forge releases.
+This ASP release ships with *custom-built conda packages* of ISIS, ALE, USGSCSM,
+OpenCV, and other libraries, hosted on the ``nasa-ames-stereo-pipeline``
+channel. These have fixes that are not yet part of the official releases of
+those packages. ISIS is the development version as of 2026-12-07
+(``isis=2026.12.07``), between ISIS 10.0 and 10.1. OpenCV includes the SURF
+interest point detector. The build string of these packages starts with
+``ngt3.8.0`` (ngt stands for NeoGeographyToolkit).
 
 To install ``conda``, see:
 
@@ -99,41 +100,20 @@ on Linux, and analogously on OSX. Use the suggested::
 
 directory for installation. 
 
-Configure the conda channels::
-
-    conda config --env --add channels conda-forge
-    conda config --env --add channels usgs-astrogeology
-    conda config --env --add channels nasa-ames-stereo-pipeline
-
-Do not skip doing each of these three, even if you think you already
-have some of these channels.
-
-Run::
-
-    conda config --show channels
-
-to ensure that the order of channels is::
-
-    - nasa-ames-stereo-pipeline
-    - usgs-astrogeology
-    - conda-forge
-
-*Not having the channels in this order is likely to result in failure to install
-ASP.* Do not use the ``defaults`` channel.
-
 Install ASP with the commands::
 
     conda config --set channel_priority flexible
     conda create -n asp            \
+      --override-channels          \
       -c nasa-ames-stereo-pipeline \
-      -c usgs-astrogeology         \
       -c conda-forge               \
-      stereo-pipeline=3.7.0
+      stereo-pipeline=3.8.0
 
-This will create a new environment named ``asp`` and install ASP 3.7.0 together
-with *custom-built* ISIS 10.0.0 and all other dependencies.
+This creates a new environment named ``asp`` and installs ASP 3.8.0 together
+with the *custom-built* ISIS and all other dependencies. Only these two
+channels are needed. The ``defaults`` channel must not be used.
 
-The priority setting is set to ``flexible``, as otherwise conda can get confused 
+The priority setting is set to ``flexible``, as otherwise conda can get confused
 if the same package (even with old versions) exists in more than one channel.
   
 Note that the *latest build* (:numref:`release`) may have more features and
@@ -145,15 +125,14 @@ Environment setup
 Run::
 
   conda activate asp
-  
-and set::
-
-    export ISISROOT=$CONDA_PREFIX
 
 in any new shell. Activating the environment puts the ASP binaries in the path
-and initializes several environment variables, such as ``PROJ_DATA`` and
-``GDAL_DATA``. It does not set ``ISISROOT``, so the export above is required.
-The ISIS-based tools fail without it.
+and initializes several environment variables, such as ``ISISROOT``,
+``PROJ_DATA``, and ``GDAL_DATA``. The ISIS-based tools fail without
+``ISISROOT``. If the tools are invoked without activating the environment,
+set it with::
+
+    export ISISROOT=/path/to/env
 
 Check if the ``stereo`` command is found by running::
 
@@ -196,14 +175,14 @@ install ISIS and its data. Summary of the steps:
 #. `Fetch the ISIS data
    <https://github.com/DOI-USGS/ISIS3#the-isis-data-area>`_.
 
-#. Add the ISIS executables to your path:
+#. Add the ISIS executables to the path:
 
    - bash: ``export PATH="/path/to/isis/bin:${PATH}"``
    - csh:  ``setenv PATH "/path/to/isis/bin:${PATH}"``
 
-#. Set the ``ISISDATA`` environmental variable to point to where your
+#. Set the ``ISISDATA`` environmental variable to point to where the
    ISIS data was downloaded, per the installation link above. For
-   example, in the ``bash`` shell, this is done as follows::
+   example, in the ``bash`` shell::
   
      export ISISDATA="/path/to/isisdata"
    
@@ -251,9 +230,8 @@ algorithm (:numref:`stereo_alg_overview`), and if mapprojection is employed
 Common errors
 -------------
 
-Here are some errors you might see, and what it could mean. Treat these
-as templates for problems. In practice, the error messages might be
-slightly different.
+Here are some common errors and what they could mean. In practice, the
+error messages might be slightly different.
 
 ::
 
@@ -265,28 +243,28 @@ slightly different.
     **I/O ERROR** Unable to open [$ISISDATA/<Some/Path/Here>].
     Stereo step 0: Preprocessing failed
 
-You need to set up your ISIS environment or manually set the correct
-location for ``ISISDATA`` (:numref:`planetary_images`).
+Set up the ISIS environment or manually set the correct location for
+``ISISDATA`` (:numref:`planetary_images`).
 
 ::
 
     bash: stereo: command not found
 
-You need to add the ``bin`` directory of your deployed Stereo Pipeline
-installation to the environmental variable ``PATH``
-(:numref:`planetary_images`).
+Add the ``bin`` directory of the Stereo Pipeline installation to the
+environmental variable ``PATH`` (:numref:`planetary_images`).
 
 ::
 
     /bin/sh: camrange: command not found
 
-You need to add the ``bin`` directory of your ISIS installation to your path (:numref:`planetary_images`).
+Add the ``bin`` directory of the ISIS installation to the ``PATH``
+(:numref:`planetary_images`).
 
 ::
 
     Cache size (500 MB) is larger than the requested maximum cache size
 
-Consider increasing ``--cache-size-mb`` for your program.
+Consider increasing ``--cache-size-mb`` for the program.
 This also may be a sign of large input TIF images being stored
 in blocks as tall or as wide as the image. The storage scheme of
 an image can be examined with the ``gdalinfo -stats`` command,

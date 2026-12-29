@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2025, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -197,14 +197,17 @@ SfsCallback::operator()(const ceres::IterationSummary& summary) {
     if (opt.save_sparingly)
       continue;
 
-    // Find the simulated intensity
+    // Find the simulated intensity. It is invalid where the reflectance is,
+    // such as where the image has no data. In shadow the reflectance is 0.
     sim_intensity.set_size(reflectance.cols(), reflectance.rows());
     for (int col = 0; col < sim_intensity.cols(); col++) {
       for (int row = 0; row < sim_intensity.rows(); row++) {
-        sim_intensity(col, row) 
+        sim_intensity(col, row)
           = calcSimIntensity(albedo(col, row), reflectance(col, row),
                              exposures[image_iter], opt.steepness_factor,
                              &haze[image_iter][0], opt.num_haze_coeffs);
+        if (!vw::is_valid(reflectance(col, row)))
+          sim_intensity(col, row).invalidate();
       }
     }
 

@@ -57,6 +57,12 @@ void interpQuaternions(UsgsAstroLsSensorModel const* ls_model, double time,
 void interpPositions(UsgsAstroLsSensorModel const* ls_model, double time,
                      double pos[3]);
 
+// Get positions from the given samples, with the interpolation of the
+// UsgsAstroLsSensorModel code
+void interpPositions(std::vector<double> const& positions,
+                     double t0Ephem, double dtEphem, int platformFlag,
+                     double time, double pos[3]);
+
 // Get velocities. Based on the UsgsAstroLsSensorModel code.
 void interpVelocities(UsgsAstroLsSensorModel const* ls_model, double time,
                       double vel[3]);

@@ -159,9 +159,11 @@ Command-line options for theia_sfm
     The flags to pass to Theia. By default, the file
     ``share/theia_flags.txt`` in the software distribution is used.
     The option ``--random_seed=1`` is passed to Theia by default, for
-    reproducibility. Note that Theia's structure-from-motion is not fully
-    bit-reproducible even single-threaded, so results can vary slightly
-    from run to run.
+    reproducibility.
+--threads <integer (default: 0)>
+    Number of threads to use. If set to 0, use the value in the Theia
+    flags file. With more than one thread, the results can vary slightly
+    from run to run. Use 1 thread for reproducible results.
 --out-dir <string (default: "")>
     The output directory.
 -h, --help

@@ -14,6 +14,9 @@ noise.
   modified  - on-disk size differs from the conda-meta record. Fails the audit.
   missing   - a recorded file is absent from the prefix. Warn by default.
   untracked - a lib or executable under lib/ or bin/ owned by no package. Warn.
+  re-signed - on macOS, a Mach-O file whose size differs. Conda re-signs
+              binaries on install, which changes their size. Warn. This check
+              therefore cannot catch an overlaid Mach-O file on macOS.
 """
 
 import argparse
@@ -74,6 +77,16 @@ def load_records(meta_dir):
     return recs
 
 
+def is_macho(path):
+    try:
+        with open(path, "rb") as f:
+            magic = f.read(4)
+    except OSError:
+        return False
+    return magic in (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe",
+                     b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca")
+
+
 def is_exec_or_lib(path):
     base = os.path.basename(path)
     if ".so" in base or base.endswith(".dylib"):
@@ -110,7 +123,7 @@ def main():
     # Compare to the conda-meta recorded size, set after relocation, not to the
     # package cache copy, which is pre-relocation and differs for every relocated
     # binary.
-    modified, missing = [], []
+    modified, missing, resigned = [], [], []
     for rel, claimants in recs.items():
         full = os.path.join(prefix, rel)
         pkgs = "/".join(sorted({c["pkg"] for c in claimants}))
@@ -130,7 +143,11 @@ def main():
             continue
         # Accept if the file matches any claimant's recorded size.
         if actual not in checkable:
-            modified.append((rel, pkgs, "/".join(str(s) for s in checkable), actual))
+            row = (rel, pkgs, "/".join(str(s) for s in checkable), actual)
+            if sys.platform == "darwin" and is_macho(full):
+                resigned.append(row)
+            else:
+                modified.append(row)
 
     tracked = set(recs.keys())
     untracked = []
@@ -162,6 +179,8 @@ def main():
             lambda r: f"{r[0]}  [{r[1]}]")
     section("untracked (lib or exec owned by no package)", untracked,
             lambda r: r)
+    if resigned:
+        print(f"\n=== re-signed (macOS Mach-O, size differs): {len(resigned)} ===")
 
     fail = bool(modified)
     if args.fatal_missing and missing:

@@ -698,6 +698,13 @@ void read_georef(std::vector<std::string> const& clouds,
     is_good = true;
   }
 
+  // A --csv-srs with no datum needs one from elsewhere. Otherwise the
+  // placeholder datum above would be used.
+  if (!is_good && !csv_srs.empty() && !vw::srsHasDatum(csv_srs))
+    vw::vw_throw(vw::ArgumentErr() << "The projection string in --csv-srs has no "
+                 << "datum or ellipsoid: \"" << csv_srs << "\". Add one, or set "
+                 << "--datum or --semi-major-axis and --semi-minor-axis.\n");
+
   // This must be the last as it has priority. Add to the georef based on --csv-srs.
   if (csv_conv.parse_georef(geo))
     is_good = true;

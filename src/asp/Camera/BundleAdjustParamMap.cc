@@ -270,15 +270,25 @@ bool init_cams(asp::BaBaseOptions const& opt, asp::BaState & ba_state,
 
   // Apply any initial transform to params
   if (initial_transform_file != "") {
-    if (opt.stereo_session == "csm") {
-      double scale = pow(vw::det(initial_transform), 1.0/3.0);
-      if (std::abs(scale - 1.0) > 1e-6) {
-        // TODO(oalexan1): This gives wrong results for now so needs to be sorted out.
-        // Likely the only way to apply a scale to a linescan camera is to multiply
-        // all camera centers by the scale. Using a rotation and translation center
-        // like for AdjustedCameraModel is not enough.
-        vw_throw(ArgumentErr()
-                 << "CSM camera models do not support applying a transform with a scale.\n");
+    // The scale is the cube root of the determinant of the upper-left 3x3 block
+    double scale = pow(vw::det(vw::submatrix(initial_transform, 0, 0, 3, 3)), 1.0/3.0);
+    if (opt.stereo_session != "csm" && std::abs(scale - 1.0) > 1e-6)
+      vw::vw_out(vw::WarningMessage)
+        << "The initial transform has a scale of " << scale << ". The camera "
+        << "adjustments have only a rotation and translation, so the scale is "
+        << "applied exactly only at the camera center. This is exact for frame "
+        << "cameras, and approximate for linescan and RPC cameras.\n";
+    if (opt.stereo_session == "csm" && std::abs(scale - 1.0) > 1e-6) {
+      // A scale is exact for frame cameras, as it is applied at the camera center.
+      // TODO(oalexan1): For linescan cameras, all camera centers likely must be
+      // multiplied by the scale. A rotation and translation as for
+      // AdjustedCameraModel is not enough.
+      for (size_t icam = 0; icam < opt.camera_models.size(); icam++) {
+        vw::CamPtr cam = vw::unadjusted_model(opt.camera_models[icam]);
+        asp::CsmModel const* csm_model = dynamic_cast<asp::CsmModel const*>(cam.get());
+        if (csm_model == NULL || !csm_model->isFrame())
+          vw_throw(ArgumentErr() << "CSM camera models other than frame do not "
+                   << "support applying a transform with a scale.\n");
       }
     }
 

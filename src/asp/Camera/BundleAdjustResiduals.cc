@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -24,13 +24,19 @@
 
 #include <vw/BundleAdjustment/ControlNetwork.h>
 #include <vw/BundleAdjustment/ControlNetworkLoader.h>
+#include <vw/Camera/OpticalBarModel.h>
 #include <vw/Cartography/BathyData.h>
 #include <vw/Core/Exception.h>
 #include <vw/Core/Log.h>
 #include <vw/Math/Functors.h>
 #include <vw/Math/Statistics.h>
 
+#include <Eigen/Dense>
+
+#include <cmath>
+#include <fstream>
 #include <iomanip>
+#include <limits>
 #include <sstream>
 #include <string>
 
@@ -1098,6 +1104,80 @@ void saveJitterResiduals(ceres::Problem                             & problem,
 
   // Return the mean pixel residual per tri point
   mean_pixel_residuals = mean_pixel_residual_norm;
+}
+
+// Save, for each optical bar camera, the speed (norm of the velocity, in meters per
+// scan), the angle from the velocity to the block track (the main direction of the
+// camera centers), the motion compensation factor, and the rotation from the initial
+// to the final pose, as a rotation vector in camera coordinates, in degrees.
+void saveOpticalBarMotionReport(std::vector<std::string> const& image_files,
+                                std::vector<vw::CamPtr>  const& cams,
+                                std::string              const& report_file) {
+
+  if (image_files.size() != cams.size())
+    vw::vw_throw(vw::ArgumentErr() << "Expecting as many cameras as images.\n");
+
+  int num_cams = cams.size();
+  std::vector<vw::OpticalBarModel const*> ob_cams(num_cams, NULL);
+  for (int icam = 0; icam < num_cams; icam++) {
+    ob_cams[icam] = dynamic_cast<vw::OpticalBarModel const*>(cams[icam].get());
+    if (ob_cams[icam] == NULL)
+      vw::vw_throw(vw::ArgumentErr() << "Expecting an optical bar camera.\n");
+  }
+
+  // The block track is the main direction of the camera centers, pointing along
+  // the mean velocity. It needs at least two cameras.
+  double nan = std::numeric_limits<double>::quiet_NaN();
+  vw::Vector3 track(nan, nan, nan);
+  if (num_cams >= 2) {
+    vw::Vector3 mean_ctr, sum_vel;
+    for (int icam = 0; icam < num_cams; icam++) {
+      mean_ctr += ob_cams[icam]->camera_center();
+      sum_vel  += ob_cams[icam]->get_velocity();
+    }
+    mean_ctr /= double(num_cams);
+    Eigen::Matrix3d cov = Eigen::Matrix3d::Zero();
+    for (int icam = 0; icam < num_cams; icam++) {
+      vw::Vector3 d = ob_cams[icam]->camera_center() - mean_ctr;
+      Eigen::Vector3d e(d[0], d[1], d[2]);
+      cov += e * e.transpose();
+    }
+    Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> es(cov);
+    Eigen::Vector3d main_dir = es.eigenvectors().col(2); // largest eigenvalue
+    track = vw::Vector3(main_dir(0), main_dir(1), main_dir(2));
+    if (vw::dot_prod(track, sum_vel) < 0)
+      track = -track;
+  }
+
+  vw::vw_out() << "Writing: " << report_file << "\n";
+  std::ofstream ofs(report_file.c_str());
+  ofs << "# image_file, speed (meters per scan), angle from velocity to block "
+      << "track (degrees), motion compensation factor, rotation from initial to "
+      << "final pose about camera x, y, z (degrees)\n";
+  ofs << "# The block track is the main direction of the camera centers.\n";
+  for (int icam = 0; icam < num_cams; icam++) {
+    vw::OpticalBarModel const* cam = ob_cams[icam];
+    vw::Vector3 vel = cam->get_velocity();
+    double speed = vw::norm_2(vel);
+    double angle = nan;
+    if (speed > 0 && num_cams >= 2) {
+      double c = vw::dot_prod(vel / speed, track);
+      c = std::max(-1.0, std::min(1.0, c));
+      angle = acos(c) * 180.0 / M_PI;
+    }
+
+    // The pose takes camera coordinates to the world. The rotation from the
+    // initial to the final pose, in camera coordinates, is inv(initial) * final.
+    vw::Quat q_init = cam->camera_pose();
+    vw::Quat q_final = vw::axis_angle_to_quaternion(cam->get_final_pose());
+    vw::Vector3 rot = (vw::inverse(q_init) * q_final).axis_angle();
+    rot *= 180.0 / M_PI;
+
+    ofs << image_files[icam] << ", " << std::setprecision(10) << speed << ", "
+        << std::setprecision(6) << angle << ", " << cam->get_motion_compensation()
+        << ", " << rot[0] << ", " << rot[1] << ", " << rot[2] << "\n";
+  }
+  ofs.close();
 }
 
 // Record under the given name the residual blocks added after the last term,

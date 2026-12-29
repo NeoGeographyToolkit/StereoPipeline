@@ -321,7 +321,7 @@ void EpipolarLinePointMatcher::operator()(vw::InterestPointList const& ip1,
   Matrix<unsigned char> ip2_matrix_uchar;
 
   // Pack the IP descriptors into a matrix and feed it to the chosen FLANNTree object
-  const bool use_uchar_FLANN = (ip_detect_method == DETECT_IP_METHOD_ORB);
+  const bool use_uchar_FLANN = isBinaryDescriptor(ip_detect_method);
   if (use_uchar_FLANN) {
     ip_list_to_matrix(ip2, ip2_matrix_uchar);
     kd_uchar.load_match_data(ip2_matrix_uchar, vw::FLANN_DistType_Hamming);
@@ -591,7 +591,7 @@ void match_ip_no_datum(std::vector<vw::InterestPoint> const& ip1_copy,
 
   // TODO: Should probably unify the vw::InterestPointMatcher class
   // with the EpipolarLinePointMatcher class!
-  if (detect_method != DETECT_IP_METHOD_ORB) {
+  if (!isBinaryDescriptor(detect_method)) {
     // For all L2Norm distance metrics
     vw::InterestPointMatcher<vw::L2NormMetric> 
       matcher(asp::stereo_settings().flann_method, uniqueness_threshold);
@@ -720,8 +720,8 @@ public:
             quiet, local_matched_ip1, local_matched_ip2); // outputs
         }
       } catch(...) {
-        // This need not succeed
-        return;
+        // This need not succeed. Go to the next tile.
+        continue;
       }
 
       // Remove some ip if too many
@@ -764,7 +764,6 @@ void matches_per_tile(bool have_datum,
   matched_ip1.clear(); 
   matched_ip2.clear();
 
-  // TODO(oalexan1): Add multi-threading here.
   bool quiet = true;
   std::map<std::pair<int, int>, std::vector<vw::InterestPoint>> ip1_vec, ip2_vec;
   group_ip_in_tiles(ip1_copy, ip2_copy, align_matrix, 

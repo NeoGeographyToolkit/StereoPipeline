@@ -158,6 +158,9 @@ namespace asp {
     void set_focal_length(double focal_length);
     void set_optical_center(vw::Vector2 const& optical_center); // sample and line
 
+    // If this is a frame camera
+    bool isFrame() const;
+
     // Set / get the position (camera center) in ECEF. Only for frame cameras.
     void set_frame_position(double x, double y, double z);
     void frame_position(double & x, double & y, double & z) const;

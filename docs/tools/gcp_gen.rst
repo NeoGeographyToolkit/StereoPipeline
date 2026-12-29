@@ -11,12 +11,17 @@ convenient way of creating cameras that avoids full Structure-from-Motion
 
 The approach is to find interest point matches between the camera image (which
 does not have a georeference) and orthoimage (which does), infer the geolocation
-of those points from the orthoimage, and their elevation from the DEM.
+of those points from the orthoimage, and their elevation from the DEM. Matches
+can also be found with the help of a mapprojected image and with externally
+computed matches (:numref:`gcp_gen_ext_match`).
 
 The context and next steps after using this program are discussed in
 :numref:`camera_solve_gcp`.
 
 See the related program named ``dem2gcp`` (:numref:`dem2gcp`).
+
+A full workflow, from matching images to a lidar reference to the bundle
+adjustment of many images with few GCP, is in :numref:`lidar_registration`.
 
 Examples
 ~~~~~~~~
@@ -89,16 +94,100 @@ similar-enough resolutions.
 This invocation will look up the DEM and camera model from the mapprojected
 image's metadata, so these must be available.
 
-A match file for this program, between the mapprojected image and orthoimage,
-can be produced with dense stereo correlation (:numref:`correlator-mode`). If
-renamed to follow the naming convention (:numref:`ba_match_files`), it will be
-picked up by this program. Dense correlation may be more robust to lighting
-differences.
-
-This program supports plain-text match files (:numref:`txt_match`).
-
 If no luck, manual selection of interest points can be invoked
 (:numref:`creatinggcp`).
+
+.. _gcp_gen_ext_match:
+
+Externally computed matches
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+This program can read interest point matches produced by other tools, such as
+dense stereo correlation (:numref:`correlator-mode`) or a third-party
+(for example, learning-based) feature matcher. Matching often works better
+between the mapprojected camera image and the orthoimage than between the raw
+image and the orthoimage, as mapprojection removes most of the differences in
+perspective, scale, and orientation.
+
+When the option ``--mapproj-image`` is set, the matches are between the
+mapprojected image (first) and the orthoimage (second). This program then
+projects the matches from the mapprojected image back to the raw camera image,
+with the camera and DEM recorded in the mapprojected image's metadata. The
+written GCP refer to raw camera image pixels.
+
+The match file can be in plain text (:numref:`txt_match`), with the option
+``--matches-as-txt``. Each line has the values::
+
+    x1 y1 unc1 x2 y2 unc2
+
+where ``x1 y1`` is a pixel in the mapprojected image and ``x2 y2`` is the
+matching pixel in the orthoimage (column and row, starting from 0). The
+uncertainties must be positive, but are not used here. The GCP sigma is set with
+``--gcp-sigma``.
+
+It is convenient to mapproject the camera image onto the grid of the orthoimage,
+with the option ``--ref-map``, so the two images have the same projection and
+pixel size::
+
+    mapproject                  \
+      --ref-map ortho_image.tif \
+      dem.tif                   \
+      camera_image.tif          \
+      camera.tsai               \
+      mapproj_image.tif
+
+This needs build 2026/12 or later (:numref:`release`).
+
+The external matcher is then run on ``mapproj_image.tif`` and
+``ortho_image.tif``, with its results saved in the above format, for example, in
+``matches.txt``. Then run::
+
+    gcp_gen                             \
+      --camera-image camera_image.tif   \
+      --ortho-image ortho_image.tif     \
+      --dem dem.tif                     \
+      --mapproj-image mapproj_image.tif \
+      --match-file matches.txt          \
+      --matches-as-txt                  \
+      --gcp-sigma 1.0                   \
+      --output-prefix run/run           \
+      --output-gcp gcp.gcp
+
+Instead of ``--match-file``, the match file can be placed at the output prefix,
+named per the convention in :numref:`ba_match_files`, and it will be picked up.
+
+The DEM passed in should be the same as the one used for mapprojection. Plain
+text match files are supported as of build 2026/02 (version 3.7.0 and later).
+
+To produce tie points (rather than GCP) among several camera images from
+externally computed matches between their mapprojected versions, see
+:numref:`txt_map_match`.
+
+.. _gcp_gen_dense:
+
+Dense matches
+~~~~~~~~~~~~~
+
+Dense matches can be made with ASP itself, by correlating the mapprojected
+image and the orthoimage (:numref:`correlator-mode`), then sampling the
+disparity (:numref:`dense_ip`). The two images should first be cropped to a
+shared area. The census transform (``--cost-mode 3``, :numref:`stereodefault`)
+is robust to lighting differences, which is helpful with historical images.
+Example::
+
+    parallel_stereo                      \
+      --correlator-mode                  \
+      --stereo-algorithm asp_mgm         \
+      --cost-mode 3                      \
+      --subpixel-mode 9                  \
+      --num-matches-from-disparity 10000 \
+      mapproj_image.tif                  \
+      ortho_image.tif                    \
+      run_corr/run
+
+The resulting match file, ``run_corr/run-disp-mapproj_image__ortho_image.match``,
+is passed to this program with ``--match-file``, together with
+``--mapproj-image``, as in :numref:`gcp_gen_ext_match`.
     
 Validation
 ~~~~~~~~~~
@@ -208,7 +297,11 @@ Command-line options
     as no-data. This overrides the no-data values from input images.
 
 --match-file <string (default: "")>
-    If set, use this match file instead of creating one.          
+    If set, use this match file instead of creating one. If
+    ``--mapproj-image`` is set, the matches must be between the mapprojected
+    image and the orthoimage, and are projected back to the raw camera image.
+    Use ``--matches-as-txt`` for a plain-text file. See
+    :numref:`gcp_gen_ext_match`.
 
 -v, --version
     Display the version of software.

@@ -80,9 +80,6 @@ Files created in preprocessing
     ``alignment-method`` is not ``none`` or ``epipolar``
     (:numref:`stereodefault`).
 
-    The older .exr format for these is still supported on reading but will be
-    removed in the future.
-
 \*bathy_mask\*.tif - data related to water-land masks, for stereo with
     shallow water (:numref:`bathy_intro`).
 
@@ -280,7 +277,7 @@ split into the individual horizontal and vertical disparity files
 using ``disparitydebug`` (:numref:`disparitydebug`), then they can be
 seen in this viewer as well.
 
-If the input images are map-projected (georeferenced) and the
+If the input images are mapprojected (georeferenced) and the
 alignment method is ``none``, all the output images listed above, will
 also be georeferenced, and hence can be overlaid in ``stereo_gui`` on
 top of the input images (the outputs of ``disparitydebug`` will then
@@ -288,7 +285,7 @@ be georeferenced as well).
 
 The point cloud file saves the datum (and projection if available)
 inferred from the input images, regardless of whether these images
-are map-projected or not.
+are mapprojected or not.
 
 The ``point2mesh`` (:numref:`point2mesh`) and ``point2dem``
 (:numref:`point2dem`) programs can be used to convert the point cloud
@@ -512,7 +509,7 @@ Easting, northing, height above datum
 For projected measurements, the format is along the lines of ``'1:easting
 2:northing 3:height_above_datum'`` (in meters), and a PROJ or WKT string must be
 set via ``--csv-srs`` to interpret the easting and northing values. This may
-need to be adjusted for your specific fields and their order.
+need to be adjusted for the specific fields and their order.
 
 As an illustration, align a DEM to such a file with ``pc_align``
 (:numref:`pc_align`)::

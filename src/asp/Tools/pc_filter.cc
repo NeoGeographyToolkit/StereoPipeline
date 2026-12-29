@@ -45,6 +45,7 @@
 #include <vw/Camera/PinholeModel.h>
 #include <vw/Cartography/GeoReference.h>
 #include <vw/FileIO/FileUtils.h>
+#include <vw/FileIO/LogUtils.h>
 
 #include <boost/filesystem.hpp>
 #include <boost/algorithm/string.hpp>
@@ -135,7 +136,7 @@ void handle_arguments(int argc, char *argv[], Options& opt) {
     vw::create_out_dir(opt.output_cloud);
 
     // Turn on logging to file
-    std::string prog_name = asp::extract_prog_name(argv[0]);
+    std::string prog_name = vw::extractProgName(argv[0]);
     asp::log_to_file(argc, argv, "", opt.output_cloud);
   
   return;
@@ -394,7 +395,6 @@ int main(int argc, char *argv[]) {
         }
         
         // The input texture is usually between 0 and 1.
-        // TODO(oalexan1): What is the max color?
         double t = 255.0 * texture(col, row);
         if (t <= 0.0) t = 1.0;  // Ensure a positive value for the color
 

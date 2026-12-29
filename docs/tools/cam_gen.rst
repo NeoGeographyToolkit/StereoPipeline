@@ -87,14 +87,42 @@ camera has the ``.json`` extension instead of ``.tsai``.
 
 See :numref:`cam_gen_validation` for how to validate the created cameras.
 
+.. _cam_gen_opticalbar:
+
 Optical bar cameras
 ^^^^^^^^^^^^^^^^^^^
 
 For creating optical bar cameras, the camera parameters must be passed in using
 the ``--sample-file`` option instead of specifying them all manually. Setting the
-focal length, optical center, pixel pitch, or distortion on the command line for
-an optical bar camera results in an error, as these are read from the sample
-file. An example is in :numref:`kh9`.
+focal length, pixel pitch, or distortion on the command line for an optical bar
+camera results in an error, as these are read from the sample file. An example
+is in :numref:`kh9`.
+
+The sample file is a template for all images taken with the same camera. The
+focal length and pixel pitch are properties of the camera, and are read from the
+sample file. The optical center depends on how each image was scanned and
+cropped, so the one in the sample file (``image_center``) is not used. It is set
+to the image center, or to the value of ``--optical-center``, in the units of the
+pixel pitch. For example, for a pixel pitch of 0.112 and an optical center at
+pixel (16000, 680), use ``--optical-center 1792 76.16``. The two values must not
+be in quotes. The optical center that is used is printed, in pixels.
+
+As of build 2026/12 (:numref:`release`), the option ``--optical-bar-preset``
+writes the design motion of a known system after the pose is fit. The values
+are ``kh9``, ``kh4b``, and ``kh4a``, and ``--optical-bar-camera``
+(``forward`` or ``aft``) must be set as well. The preset sets the focal length,
+in the units of the sample file, and the motion compensation factor, negative
+for the forward camera and positive for the aft one. The velocity has the
+length of the displacement over the scan, :math:`P c h / \cos^2(t)`, where
+:math:`P` is the imaged pan angle (image width times pixel pitch over the
+focal length), :math:`h` is the camera height above the datum, and :math:`c`
+and :math:`t` are 0.0154 and 10 degrees for KH-9, and 0.01321 and 15.23
+degrees for KH-4B. It is zero for KH-4A, as the design value is not known. The
+velocity points along the ground track, found from the direction of the scan
+axis and the rotation of the Earth. The fitted camera center becomes the one at
+mid-scan. With ``--refine-camera``, the camera is then refined again with this
+motion. The sample file must have a velocity line (``velocity = 0 0 0`` is
+fine).
 
 For fitting a CSM linescan camera to an Optical Bar camera, see
 :numref:`opticalbar2csm`.
@@ -130,8 +158,8 @@ separate camera file.
 If desired to refine the intrinsics, including the focal length and lens
 distortion, one has to produce CSM cameras (:numref:`cam_gen_frame`).
 
-Ensure the correct datum is passed for your planet, if a DEM is not used on
-input. For example: ``--datum D_MARS``. 
+If a DEM is not used on input, pass the correct datum for the planet.
+For example: ``--datum D_MARS``. 
 
 The ``--height-above-datum`` option will not be used if the input DEM covers the
 image ground footprint.
@@ -399,6 +427,8 @@ A warning is printed when it is over half a pixel.
 This can be validated with ``cam_test`` (:numref:`cam_test`), comparing the input
 and produced cameras.
 
+An example of using this for ASTER cameras on a rig is in :numref:`aster_rig`.
+
 .. _opticalbar2csm:
 
 Fit CSM to Optical Bar
@@ -643,8 +673,18 @@ Command-line options
     The camera optical center (horizontal and vertical components). If
     ``--pixel-pitch`` is in millimeters, this must be in millimeters as well. If
     not specified for pinhole cameras, it will be set to image center (half of
-    image dimensions) times the pixel pitch. The optical bar camera always uses
-    the image center.
+    image dimensions) times the pixel pitch. For an optical bar camera, this can
+    be set together with ``--sample-file``.
+
+--optical-bar-preset <string (default: "")>
+    Write the design motion of an optical bar camera of this system: ``kh9``,
+    ``kh4b``, or ``kh4a``. This sets the focal length, motion compensation
+    factor, and velocity, and makes the camera center the one at mid-scan.
+    Needs ``--optical-bar-camera``. See :numref:`cam_gen_opticalbar`.
+
+--optical-bar-camera <string (default: "")>
+    With ``--optical-bar-preset``, the camera of the system: ``forward`` or
+    ``aft``.
 
 --pixel-pitch <float (default: 0.0)>
     The camera pixel pitch, that is, the width of a pixel. It can be in millimeters,
@@ -800,7 +840,8 @@ Command-line options
     this CSM linescan camera of the same sensor, and rotate the
     orientations so each pixel sees the same ground. Positions and times
     are kept. Write a CSM camera. Requires ``--camera-type linescan`` and
-    ``--input-camera``. See :numref:`cam_gen_linescan_intrinsics`.
+    ``--input-camera``. See :numref:`cam_gen_linescan_intrinsics`, and an
+    example in :numref:`aster_rig`.
 
 --threads <integer (default: 0)>
     Select the number of threads to use for each process. If 0, use

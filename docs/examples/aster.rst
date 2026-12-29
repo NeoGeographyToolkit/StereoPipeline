@@ -176,7 +176,7 @@ the cameras should be bundle-adjusted first (:numref:`bundle_adjust`).
 See :numref:`aster_jitter_intersection_err` for an illustration.
 
 Stereo with ortho-ready L1B images
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 ASTER L1B images are also available. These are produced by projecting L1A images
 onto the WGS84 ellipsoid at zero elevation. ASTER L1B images can be processed
@@ -221,3 +221,9 @@ ASTER XML files also contain RPC coefficients. These can be used with
 ``-t rpc`` (:numref:`rpc`) instead of ``-t aster``. The RPC model is an
 approximation and less accurate than the exact linescan model described above.
 Use the exact model (``-t aster``) for best results.
+
+See also
+^^^^^^^^
+
+- Solving for jitter in a collection of consecutive scenes, with the nadir and
+  backward cameras modeled as a rig (:numref:`aster_rig`).

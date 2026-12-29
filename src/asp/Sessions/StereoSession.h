@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2025, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -56,9 +56,6 @@ public:
 
   virtual ~StereoSession() {}
 
-  /// Simple typedef of a factory function that creates a StereoSession instance
-  typedef StereoSession* (*construct_func)();
-
   /// General init function.
   void initialize(vw::GdalWriteOptions const& options,
                   std::string const& left_image_file,
@@ -75,7 +72,7 @@ public:
   virtual bool isMapProjected() const { return false; }
   virtual bool have_datum() const;
   virtual bool supports_multi_threading () const {
-    return true;
+    return !m_mapproj_cams_single_threaded;
   }
 
   /// Helper function that retrieves both cameras.
@@ -192,8 +189,12 @@ protected: // Variables
   CameraModelLoader m_camera_loader;
 
   /// Storage for the camera models used to map project the input images.
-  /// - Not used in non map-projected sessions.
+  /// - Not used in non mapprojected sessions.
   vw::CamPtr m_left_map_proj_model, m_right_map_proj_model;
+
+  // If a camera used in mapprojection was loaded with a session of another
+  // type that does not support multi-threading, such as ISIS.
+  bool m_mapproj_cams_single_threaded = false;
 
 protected:
 
@@ -217,7 +218,6 @@ protected:
                           vw::GeoReference & right_georef);
 
   // These are all the currently supported transformation types
-  vw::TransformPtr tx_identity        () const; // Not left or right specific
   vw::TransformPtr tx_left_homography () const;
   vw::TransformPtr tx_right_homography() const;
   vw::TransformPtr tx_left_map_trans  () const;

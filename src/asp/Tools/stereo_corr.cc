@@ -40,6 +40,7 @@
 #include <vw/Stereo/Correlation.h>
 #include <vw/Core/Stopwatch.h>
 #include <vw/FileIO/DiskImageView.h>
+#include <vw/FileIO/EnvUtils.h>
 #include <vw/Cartography/GeoReferenceUtils.h>
 
 #include <xercesc/util/PlatformUtils.hpp>
@@ -76,6 +77,18 @@ SemiGlobalMatcher::SgmSubpixelMode get_sgm_subpixel_mode() {
   case 12: return SemiGlobalMatcher::SUBPIXEL_LC_BLEND;
   default: return SemiGlobalMatcher::SUBPIXEL_NONE; // This includes stereo_rfne subpixel modes
   };
+}
+
+// Return true if the disparity has at least one valid pixel
+bool hasValidDisp(DispImageRef const& disp) {
+  ImageView<PixelMask<Vector2f>> disp_copy = disp;
+  for (int col = 0; col < disp_copy.cols(); col++) {
+    for (int row = 0; row < disp_copy.rows(); row++) {
+      if (is_valid(disp_copy(col, row)))
+        return true;
+    }
+  }
+  return false;
 }
 
 // Read the search range from D_sub, and scale it to the full image
@@ -583,6 +596,9 @@ void lowres_correlation(ASPGlobalOptions & opt) {
     stereo_settings().search_range.crop(stereo_settings().corr_search_limit);
     vw_out() << "\t--> Search range constrained to: "
              << stereo_settings().search_range << "\n";
+    if (stereo_settings().search_range.fully_empty())
+      vw_throw(ArgumentErr() << "The search range does not overlap with "
+               << "--corr-search-limit.\n");
   }
 
   // At this point stereo_settings().search_range is populated
@@ -649,6 +665,7 @@ class SeededCorrelatorView: public ImageViewBase<SeededCorrelatorView> {
   ImageViewRef<vw::uint8> m_right_mask;
   DispImageRef m_sub_disp;
   DispImageRef m_sub_disp_spread;
+  BBox2 m_sub_disp_range;
   ImageView<PixelMask<float>> * m_lr_disp_diff;
 
   // Settings
@@ -686,6 +703,7 @@ public:
     m_upscale_factor[0] = double(m_left_image.cols()) / m_sub_disp.cols();
     m_upscale_factor[1] = double(m_left_image.rows()) / m_sub_disp.rows();
     m_seed_bbox = bounding_box(m_sub_disp);
+    m_sub_disp_range = vw::get_disparity_range(m_sub_disp);
   }
 
   // Image View interface
@@ -725,7 +743,16 @@ public:
         << "\nGetting disparity range for : " << seed_bbox << "\n";
       DispImageRef disparity_in_box = crop(m_sub_disp, seed_bbox);
 
-      local_search_range = vw::get_disparity_range(disparity_in_box);
+      // A seed window with no valid D_sub cell gives no range. Use the range
+      // of all of D_sub then.
+      bool has_valid_seed = hasValidDisp(disparity_in_box);
+      if (has_valid_seed) {
+        local_search_range = vw::get_disparity_range(disparity_in_box);
+      } else {
+        local_search_range = m_sub_disp_range;
+        vw::vw_out(vw::WarningMessage) << "No valid low-resolution disparity for tile "
+          << bbox << ". Using the low-resolution disparity range of the full image.\n";
+      }
 
       bool has_sub_disp_spread = (m_sub_disp_spread.cols() != 0 &&
                                   m_sub_disp_spread.rows() != 0);
@@ -736,7 +763,7 @@ public:
         vw_throw(ArgumentErr() << "D_sub and D_sub_spread must have equal sizes.\n");
       }
 
-      if (has_sub_disp_spread) {
+      if (has_sub_disp_spread && has_valid_seed) {
         // Expand the disparity range by m_sub_disp_spread.
         DispImageRef spread_in_box = crop(m_sub_disp_spread, seed_bbox);
         BBox2 spread = vw::get_disparity_range(spread_in_box);
@@ -767,8 +794,16 @@ public:
     } else { // seed mode == 0
       local_search_range = stereo_settings().search_range;
     }
-    if (local_search_range.fully_empty())
-      vw_throw(ArgumentErr() << "The calculated local search range is fully empty!\n");
+
+    // A tile whose search range does not meet --corr-search-limit gets no disparity
+    if (local_search_range.fully_empty()) {
+      vw::vw_out(vw::WarningMessage) << "Empty search range for tile " << bbox
+        << ". Writing an empty disparity for it.\n";
+      ImageView<pixel_type> empty_disp(bbox.width(), bbox.height());
+      return CropView<ImageView<result_type>>(empty_disp,
+                                              -bbox.min().x(), -bbox.min().y(),
+                                              cols(), rows());
+    }
 
     SemiGlobalMatcher::SgmSubpixelMode sgm_subpixel_mode = get_sgm_subpixel_mode();
     Vector2i sgm_search_buffer = stereo_settings().sgm_search_buffer;
@@ -870,6 +905,9 @@ void stereo_correlation_2D(ASPGlobalOptions& opt) {
     stereo_settings().search_range.crop(stereo_settings().corr_search_limit);
     vw_out() << "\t--> Detected search range constrained to: "
              << stereo_settings().search_range << "\n";
+    if (stereo_settings().search_range.fully_empty())
+      vw_throw(ArgumentErr() << "The search range does not overlap with "
+               << "--corr-search-limit.\n");
   }
 
   // Load data for full-resolution processing
@@ -1203,6 +1241,13 @@ void stereo_correlation_1D(ASPGlobalOptions& opt) {
     max_disp = std::min(max_disp, max_limit);
     vw_out() << "Min and max_disparities constrained, based on "
              << "--corr-search-limit, to: " << min_disp << ", " << max_disp << ".\n";
+
+    if (min_disp > max_disp) {
+      vw_out(vw::WarningMessage) << "Empty search range for tile: " << tile_crop_win
+        << ". Writing empty disparity.\n";
+      save_empty_disparity(opt, tile_crop_win, out_disp_file);
+      return;
+    }
   }
   
   vw::ImageView<PixelMask<Vector2f>> unaligned_disp_2d;
@@ -1429,11 +1474,11 @@ void stereo_correlation_1D(ASPGlobalOptions& opt) {
       std::string plugin_lib = it2->second;
 
       // Set up the environemnt
-      asp::setEnvVar("LD_LIBRARY_PATH", plugin_lib);   // For Linux
-      asp::setEnvVar("DYLD_LIBRARY_PATH", plugin_lib); // For OSX
+      vw::setEnvVar("LD_LIBRARY_PATH", plugin_lib);   // For Linux
+      vw::setEnvVar("DYLD_LIBRARY_PATH", plugin_lib); // For OSX
       vw_out() << "Path to libraries: " << plugin_lib << std::endl;
       for (auto it = env_vars_map.begin(); it != env_vars_map.end(); it++)
-        asp::setEnvVar(it->first, it->second);
+        vw::setEnvVar(it->first, it->second);
       
       // Call an external program which will write the disparity to disk
       std::string cmd = plugin_path + " " + options + " " 

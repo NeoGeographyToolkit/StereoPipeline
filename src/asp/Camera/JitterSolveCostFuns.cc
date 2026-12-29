@@ -893,6 +893,16 @@ void addReprojCamErrs(asp::BaBaseOptions                    const & opt,
           asp::RigCamInfo rig_info = rig_cam_info[icam];
           int ref_cam              = rig_info.ref_cam_index;
           int sensor_id            = rig_info.sensor_id;
+
+          // For a linescan camera, use the reference camera for the time this
+          // pixel was observed, as the camera may span the times of several
+          // reference cameras.
+          if (ls_model != NULL) {
+            csm::ImageCoord imagePt;
+            asp::toCsmPixel(pix_obs, imagePt);
+            ref_cam = asp::refCamForTime(rig, rig_cam_info, icam,
+                                         ls_model->getImageTime(imagePt));
+          }
           double* ref_to_curr_sensor_trans
               = &ref_to_curr_sensor_vec[rig::NUM_RIGID_PARAMS * sensor_id];
 
@@ -903,7 +913,7 @@ void addReprojCamErrs(asp::BaBaseOptions                    const & opt,
           UsgsAstroFrameSensorModel * ref_frame_model
             = dynamic_cast<UsgsAstroFrameSensorModel*>(ref_csm);
 
-          if (rig.isRefSensor(sensor_id)) // Do not need the rig
+          if (!asp::rigDerived(rig, rig_info)) // Do not need the rig
             addLsOrFrameReprojectionErr(opt, icam, ls_model, frame_model, frame_params,
                                         pix_obs, pix_wt, tri_point, problem);
           else // Use the rig

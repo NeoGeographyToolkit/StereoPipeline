@@ -464,16 +464,15 @@ def main(argsIn):
     # the snap (snapBBox2ToGrid) keeps bounds at edges already and is
     # idempotent, so no widening is needed.
     # Wipe values that will be superseded below.
-    # --ref-map: resolved into --tr and --t_srs during the query phase;
-    #   keeping it would conflict with the injected --tr since
-    #   mapproject_single forbids both --ref-map and --tr together.
+    # --ref-map is kept, as it gives each tile both the projection and grid
+    #   size. Then --tr is not injected, as mapproject_single forbids both.
     # --model-occlusion: re-added conditionally below based on the
     #   4-corner back-of-body test result from the query phase.
+    have_ref_map = ('--ref-map' in options.extraArgs)
     asp_cmd_utils.wipe_option(options.extraArgs, '--tr',              1)
     asp_cmd_utils.wipe_option(options.extraArgs, '--mpp',             1)
     asp_cmd_utils.wipe_option(options.extraArgs, '--ppd',             1)
     asp_cmd_utils.wipe_option(options.extraArgs, '--t_projwin',       4)
-    asp_cmd_utils.wipe_option(options.extraArgs, '--ref-map',         1)
     asp_cmd_utils.wipe_option(options.extraArgs, '--model-occlusion', 0)
 
     pixel_size = float(querySettings['pixel_size'][0])
@@ -484,7 +483,8 @@ def main(argsIn):
     xmax = float(querySettings['proj_box_xmax'][0]) + half
     ymax = float(querySettings['proj_box_ymax'][0]) + half
 
-    options.extraArgs += ['--tr', querySettings['pixel_size'][0]]
+    if not have_ref_map:
+        options.extraArgs += ['--tr', querySettings['pixel_size'][0]]
     options.extraArgs += ['--t_projwin',
                           repr(xmin), repr(ymin), repr(xmax), repr(ymax)]
 

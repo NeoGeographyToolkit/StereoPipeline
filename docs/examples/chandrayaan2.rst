@@ -16,12 +16,12 @@ Chandrayaan-2 ISIS data should be downloaded as documented further down.
 Environment setup
 ~~~~~~~~~~~~~~~~~
 
-Install ASP 3.7.0 as documented in :numref:`conda_intro`. That release ships its
-own custom-built ISIS 10.0.0, along with custom `ALE
-<https://github.com/DOI-USGS/ale>`_, `USGSCSM
-<https://github.com/DOI-USGS/usgscsm>`_, and SpiceQL, with the Chandrayaan-2
-camera fixes already included. These are newer than the current public ISIS,
-ALE, and USGSCSM releases, and are needed for the fore and aft TMC-2 cameras.
+Install ASP 3.7.0 or later as documented in :numref:`conda_intro`. It ships its
+own custom-built ISIS, along with custom `ALE
+<https://github.com/DOI-USGS/ale>`_ and `USGSCSM
+<https://github.com/DOI-USGS/usgscsm>`_, with the Chandrayaan-2 camera fixes
+already included. These are newer than the current public ISIS, ALE, and
+USGSCSM releases, and are needed for the fore and aft TMC-2 cameras.
 The conda environment (named ``asp`` there) already contains all of them.
 Activate it and point ISIS at it::
 
@@ -122,11 +122,11 @@ These are at lower resolution but useful for context.
 Preprocessing
 ^^^^^^^^^^^^^
 
-The steps below assume the ASP 3.7.0 conda environment, which ships a custom
+The steps below assume the ASP conda environment, which ships a custom
 build of ISIS, ALE, and USGSCSM (:numref:`conda_intro`). If ``spiceinit`` or
 ``isd_generate -k`` errors, the active ISIS, ALE, or USGSCSM is likely too old,
 or a separately installed ISIS is being used instead of the one bundled with
-ASP. Activate the ASP 3.7.0 environment, or use a recent development ISIS build
+ASP. Activate the ASP environment, or use a recent development ISIS build
 from 2026.06.07 or later from the dev label of the ``usgs-astrogeology`` channel
 (``usgs-astrogeology/label/dev``). See the `ISIS installation instructions <https://astrogeology.usgs.gov/docs/how-to-guides/environment-setup-and-maintenance/installing-isis-via-anaconda/>`_.
 
@@ -600,7 +600,7 @@ forming two stereo pairs: fwd-nadir and nadir-aft.
 Preprocessing
 ^^^^^^^^^^^^^
 
-These steps require the ASP 3.7.0 conda environment, which ships a custom build
+These steps require the ASP conda environment, which ships a custom build
 of ISIS, ALE, and USGSCSM (:numref:`conda_intro`). 
 
 All three TMC-2 detectors are processed the same way as OHRC above, using the
@@ -620,8 +620,8 @@ with the ``-k`` option::
 
 and the same for ``tmc/nadir.cub`` and ``tmc/aft.cub``.
 
-An error here likely means that the active ISIS is not the one bundled with ASP
-3.7.0, such as a separately installed public ISIS 10.0.0 or 10.0.0_RC2.
+An error here likely means that the active ISIS is not the one bundled with ASP,
+such as a separately installed public ISIS 10.0.0 or 10.0.0_RC2.
 Alternatively, install a recent development ISIS build from 2026.06.07 or later
 from the dev label of the ``usgs-astrogeology`` channel
 (``usgs-astrogeology/label/dev``).

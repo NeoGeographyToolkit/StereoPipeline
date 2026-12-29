@@ -38,7 +38,7 @@ in the release notes and the git history.
 - Morgon Kanter (Bard College)
 - Kerri Cahoy (Stanford University) 
 - Ian Saxton (UC San Diego)
-- Trey Smith (NASA, lead the Astrobee and ISAAC projects, that resulted in the rig calibrator,
+- Trey Smith (NASA, led the Astrobee and ISAAC projects, that resulted in the rig calibrator,
   :numref:`rig_calibrator`)
 - Michael Styer (early bundle adjustment test tools)
 - Josh Harguess (early shape-from-shading work)

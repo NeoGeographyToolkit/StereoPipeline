@@ -18,11 +18,10 @@ tiles into the requested output image. If the input image is small but takes a
 while to process, smaller tiles can be used to start more simultaneous processes
 (use the parameters ``--tile-size`` and ``--processes``).
 
-It is important to note that processing more tiles at a time may
-actually slow things down, if all processes write to the same disk and
-if processing each tile is dominated by the speed of writing to disk.
-Hence some benchmarking may be necessary for your camera type and
-storage setup.
+Processing more tiles at a time may actually slow things down, if all
+processes write to the same disk and if processing each tile is
+dominated by the speed of writing to disk. Hence some benchmarking may
+be necessary for a given camera type and storage setup.
 
 The grid size, that is the dimension of pixels on the ground, set via
 the ``--tr`` option, should be in units as expected by the projection
@@ -302,7 +301,7 @@ above.
       from=image.cub to=output_isis.cub
 
 The CSM and SPICE camera models differ somewhat in implementation. When
-comparing map-projected images obtained with the two, the pixel difference
+comparing mapprojected images obtained with the two, the pixel difference
 may be on the order of 1e-4, and the extents may differ too.
 
 However, ``mapproject`` and ``cam2map asp_map=true`` will still agree to

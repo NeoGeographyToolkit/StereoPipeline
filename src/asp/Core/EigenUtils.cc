@@ -502,14 +502,15 @@ vw::int64 load_pc_aux(std::string const& file_name,
                       vw::GeoReference const& geo,
                       bool verbose, Eigen::MatrixXd & data){
 
-  data.conservativeResize(DIM+1, num_points_to_load);
-
   // To do: Is it faster to to do for_each?
   vw::ImageViewRef<vw::Vector3> point_cloud = read_asp_point_cloud_3(file_name);
 
   // We will randomly pick or not a point with probability load_ratio
   // Use std::int64_t to avoid integer overflow.
   vw::int64 num_total_points = std::int64_t(point_cloud.cols()) * std::int64_t(point_cloud.rows());
+
+  // Do not allocate more than the cloud can fill
+  data.conservativeResize(DIM+1, std::min(num_points_to_load, num_total_points));
   double load_ratio = (double)num_points_to_load/std::max(1.0, (double)num_total_points);
 
   bool shift_was_calc = false;
@@ -573,10 +574,13 @@ void load_pc(std::string const& file_name,
                                           lonlat_box, calc_shift, shift,
                                           geo, verbose, data);
 
+  // If the cloud has no more points than requested, all were already
+  // examined, and a retry cannot load more.
   std::int64_t num_loaded_points = data.cols();
   if (!lonlat_box.empty()                    &&
       num_loaded_points < num_points_to_load &&
-      num_loaded_points < num_total_points){
+      num_loaded_points < num_total_points   &&
+      num_total_points > num_points_to_load) {
 
     // We loaded too few points. Try harder. Need some care here as to not run
     // out of memory.

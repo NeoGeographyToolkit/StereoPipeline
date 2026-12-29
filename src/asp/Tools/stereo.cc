@@ -43,7 +43,10 @@
 #include <vw/FileIO/DiskImageUtils.h>
 #include <vw/FileIO/FileTypes.h>
 #include <vw/FileIO/FileUtils.h>
+#include <vw/FileIO/LogUtils.h>
 #include <vw/InterestPoint/MatcherIO.h>
+
+#include <boost/filesystem.hpp>
 
 using namespace vw;
 
@@ -112,6 +115,30 @@ void saveRunInfo(ASPGlobalOptions const& opt,
                  std::string const& input_dem) {
 
   std::string info_file = opt.out_prefix + "-info.txt";
+
+  // A rerun with this prefix reuses the cached L.tif, R.tif, masks, and
+  // matches, which depend on the alignment method, session, and on skipping
+  // the image normalization (then L.tif and R.tif are links to the inputs).
+  if (fs::exists(info_file) && fs::exists(opt.out_prefix + "-L.tif")) {
+    std::map<std::string, std::vector<std::string>> vals;
+    asp::parseKeysVals(info_file, vals);
+    std::string skip_norm = stereo_settings().skip_image_normalization ? "1" : "0";
+    std::vector<std::pair<std::string, std::string>> keys
+      = {{"alignment_method:", stereo_settings().alignment_method},
+         {"stereo_session:", opt.stereo_session},
+         {"skip_image_normalization:", skip_norm}};
+    for (auto const& key: keys) {
+      auto it = vals.find(key.first);
+      if (it == vals.end() || it->second.empty() || it->second[0] == key.second)
+        continue;
+      vw_throw(ArgumentErr() << "The output prefix '" << opt.out_prefix
+               << "' has an old run with " << key.first << " "
+               << it->second[0] << ", but the current run has " << key.second
+               << ". Cached results would be reused incorrectly. "
+               << "Use a new output prefix.\n");
+    }
+  }
+
   std::ofstream ostr(info_file.c_str());
   if (!ostr.good())
     vw_throw(ArgumentErr() << "Failed to open: " << info_file << "\n");
@@ -139,6 +166,10 @@ void saveRunInfo(ASPGlobalOptions const& opt,
 
   // Print the stereo session
   ostr << "stereo_session: " << opt.stereo_session << "\n";
+
+  // Print if the image normalization is skipped
+  ostr << "skip_image_normalization: "
+       << (stereo_settings().skip_image_normalization ? 1 : 0) << "\n";
 
   // Print proj-win if set, otherwise print left/right crop windows
   auto p = stereo_settings().proj_win;
@@ -714,7 +745,7 @@ void parseStereoHelper(int argc, char *argv[], ASPGlobalOptions& opt,
 
   // Turn on logging to file, except for stereo_parse, as that one is called
   // all the time, and for per-tile runs if asked to skip their logs.
-  std::string prog_name = extract_prog_name(argv[0]);
+  std::string prog_name = vw::extractProgName(argv[0]);
   bool skip_log = (stereo_settings().skip_tile_logs &&
                    !stereo_settings().output_prefix_override.empty());
   if (prog_name.find("stereo_parse") == std::string::npos && !skip_log)
@@ -1081,21 +1112,26 @@ void validateStereoOptions(ASPGlobalOptions const& opt) {
       vw_throw(ArgumentErr()
         << "For --corr-seed-mode 2, must set --disparity-estimation-dem.\n");
 
+    if (!boost::filesystem::exists(stereo_settings().disparity_estimation_dem))
+      vw_throw(ArgumentErr()
+        << "For --corr-seed-mode 2, the DEM does not exist: "
+        << stereo_settings().disparity_estimation_dem << ".\n");
+
     if (stereo_settings().alignment_method == "epipolar")
       vw_throw(ArgumentErr()
         << "For --corr-seed-mode 2, cannot use epipolar alignment.\n");
   }
 
-  // Must use map-projected images if input DEM is provided
+  // Must use mapprojected images if input DEM is provided
   GeoReference georef1, georef2;
   bool has_georef1 = vw::read_georeference(georef1, opt.in_file1);
   bool has_georef2 = vw::read_georeference(georef2, opt.in_file2);
   if (dem_provided && (!has_georef1 || !has_georef2)) {
-    vw_throw(ArgumentErr() << "The images are not map-projected, "
+    vw_throw(ArgumentErr() << "The images are not mapprojected, "
               << "cannot use the provided DEM: " << opt.input_dem << "\n");
   }
 
-  // If the images are map-projected, they need to use the same projection.
+  // If the images are mapprojected, they need to use the same projection.
   if (dem_provided && georef1.get_wkt() != georef2.get_wkt())
     vw_throw(ArgumentErr() << "The left and right images must use the same projection.\n");
 
@@ -1114,7 +1150,7 @@ void validateStereoOptions(ASPGlobalOptions const& opt) {
 
   // Same check for correlator mode with georeferenced images. Even a small
   // GSD mismatch accumulates over large images and corrupts the disparity.
-  // See also the map-projected GSD check above.
+  // See also the mapprojected GSD check above.
   if (stereo_settings().correlator_mode &&
       !stereo_settings().allow_different_gsd_in_correlator_mode &&
       has_georef1 && has_georef2) {
@@ -1154,8 +1190,8 @@ void validateStereoOptions(ASPGlobalOptions const& opt) {
                              r_adj, r_img, r_cam_type, r_cam_file, r_dem_file);
   }
 
-  // If the images are map-projected, we need an input DEM, as we use the ASP
-  // flow with map-projected images.
+  // If the images are mapprojected, we need an input DEM, as we use the ASP
+  // flow with mapprojected images.
   if (has_georef1 && has_georef2 && !dem_provided && !corr_only) {
     if (!l_dem_file.empty() || !r_dem_file.empty())
       vw_throw(ArgumentErr() << "The input images appear to be mapprojected. "
@@ -1163,7 +1199,7 @@ void validateStereoOptions(ASPGlobalOptions const& opt) {
 
     // Otherwise, just print a warning. Maybe the user got these from somewhere else.
     vw_out(WarningMessage) << "It appears that the input images are "
-                            << "map-projected. In that case a DEM needs to be "
+                            << "mapprojected. In that case a DEM needs to be "
                             << "provided for stereo to give correct results.\n";
   }
 
@@ -1185,7 +1221,7 @@ void validateStereoOptions(ASPGlobalOptions const& opt) {
 
   // Check that if the user provided a dem that we are using a map projection method
   if (dem_provided && !opt.session->isMapProjected() && !corr_only) {
-    vw_throw(ArgumentErr() << "Cannot use map-projected images with a session of type: "
+    vw_throw(ArgumentErr() << "Cannot use mapprojected images with a session of type: "
                             << opt.session->name() << ".\n");
   }
 
@@ -1196,11 +1232,16 @@ void validateStereoOptions(ASPGlobalOptions const& opt) {
               << "The option --proj-win can only be used with mapprojected images. "
               << "Provide an input DEM.\n");
 
-  // No alignment must be set for map-projected images.
+  // Local epipolar alignment is for raw images
+  if (stereo_settings().alignment_method == "local_epipolar" && dem_provided)
+    vw_throw(ArgumentErr() << "Cannot use --alignment-method local_epipolar "
+             << "with mapprojected images.\n");
+
+  // No alignment must be set for mapprojected images.
   if (stereo_settings().alignment_method != "none" && dem_provided) {
       stereo_settings().alignment_method  = "none";
     vw_out(WarningMessage) << "Changing the alignment method to 'none' "
-                            << "as the images are map-projected." << "\n";
+                            << "as the images are mapprojected." << "\n";
   }
 
   // Sanity check for distributed stereo mode
@@ -1213,7 +1254,7 @@ void validateStereoOptions(ASPGlobalOptions const& opt) {
                 << "must be 'none'.\n");
     if (!opt.session->isMapProjected())
       vw_throw(ArgumentErr() << "In distributed stereo mode the session must be "
-                << "map-projected.\n");
+                << "mapprojected.\n");
     if (stereo_settings().sgm_collar_size <= 0)
       vw_throw(ArgumentErr() << "In distributed stereo mode --sgm-collar-size "
                 << "must be positive.\n");

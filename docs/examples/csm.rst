@@ -72,7 +72,7 @@ For simplicity of notation, we will rename these to ``left.IMG`` and ``right.IMG
 
 Set up the ISIS environment (:numref:`planetary_images`). 
 
-These will need adjusting for your system::
+Adjust these paths as needed::
 
     export ISISROOT=$HOME/miniconda3/envs/isis
     export PATH=$ISISROOT/bin:$PATH
@@ -705,7 +705,7 @@ and replacing::
 
     /usgs/cpkgs/isis3/data
 
-with your value of $ISISDATA. Ensure that the resulting path still ends with
+with the local value of $ISISDATA. Ensure that the resulting path still ends with
 ``/msl/kernels``.
     
 CSM cameras are created, with ``isd_generate``. This program is discussed

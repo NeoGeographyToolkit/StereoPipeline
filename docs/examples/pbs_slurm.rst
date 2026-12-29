@@ -53,9 +53,6 @@ Additional arguments can be passed in on this line to ``run.sh``,
 which can be accessed from within that script as ``$1``, ``$2``, etc.,
 per bash shell conventions.
 
-It is strongly suggested to learn what each of the above options does
-and adjust them for your needs.
-
 SLURM
 ~~~~~
 
@@ -88,12 +85,12 @@ With SLURM, a script as follows can work::
    # Delete the temporary list of nodes
    /bin/rm -fv $nodesList
  
-As before, the options and values above should be adjusted for your needs.
+Adjust the options above as needed.
 
 Ensure the option ``--nodes-list`` is set, otherwise only the head node
 will be used.
 
-If your SLURM setup requires a custom ssh port, set in the list of nodes
+If the SLURM setup requires a custom ssh port, set in the list of nodes
 the full ssh command to each node, rather than the node name. Example::
 
   ssh -p port1 node1

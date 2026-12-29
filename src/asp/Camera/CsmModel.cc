@@ -825,8 +825,8 @@ void applyTransformToState(ModelT const * model,
                            // Output
                            std::string & modelState) {
 
-  // Applying a scale is not supported in any usgscsm sensors for now.
-  double scale = pow(det(transform), 1.0/3.0);
+  // Applying a scale is supported only for frame cameras, done separately.
+  double scale = pow(det(submatrix(transform, 0, 0, 3, 3)), 1.0/3.0);
   if (std::abs(scale - 1.0) > 1e-6)
     vw_throw(ArgumentErr()
              << "CSM camera models do not support applying a transform with a scale.\n");
@@ -849,6 +849,35 @@ void applyTransformToState(ModelT const * model,
   return;
 }
 
+// Apply a transform with a scale to a frame camera. A point x goes to s*R*x + t.
+// The camera center goes to s*R*C + t and its orientation is rotated by R, so a
+// transformed ground point projects into the same pixel. Hence this is exact.
+void applyScaledTransformToFrameState(UsgsAstroFrameSensorModel const* frame_model,
+                                      vw::Matrix4x4 const& transform,
+                                      // Output
+                                      std::string & modelState) {
+
+  double scale = pow(det(submatrix(transform, 0, 0, 3, 3)), 1.0/3.0);
+  vw::Matrix3x3 R = submatrix(transform, 0, 0, 3, 3) / scale;
+  vw::Vector3 t(transform(0, 3), transform(1, 3), transform(2, 3));
+
+  // Apply the rotation with no translation. This rotates the quaternions,
+  // position, and velocity.
+  vw::Matrix4x4 rot = vw::identity_matrix<4>();
+  submatrix(rot, 0, 0, 3, 3) = R;
+  applyTransformToState(frame_model, rot, modelState);
+
+  // Scale and translate the position. The reference point is recomputed by
+  // usgscsm when the state is loaded.
+  nlohmann::json j = stateAsJson(modelState);
+  std::vector<double> params = j["m_currentParameterValue"];
+  for (size_t it = 0; it < 3; it++)
+    params[it] = scale * params[it] + t[it];
+  j["m_currentParameterValue"] = params;
+
+  modelState = frame_model->getModelName() + "\n" + j.dump(2);
+}
+
 void applyTransformToState(csm::RasterGM const* gm_model,
                            vw::Matrix4x4 const& transform,
                            // Output
@@ -859,7 +888,8 @@ void applyTransformToState(csm::RasterGM const* gm_model,
   UsgsAstroFrameSensorModel const* frame_model
     = dynamic_cast<UsgsAstroFrameSensorModel const*>(gm_model);
   if (!success && frame_model != NULL) {
-    applyTransformToState(frame_model, transform, modelState);
+    // Exact for any scale, as for Pinhole cameras
+    applyScaledTransformToFrameState(frame_model, transform, modelState);
     success = true;
   }
 
@@ -1236,6 +1266,12 @@ void CsmModel::set_distortion_type(DistortionType dist_type) {
       csmSetField(gm, &PushFrameModel::m_distortionType, dist_type))
     return;
   csmFieldThrow("distortion type");
+}
+
+// If this is a frame camera
+bool CsmModel::isFrame() const {
+  throw_if_not_init();
+  return dynamic_cast<UsgsAstroFrameSensorModel const*>(m_gm_model.get()) != NULL;
 }
 
 // Set camera position in ECEF (only for frame cameras)

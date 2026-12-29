@@ -263,12 +263,10 @@ void computeStatsOrIp(asp::BaOptions const& opt,
     }
 
     if (calcIp) {
-      // This closely resembles the logic in normalize_images() and
-      // ip_matching(), but done per image.
-      if (asp::openCvDetectMethod()) {
-        vw::Vector2 bounds = bounds_map[image_path];
-        masked_image = normalize(masked_image, bounds[0], bounds[1], 0.0, 1.0);
-      }
+      // Normalize for all detectors, as normalize_images() in ip_matching()
+      // does, so per-image ip agree with the ones from pairwise matching.
+      vw::Vector2 bounds = bounds_map[image_path];
+      masked_image = normalize(masked_image, bounds[0], bounds[1], 0.0, 1.0);
 
       // Detect ip and write them to file. Skip if cached ip newer than image exist.
       vw::InterestPointList ip;

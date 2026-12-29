@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -105,6 +105,14 @@ void writeTriOffsetsPerCamera(int num_cams,
                               std::vector<std::string> const& image_files,
                               std::vector<std::vector<double>> & tri_offsets,
                               std::string const& tri_offsets_file);
+
+// Save, for each optical bar camera, the speed (norm of the velocity, in meters per
+// scan), the angle from the velocity to the block track (the main direction of the
+// camera centers), the motion compensation factor, and the rotation from the initial
+// to the final pose, as a rotation vector in camera coordinates, in degrees.
+void saveOpticalBarMotionReport(std::vector<std::string> const& image_files,
+                                std::vector<vw::CamPtr>  const& cams,
+                                std::string              const& report_file);
 
 // Compute the horizontal and vertical change in camera positions
 void saveCameraOffsets(vw::Datum   const& datum,

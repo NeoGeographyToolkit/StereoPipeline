@@ -33,29 +33,16 @@ std::string rightAlignFile(std::string const& out_prefix) {
   return out_prefix + "-align-R.txt"; 
 }
 
-// These are kept for backward compatibility and will be removed
-// in the future.
-
-std::string leftAlignExrFile(std::string const& out_prefix) {
-  return out_prefix + "-align-L.exr";
-}
-
-std::string rightAlignExrFile(std::string const& out_prefix) {
-  return out_prefix + "-align-R.exr"; 
-}
-
 // Read the left or right alignment matrix from the file  
 vw::Matrix<double> alignmentMatrix(std::string const& out_prefix,
                                    std::string const& alignment_method,
                                    std::string const& side) {
  
-  std::string align_file, align_file_exr;
+  std::string align_file;
   if (side == "left") {
     align_file = leftAlignFile(out_prefix);
-    align_file_exr = leftAlignExrFile(out_prefix);
   } else if (side == "right") {
     align_file = rightAlignFile(out_prefix);
-    align_file_exr = rightAlignExrFile(out_prefix);
   } else {
     vw::vw_throw(vw::ArgumentErr() << "Invalid side: " << side << "\n");
   }
@@ -66,13 +53,10 @@ vw::Matrix<double> alignmentMatrix(std::string const& out_prefix,
   if (alignment_method == "homography" ||
       alignment_method == "affineepipolar" ||
       alignment_method == "local_epipolar") {
-    if (fs::exists(align_file)) // read alignment matrix from text file
-      vw::read_matrix_as_txt(align_file, align_matrix);
-    else if (fs::exists(align_file_exr)) // read exr, for backward compatibility
-      vw::read_matrix(align_matrix, align_file_exr);
-    else
+    if (!fs::exists(align_file))
       vw::vw_throw(vw::IOErr() << "Could not read alignment matrix from: "
-                 << align_file << " or " << align_file_exr << "\n");
+                   << align_file << "\n");
+    vw::read_matrix_as_txt(align_file, align_matrix);
     
   }
 

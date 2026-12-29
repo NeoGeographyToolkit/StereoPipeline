@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -34,6 +34,10 @@
 #include <usgscsm/UsgsAstroLsSensorModel.h>
 #include <usgscsm/UsgsAstroFrameSensorModel.h>
 
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
 namespace asp {
 
 // Constructor for class RigCamInfo. Initialize all fields to NaN to ensure full
@@ -48,6 +52,11 @@ RigCamInfo::RigCamInfo() {
   end_pose_time  = nan;
   cam_index      = nan;
   ref_cam_index  = nan;
+  on_rig         = true;
+}
+
+bool rigDerived(rig::RigSet const& rig, RigCamInfo const& info) {
+  return info.on_rig && !rig.isRefSensor(info.sensor_id);
 }
 
 // Find the time bounds for a linescan sensor
@@ -275,6 +284,255 @@ void findClosestRefCamera(rig::RigSet const& rig,
     } // end iterating over ref sensor cameras
   } // end iterating over cameras
   
+}
+
+bool uncoveredTimeSpan(rig::RigSet const& rig,
+                       std::vector<RigCamInfo> const& rig_cam_info,
+                       int icam, double t0, double t1, int num_samples,
+                       // Outputs
+                       double & beg_gap, double & end_gap) {
+
+  RigCamInfo const& info = rig_cam_info[icam]; // alias
+  int ref_sensor_id = rig.refSensorId(info.sensor_id);
+  beg_gap = std::numeric_limits<double>::max();
+  end_gap = -std::numeric_limits<double>::max();
+  for (int s = 0; s < num_samples; s++) {
+    double t = t0;
+    if (num_samples > 1)
+      t = t0 + (t1 - t0) * s / (num_samples - 1.0);
+    bool covered = false;
+    for (size_t j = 0; j < rig_cam_info.size(); j++) {
+      RigCamInfo const& ref = rig_cam_info[j]; // alias
+      if (ref.sensor_id == ref_sensor_id && ref.rig_group == info.rig_group &&
+          t >= ref.beg_pose_time && t <= ref.end_pose_time) {
+        covered = true;
+        break;
+      }
+    }
+    if (!covered) {
+      beg_gap = std::min(beg_gap, t);
+      end_gap = std::max(end_gap, t);
+    }
+  }
+  return beg_gap <= end_gap;
+}
+
+// Each line of a non-reference linescan image is tied to the reference camera
+// whose pose samples cover its time. If none does, the nearest reference pose
+// would be extrapolated far outside its range, so throw instead.
+void checkRefCoverage(rig::RigSet const& rig,
+                      std::vector<asp::CsmModel*> const& csm_models,
+                      std::vector<RigCamInfo> const& rig_cam_info) {
+
+  int num_samples = 50;
+  for (size_t icam = 0; icam < rig_cam_info.size(); icam++) {
+    RigCamInfo const& info = rig_cam_info[icam]; // alias
+    if (info.sensor_type != RIG_LINESCAN_SENSOR || !rigDerived(rig, info))
+      continue;
+    UsgsAstroLsSensorModel const* ls_model
+      = dynamic_cast<UsgsAstroLsSensorModel const*>(csm_models[icam]->m_gm_model.get());
+    if (ls_model == NULL)
+      vw::vw_throw(vw::ArgumentErr() << "Expecting a linescan camera.\n");
+
+    // Times of the first and last image lines
+    csm::ImageCoord first_pt, last_pt;
+    asp::toCsmPixel(vw::Vector2(0, 0), first_pt);
+    asp::toCsmPixel(vw::Vector2(0, ls_model->m_nLines - 1), last_pt);
+    double t0 = ls_model->getImageTime(first_pt);
+    double t1 = ls_model->getImageTime(last_pt);
+
+    double beg_gap = 0.0, end_gap = 0.0; // will change
+    if (!uncoveredTimeSpan(rig, rig_cam_info, icam, t0, t1, num_samples,
+                           beg_gap, end_gap))
+      continue;
+
+    // Report the uncovered times as image lines. The line time is close to linear.
+    double scale = (ls_model->m_nLines - 1.0) / (t1 - t0);
+    int beg_line = (int)round((beg_gap - t0) * scale);
+    int end_line = (int)round((end_gap - t0) * scale);
+    vw::vw_throw(vw::ArgumentErr()
+                 << "No camera of the reference sensor covers the acquisition times "
+                 << "of lines " << beg_line << " to " << end_line << " (out of "
+                 << ls_model->m_nLines << ") of image " << info.image_file
+                 << ". Remove this image, or add the reference sensor images acquired "
+                 << "at those times.\n");
+  }
+}
+
+// The distance in time from a time to a pose time span, or 0 if inside it
+double timeToSpan(double time, double beg, double end) {
+  if (time < beg)
+    return beg - time;
+  if (time > end)
+    return time - end;
+  return 0.0;
+}
+
+int refCamForTime(rig::RigSet const& rig,
+                  std::vector<RigCamInfo> const& rig_cam_info,
+                  int icam, double time) {
+
+  RigCamInfo const& info = rig_cam_info[icam]; // alias
+  // A reference camera is its own reference
+  if (rig.isRefSensor(info.sensor_id))
+    return icam;
+  int ref_sensor_id = rig.refSensorId(info.sensor_id);
+  int best = info.ref_cam_index;
+  double best_dt = std::numeric_limits<double>::max();
+  int nearest = info.ref_cam_index;
+  double nearest_gap = std::numeric_limits<double>::max();
+  for (size_t j = 0; j < rig_cam_info.size(); j++) {
+    RigCamInfo const& ref = rig_cam_info[j]; // alias
+    if (ref.sensor_id != ref_sensor_id || ref.rig_group != info.rig_group)
+      continue;
+    double gap = timeToSpan(time, ref.beg_pose_time, ref.end_pose_time);
+    if (gap < nearest_gap) {
+      nearest_gap = gap;
+      nearest = j;
+    }
+    if (gap > 0.0)
+      continue;
+    double dt = std::abs(ref.mid_group_time - time);
+    if (dt < best_dt) {
+      best_dt = dt;
+      best = j;
+    }
+  }
+
+  // If no reference camera covers this time, use the one whose pose time span is
+  // nearest, which will be extrapolated
+  if (best_dt == std::numeric_limits<double>::max())
+    return nearest;
+
+  return best;
+}
+
+double refCoverageGap(rig::RigSet const& rig,
+                      std::vector<RigCamInfo> const& rig_cam_info,
+                      int icam, double time) {
+
+  RigCamInfo const& info = rig_cam_info[icam]; // alias
+  int ref_sensor_id = rig.refSensorId(info.sensor_id);
+  double gap = std::numeric_limits<double>::max();
+  for (size_t j = 0; j < rig_cam_info.size(); j++) {
+    RigCamInfo const& ref = rig_cam_info[j]; // alias
+    if (ref.sensor_id != ref_sensor_id || ref.rig_group != info.rig_group)
+      continue;
+    gap = std::min(gap, timeToSpan(time, ref.beg_pose_time, ref.end_pose_time));
+  }
+  return gap;
+}
+
+bool rigTimesUsable(rig::RigSet const& rig,
+                    std::vector<RigCamInfo> const& rig_cam_info,
+                    int icam, double line_t0, double line_t1,
+                    double sample_t0, double sample_t1,
+                    double bracket_len, int num_samples,
+                    // Outputs
+                    double & beg_gap, double & end_gap, double & max_extrap) {
+
+  max_extrap = 0.0;
+  if (uncoveredTimeSpan(rig, rig_cam_info, icam, line_t0, line_t1, num_samples,
+                        beg_gap, end_gap))
+    return false;
+
+  // The pose samples past the first and last lines may be extrapolated a little
+  max_extrap = std::max(refCoverageGap(rig, rig_cam_info, icam, sample_t0),
+                        refCoverageGap(rig, rig_cam_info, icam, sample_t1));
+  return (max_extrap <= bracket_len);
+}
+
+void findRigImagesOffRig(rig::RigSet const& rig,
+                         std::vector<asp::CsmModel*> const& csm_models,
+                         std::vector<RigCamInfo> const& rig_cam_info,
+                         double bracket_len,
+                         // Outputs
+                         std::vector<int> & off_rig_indices) {
+
+  off_rig_indices.clear();
+  int num_samples = 50;
+  for (size_t icam = 0; icam < rig_cam_info.size(); icam++) {
+    RigCamInfo const& info = rig_cam_info[icam]; // alias
+    if (info.sensor_type != RIG_LINESCAN_SENSOR || rig.isRefSensor(info.sensor_id))
+      continue;
+    UsgsAstroLsSensorModel const* ls_model
+      = dynamic_cast<UsgsAstroLsSensorModel const*>(csm_models[icam]->m_gm_model.get());
+    if (ls_model == NULL)
+      vw::vw_throw(vw::ArgumentErr() << "Expecting a linescan camera.\n");
+
+    // Times of the first and last image lines
+    csm::ImageCoord first_pt, last_pt;
+    asp::toCsmPixel(vw::Vector2(0, 0), first_pt);
+    asp::toCsmPixel(vw::Vector2(0, ls_model->m_nLines - 1), last_pt);
+    double line_t0 = ls_model->getImageTime(first_pt);
+    double line_t1 = ls_model->getImageTime(last_pt);
+
+    // Times of the first and last pose samples, all of which get rig poses
+    int numPos  = ls_model->m_positions.size() / NUM_XYZ_PARAMS;
+    int numQuat = ls_model->m_quaternions.size() / NUM_QUAT_PARAMS;
+    double sample_t0 = std::min(ls_model->m_t0Ephem, ls_model->m_t0Quat);
+    double sample_t1 = std::max(ls_model->m_t0Ephem + (numPos - 1) * ls_model->m_dtEphem,
+                                ls_model->m_t0Quat + (numQuat - 1) * ls_model->m_dtQuat);
+
+    double beg_gap = 0.0, end_gap = 0.0, max_extrap = 0.0; // will change
+    bool usable = rigTimesUsable(rig, rig_cam_info, icam, line_t0, line_t1,
+                                 sample_t0, sample_t1, bracket_len, num_samples,
+                                 beg_gap, end_gap, max_extrap);
+    if (!usable) {
+      off_rig_indices.push_back(icam);
+      if (beg_gap <= end_gap) {
+        // Report the uncovered times as image lines. The line time is close to linear.
+        double scale = (ls_model->m_nLines - 1.0) / (line_t1 - line_t0);
+        int beg_line = (int)round((beg_gap - line_t0) * scale);
+        int end_line = (int)round((end_gap - line_t0) * scale);
+        vw::vw_out(vw::WarningMessage) << "Solving for image " << info.image_file
+          << " without the rig constraint, as no camera of the reference sensor "
+          << "covers the acquisition times of its lines " << beg_line << " to "
+          << end_line << " (out of " << ls_model->m_nLines << ").\n";
+      } else {
+        vw::vw_out(vw::WarningMessage) << "Solving for image " << info.image_file
+          << " without the rig constraint, as its pose samples extend "
+          << max_extrap << " seconds past the times covered by the reference "
+          << "sensor, which is more than --bracket-len.\n";
+      }
+    } else if (max_extrap > 0.0) {
+      vw::vw_out() << "Pose samples of image " << info.image_file << " extend "
+                   << max_extrap << " seconds past the times covered by the "
+                   << "reference sensor. These are linearly extrapolated, as this is "
+                   << "within --bracket-len.\n";
+    }
+  }
+}
+
+void updateLinescanWithRigByTime(rig::RigSet const& rig,
+                                 std::vector<RigCamInfo> const& rig_cam_info,
+                                 std::vector<asp::CsmModel*> const& csm_models,
+                                 double const* ref_to_curr_trans,
+                                 int icam,
+                                 UsgsAstroLsSensorModel & curr_ls_cam) {
+
+  int numQuat = curr_ls_cam.m_quaternions.size() / NUM_QUAT_PARAMS;
+  int numPos  = curr_ls_cam.m_positions.size() / NUM_XYZ_PARAMS;
+  for (int qi = 0; qi < numQuat; qi++) {
+    double t = curr_ls_cam.m_t0Quat + qi * curr_ls_cam.m_dtQuat;
+    int ref_icam = refCamForTime(rig, rig_cam_info, icam, t);
+    UsgsAstroLsSensorModel * ref_ls
+      = dynamic_cast<UsgsAstroLsSensorModel*>(csm_models[ref_icam]->m_gm_model.get());
+    if (ref_ls == NULL)
+      vw::vw_throw(vw::ArgumentErr() << "Expecting a linescan reference camera.\n");
+    updateLinescanWithRig(*ref_ls, ref_to_curr_trans, curr_ls_cam,
+                          qi, qi + 1, 0, 0);
+  }
+  for (int pi = 0; pi < numPos; pi++) {
+    double t = curr_ls_cam.m_t0Ephem + pi * curr_ls_cam.m_dtEphem;
+    int ref_icam = refCamForTime(rig, rig_cam_info, icam, t);
+    UsgsAstroLsSensorModel * ref_ls
+      = dynamic_cast<UsgsAstroLsSensorModel*>(csm_models[ref_icam]->m_gm_model.get());
+    if (ref_ls == NULL)
+      vw::vw_throw(vw::ArgumentErr() << "Expecting a linescan reference camera.\n");
+    updateLinescanWithRig(*ref_ls, ref_to_curr_trans, curr_ls_cam,
+                          0, 0, pi, pi + 1);
+  }
 }
 
 // Find the times and indices bracketing a given time
@@ -506,10 +764,18 @@ void calcRigTransforms(rig::RigSet const& rig,
     return;
   }
 
+  // Start with the transforms in the rig configuration. These are kept for a
+  // sensor with no camera tied to the rig.
+  for (int sensor_id = 0; sensor_id < num_rig_sensors; sensor_id++)
+    rig::rigid_transform_to_array(rig.ref_to_cam_trans[sensor_id],
+      &ref_to_curr_sensor_vec[rig::NUM_RIGID_PARAMS * sensor_id]);
+
   std::map<int, std::vector<Eigen::MatrixXd>> transforms_map;
   for (int icam = 0; icam < (int)csm_models.size(); icam++) {
 
     auto const& rig_info = rig_cam_info[icam]; // alias
+    if (!rig_info.on_rig)
+      continue;
     Eigen::Affine3d ref_to_curr;
 
     // Get the underlying linescan model or frame model
@@ -518,13 +784,6 @@ void calcRigTransforms(rig::RigSet const& rig,
       = dynamic_cast<UsgsAstroLsSensorModel*>((csm_cam->m_gm_model).get());
     UsgsAstroFrameSensorModel * frame_model
       = dynamic_cast<UsgsAstroFrameSensorModel*>((csm_cam->m_gm_model).get());
-    // Find the ref camera
-    int ref_cam_index = rig_info.ref_cam_index;
-    UsgsAstroLsSensorModel * ref_ls_model
-      = dynamic_cast<UsgsAstroLsSensorModel*>(csm_models[ref_cam_index]->m_gm_model.get());
-    UsgsAstroFrameSensorModel * ref_frame_model
-      = dynamic_cast<UsgsAstroFrameSensorModel*>(csm_models[ref_cam_index]->m_gm_model.get());
-
     int sensor_id = rig_info.sensor_id;
     if (rig.isRefSensor(sensor_id)) {
       // The transform from a reference sensor to itself is the identity
@@ -533,8 +792,6 @@ void calcRigTransforms(rig::RigSet const& rig,
       continue;
     }
 
-    int ref_icam = rig_info.ref_cam_index;
-    
     // Assume the ref sensor is a linescan sensor
     if (ls_model != NULL) {
 
@@ -553,11 +810,17 @@ void calcRigTransforms(rig::RigSet const& rig,
         Eigen::Affine3d cam2world 
           = asp::calcTransform(pos[0], pos[1], pos[2], q[0], q[1], q[2], q[3]);
         
-        // Ref camera position and orientation
+        // Ref camera position and orientation. The ref camera is found for this
+        // time, as the current camera may span the times of several ref cameras.
+        int ref_icam_t = refCamForTime(rig, rig_cam_info, icam, time);
+        UsgsAstroLsSensorModel * ref_ls_t = dynamic_cast<UsgsAstroLsSensorModel*>
+          (csm_models[ref_icam_t]->m_gm_model.get());
+        UsgsAstroFrameSensorModel * ref_frame_t = dynamic_cast<UsgsAstroFrameSensorModel*>
+          (csm_models[ref_icam_t]->m_gm_model.get());
         Eigen::Affine3d ref_cam2world;
         bool success = calcInterpRefCamToWorld(csm_models, rig_cam_info, rig_info,
-                                               ref_frame_model, ref_ls_model,
-                                               cam2group, timestamp_map, ref_icam, time,
+                                               ref_frame_t, ref_ls_t,
+                                               cam2group, timestamp_map, ref_icam_t, time,
                                                // Output
                                                ref_cam2world);
         if (!success) 
@@ -578,11 +841,17 @@ void calcRigTransforms(rig::RigSet const& rig,
       csm_models[icam]->frame_quaternion(qx, qy, qz, qw);
       Eigen::Affine3d cam2world = asp::calcTransform(x, y, z, qx, qy, qz, qw);
       
-      // Find reference linescan cam position and orientation
+      // Find reference linescan cam position and orientation, with the ref camera
+      // found for this time
+      int ref_icam_t = refCamForTime(rig, rig_cam_info, icam, time);
+      UsgsAstroLsSensorModel * ref_ls_t = dynamic_cast<UsgsAstroLsSensorModel*>
+        (csm_models[ref_icam_t]->m_gm_model.get());
+      UsgsAstroFrameSensorModel * ref_frame_t = dynamic_cast<UsgsAstroFrameSensorModel*>
+        (csm_models[ref_icam_t]->m_gm_model.get());
       Eigen::Affine3d ref_cam2world;
       bool success = calcInterpRefCamToWorld(csm_models, rig_cam_info, rig_info,
-                                             ref_frame_model, ref_ls_model,
-                                             cam2group, timestamp_map, ref_icam, time,
+                                             ref_frame_t, ref_ls_t,
+                                             cam2group, timestamp_map, ref_icam_t, time,
                                              // Output
                                              ref_cam2world);
       if (!success) 
@@ -594,6 +863,14 @@ void calcRigTransforms(rig::RigSet const& rig,
     
   } // End loop through cameras
   
+  // A non-reference sensor with no camera tied to the rig
+  for (int sensor_id = 0; sensor_id < num_rig_sensors; sensor_id++) {
+    if (!rig.isRefSensor(sensor_id) &&
+        transforms_map.find(sensor_id) == transforms_map.end())
+      vw::vw_out(vw::WarningMessage) << "No image of rig sensor "
+        << rig.cam_names[sensor_id] << " is tied to the rig.\n";
+  }
+
   // Find the median, for robustness. 
   for (auto it = transforms_map.begin(); it != transforms_map.end(); it++) {
 
@@ -635,6 +912,7 @@ void populateRigCamInfo(rig::RigSet const& rig,
                         std::vector<asp::CsmModel*> const& csm_models,
                         std::map<int, int> const& cam2group,
                         bool use_initial_rig_transforms,
+                        double bracket_len,
                         // Outputs
                         std::vector<RigCamInfo> & rig_cam_info,
                         std::vector<double>     & ref_to_curr_sensor_vec,
@@ -657,7 +935,18 @@ void populateRigCamInfo(rig::RigSet const& rig,
   // For each camera find the closest camera within the rig and group
   // that is acquired with the reference sensor
   findClosestRefCamera(rig, csm_models, rig_cam_info);
-  
+
+  // The non-reference linescan images not covered in time by the reference cameras
+  // are solved for without the rig constraint
+  std::vector<int> off_rig_indices;
+  findRigImagesOffRig(rig, csm_models, rig_cam_info, bracket_len, off_rig_indices);
+  for (int icam: off_rig_indices)
+    rig_cam_info[icam].on_rig = false;
+
+  // Each non-reference linescan image tied to the rig must be covered in time by
+  // reference cameras
+  checkRefCoverage(rig, csm_models, rig_cam_info);
+
   // Find the initial guess rig transforms based on all camera-to-world transforms
   calcRigTransforms(rig, csm_models, rig_cam_info, cam2group, timestamp_map,
                     use_initial_rig_transforms, ref_to_curr_sensor_vec);

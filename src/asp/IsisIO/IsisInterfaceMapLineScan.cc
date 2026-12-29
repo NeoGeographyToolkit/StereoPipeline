@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -74,7 +74,15 @@ Vector2 IsisInterfaceMapLineScan::point_to_pixel(Vector3 const& point) const {
     vw_throw(vw::PointToPixelErr()
              << " ISIS Camera::SetGround failed for point " << point);
 
-  // Convert lat/lon at the ground point through the mapprojection to get
+  // SetGround found the time and the ray to the point. The image was mapprojected
+  // onto the surface, so use where this ray meets the surface, not the point itself.
+  if (!m_groundmap->SetFocalPlane(m_groundmap->FocalPlaneX(),
+                                  m_groundmap->FocalPlaneY(),
+                                  m_camera->FocalLength()))
+    vw_throw(vw::PointToPixelErr()
+             << " The ray to the point does not meet the surface. Point: " << point);
+
+  // Convert lat/lon at the surface point through the mapprojection to get
   // the mapprojected pixel (ISIS WorldX/Y is 1-based).
   m_projection->SetGround(m_camera->UniversalLatitude(),
                           m_camera->UniversalLongitude());

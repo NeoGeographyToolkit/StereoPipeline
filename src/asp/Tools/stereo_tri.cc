@@ -70,7 +70,7 @@ class StereoTriangulation:
   public ImageViewBase<StereoTriangulation> {
   std::vector<DispImageType>     m_disparity_maps;
   std::vector<vw::CamPtr>        m_cameras;
-  std::vector<vw::TransformPtr>  m_transforms; // e.g., map-projection or homography to undo
+  std::vector<vw::TransformPtr>  m_transforms; // e.g., mapprojection or homography to undo
   vw::Datum         m_datum;
   // A pointer is used here (rather than storing the object by value) so that
   // a derived class, such as asp::RPCStereoModel, can be used polymorphically
@@ -300,7 +300,7 @@ private:
     ImageViewRef<PixelMask<float>> in_memory_left_aligned_bathy_mask;
     ImageViewRef<PixelMask<float>> in_memory_right_aligned_bathy_mask;
 
-    // Code for NON-MAP-PROJECTED session types.
+    // Code for NON-MAPPROJECTED session types.
     if (m_is_map_projected == false) {
       // We explicitly bring in-memory the disparities for the current box
       // to speed up processing later, and then we pretend this is the entire
@@ -339,7 +339,7 @@ private:
                                m_ortho_bathy_mask, m_ortho_bathy_georef);
     }
 
-    // Code for MAP-PROJECTED session types.
+    // Code for MAPPROJECTED session types.
 
     // This is to help any transforms (right now just Map2CamTrans)
     // that must cache their side data. Normally this would happen if
@@ -652,7 +652,7 @@ void disp_or_matches_work(std::string const& output_prefix,
 
   // If the images are mapprojected and we know the original image names,
   // use those for the match file. That because the matches are between
-  // the original images, not the map-projected ones.
+  // the original images, not the mapprojected ones.
   // Read the raw image names from the mapprojection metadata.
   // In correlator mode there are no cameras, so the matches cannot be
   // un-projected to the original images. Keep them in the mapprojected image
@@ -946,13 +946,6 @@ void stereo_triangulation(std::string const& output_prefix,
     std::string point_cloud_file = output_prefix + "-PC.tif";
     if (stereo_settings().compute_error_vector ||
         stereo_settings().propagate_errors) {
-      // The case num_cams > 2 && stereo_settings().propagate_errors
-      // will throw an exception, so we won't get here.
-      if (num_cams > 2 && stereo_settings().compute_error_vector)
-        vw_out(WarningMessage) << "For more than two cameras, the error "
-                               << "vector between rays is not meaningful. "
-                               << "Setting it to (err_len, 0, 0)." << "\n";
-
       ImageViewRef<Vector6> crop_pc = crop(point_cloud, cbox);
       save_point_cloud(cloud_center, crop_pc, point_cloud_file, georef, opt);
     } else {

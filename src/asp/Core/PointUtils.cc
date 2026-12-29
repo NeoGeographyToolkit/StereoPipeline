@@ -375,6 +375,76 @@ vw::BBox2 asp::estim_lonlat_box(vw::ImageViewRef<vw::Vector3> const& point_image
   return ll_box;
 }
 
+// Guess the based on camera position. Usually one arrives here for pinhole
+// cameras. This function is to be used when anything else fails.
+bool asp::guessDatum(double cam_center_radius, vw::Datum & datum) {
+
+  bool success = false;
+  
+  // Datums for Earth, Mars, and Moon
+  vw::Datum earth("WGS84");
+  vw::Datum mars("D_MARS");
+  vw::Datum moon("D_MOON");
+  
+  double km = 1000.0;
+  if (cam_center_radius > earth.semi_major_axis() - 100*km && 
+      cam_center_radius < earth.semi_major_axis() + 5000*km) {
+    datum = earth;
+    success = true;
+  } else if (cam_center_radius > mars.semi_major_axis() - 100*km && 
+             cam_center_radius < mars.semi_major_axis() + 1500*km) {
+    datum = mars;
+    success = true;
+  } else if (cam_center_radius > moon.semi_major_axis() - 100*km && 
+             cam_center_radius < moon.semi_major_axis() + 1000*km) {
+    datum = moon;
+    success = true;
+  }
+
+  return success;
+}
+
+// Throw if the cloud points are on Earth, Mars, or the Moon, and the datum is
+// of another body. Clouds in a local frame are not checked.
+void asp::checkCloudDatum(vw::ImageViewRef<vw::Vector3> const& point_image,
+                          vw::Datum const& datum) {
+
+  // Sample about 32 x 32 points
+  double sub = 32.0;
+  int32 subsample_amt = int32(norm_2(Vector2(point_image.cols(),
+                                             point_image.rows()))/sub);
+  if (subsample_amt < 1)
+    subsample_amt = 1;
+  int32 sub_x = 0, sub_y = 0;
+  asp::setupSampleRate(point_image.cols(), point_image.rows(),
+                       subsample_amt, sub_x, sub_y);
+  ImageViewRef<Vector3> sub_image = subsample(point_image, sub_x, sub_y);
+
+  std::vector<double> radii;
+  for (int32 col = 0; col < sub_image.cols(); col++) {
+    for (int32 row = 0; row < sub_image.rows(); row++) {
+      Vector3 xyz = sub_image(col, row);
+      if (xyz != Vector3() && !std::isnan(xyz[0]))
+        radii.push_back(norm_2(xyz));
+    }
+  }
+  if (radii.empty())
+    return;
+
+  double radius = vw::median_in_place(radii);
+  vw::Datum body;
+  if (!asp::guessDatum(radius, body))
+    return;
+
+  // Datums of the same body differ by at most a few km. Bodies differ by 1000s.
+  double tol = 200000.0;
+  if (std::abs(body.semi_major_axis() - datum.semi_major_axis()) > tol)
+    vw::vw_throw(vw::ArgumentErr() << "The point cloud has a median radius of "
+                 << radius << " meters, so it is likely on the body with datum "
+                 << body.name() << ", but the datum in use is: " << datum << ". "
+                 << "Check --datum, --t_srs, and the semi-axes.\n");
+}
+
 // Find the median longitude and latitude for a subset of the point cloud
 void asp::median_lon_lat(vw::ImageViewRef<vw::Vector3> const& point_image,
                          vw::GeoReference const& georef,

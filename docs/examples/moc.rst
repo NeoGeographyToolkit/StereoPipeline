@@ -3,29 +3,26 @@
 Mars Global Surveyor MOC-NA
 ---------------------------
 
-In the Stereo Pipeline Tutorial in :numref:`moc_tutorial`, we showed
-you how to process a narrow angle MOC stereo pair that covered a
-portion of Hrad Vallis. In this section we will show you more
-examples, some of which exhibit a problem common to stereo pairs from
-linescan imagers: ``spacecraft jitter`` is caused by oscillations of
-the spacecraft due to the movement of other spacecraft hardware. All
-spacecraft wobble around to some degree but some are particularly
-susceptible.
+The Stereo Pipeline Tutorial in :numref:`moc_tutorial` shows how to
+process a narrow angle MOC stereo pair that covered a portion of Hrad
+Vallis. This section has more examples, some of which exhibit a problem
+common to stereo pairs from linescan imagers: ``spacecraft jitter`` is
+caused by oscillations of the spacecraft due to the movement of other
+spacecraft hardware. All spacecraft wobble around to some degree but
+some are particularly susceptible.
 
 Jitter causes wave-like distortions along the track of the satellite
 orbit in DEMs produced from linescan camera images. This effect can be
-very subtle or quite pronounced, so it is important to check your data
-products carefully for any sign of this type of artifact. The following
-examples will show the typical distortions created by this problem.
+very subtle or quite pronounced, so check the data products carefully
+for any sign of this type of artifact. The following examples show the
+typical distortions created by this problem. To solve for jitter, see
+:numref:`jitter_solve`.
 
 Note that the science teams of HiRISE and LROC are actively working on
 detecting and correctly modeling jitter in their respective SPICE data.
 If they succeed in this, the distortions will still be present in the
 raw images, but the jitter will no longer produce ripple artifacts in
 the DEMs produced using ours or other stereo reconstruction software.
-
-ASP has its own jitter solver, which was shown to reduce the jitter
-for CTX (Mars) and DigitalGlobe (Earth) data (:numref:`jitter_solve`).
 
 Ceraunius Tholus
 ~~~~~~~~~~~~~~~~

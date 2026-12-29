@@ -18,7 +18,7 @@
 /// \file ortho2pinhole.cc
 ///
 
-// Given a raw image and a map-projected version of it (an ortho
+// Given a raw image and a mapprojected version of it (an ortho
 // image), use that to find the camera position and orientation from
 // which the image was acquired. If no DEM is provided via
 // opt.reference_dem, we assume for now that the image is mapprojected

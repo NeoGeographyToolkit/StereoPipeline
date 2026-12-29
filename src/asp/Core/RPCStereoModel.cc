@@ -177,7 +177,7 @@ namespace asp {
   Vector3 RPCStereoModel::triangulate_pair(Vector2 const& pix1, Vector2 const& pix2,
                                            double height_estimate, Vector3& errorVec) const {
     errorVec = Vector3();
-
+std::cout << "NEW SOLVER\n";
     const RPCModel *rpc_cam1
       = dynamic_cast<const RPCModel*>(vw::unadjusted_model(m_cameras[0]));
     const RPCModel *rpc_cam2

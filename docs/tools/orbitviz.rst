@@ -28,13 +28,13 @@ Command-line options for orbitviz:
 -o, --output <filename (default: orbit.kml)>
     The output kml file that will be written.
 
---linescan-line <integer (default: 1)>
+--linescan-line <integer (default: 0)>
     Get the camera position at this pixel line.
 
---linescan-sample <integer (default: 1)>
+--linescan-sample <integer (default: 0)>
     Get the camera position at this pixel sample.
 
--s, --model-scale <float (default: 1)>
+--model-scale <float (default: 0.0333)>
     Scale the size of the coordinate axes by this amount. Ex: To
     scale axis sizes up to Earth size, use 3.66.
 

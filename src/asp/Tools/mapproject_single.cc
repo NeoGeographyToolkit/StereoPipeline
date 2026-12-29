@@ -39,6 +39,8 @@
 #include <vw/FileIO/FileTypes.h>
 #include <vw/Image/ImageChannels.h>
 
+#include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <iomanip>
 
@@ -151,6 +153,11 @@ void handle_arguments(int argc, char *argv[], asp::MapprojOptions& opt) {
 
   if (vw::has_cam_extension(opt.output_file))
     vw_throw(ArgumentErr() << "The output file is a camera. Check your inputs.\n");
+
+  // The output resolution, if set, must be positive
+  if (opt.tr <= 0 || opt.mpp <= 0 || opt.ppd <= 0)
+    vw_throw(ArgumentErr() << "The values of --tr, --mpp, and --ppd, if set, "
+             << "must be positive.\n");
 
   if (opt.parseOptions) {
     // For the benefit of mapproject
@@ -463,10 +470,20 @@ int main(int argc, char* argv[]) {
       // even raw images have some half-baked georeference attached to them.
       GeoReference dummy_georef;
       bool has_georef = vw::read_georeference(dummy_georef, opt.image_file);
-      if (has_georef)
-        vw_out(WarningMessage) << "Your input camera image is already map-"
-                               << "projected. The expected input is required "
-                               << "to be unprojected or raw camera imagery.\n";
+      if (has_georef) {
+        // A rotated transform, as some vendors put on raw frames, is not a
+        // map projection
+        vw::Matrix3x3 T = dummy_georef.transform();
+        double rot = std::max(std::abs(T(0, 1)), std::abs(T(1, 0)));
+        double px = std::max(std::abs(T(0, 0)), std::abs(T(1, 1)));
+        bool is_rotated = (px > 0 && rot > 1e-6 * px);
+        if (is_rotated)
+          vw_out() << "The input image has a rotated georeference. It is ignored.\n";
+        else
+          vw_out(WarningMessage) << "Your input camera image is already "
+                                 << "mapprojected. The expected input is required "
+                                 << "to be unprojected or raw camera imagery.\n";
+      }
     }
 
     // If the query pixel option was set, run the query and exit
@@ -528,9 +545,10 @@ int main(int argc, char* argv[]) {
        calcAutoProj(dem_georef, opt.camera_model, input_size, proj_on_datum, dem, 
                     target_georef); // output
     } else if (!opt.target_srs_string.empty()) {
-      // Use specified proj4 string for the output georeference
-      bool have_user_datum = false;
-      Datum user_datum;
+      // Use specified proj4 string for the output georeference. If it has no
+      // datum, use the DEM one.
+      bool have_user_datum = !vw::srsHasDatum(opt.target_srs_string);
+      Datum user_datum = dem_georef.datum();
       vw::set_srs_string(opt.target_srs_string, have_user_datum, user_datum,
                           target_georef);
     }

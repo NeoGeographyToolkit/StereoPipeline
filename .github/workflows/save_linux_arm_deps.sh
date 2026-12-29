@@ -19,6 +19,14 @@
 set -e
 tag=${1:-asp_deps_linux_arm_v1}
 
+here=$(cd "$(dirname "$0")" && pwd)
+
+# The tarballs promise glibc 2.17. Refuse to pack an env that needs newer (an env
+# solved without CONDA_OVERRIDE_GLIBC=2.17 picks packages built for the host glibc).
+for e in asp_deps python_isis10; do
+  python3 "$here/check_env_glibc.py" "$(conda env list | awk -v e=$e '$1==e{print $NF}')"
+done
+
 # conda-pack must be installed (conda install -n base conda-pack)
 echo "Packing asp_deps (excluding VW/ASP)..."
 conda pack -n asp_deps -o asp_deps.tar.gz --n-threads 4 --force \
@@ -41,12 +49,28 @@ else
     mv -f asp_deps.tar.gz asp_deps_p1.tar.gz
 fi
 
-# Upload to a BinaryBuilder release (full clobber of the same tag).
+# Replace each asset of the existing release with upload_release_asset.sh, which
+# keeps the old asset until the new one is in, or create the release if the tag
+# is absent.
 gh=$(ls -d $HOME/*conda3/envs/gh/bin/gh 2>/dev/null | head -1)
 repo=NeoGeographyToolkit/BinaryBuilder
-$gh release delete "$tag" -R "$repo" --yes 2>/dev/null || true
-$gh release create "$tag" -R "$repo" -t "$tag" \
-  -n "linux-aarch64 ASP deps (conda-pack; openblas; VW/ASP excluded)" \
-  asp_deps_p1.tar.gz python_isis10.tar.gz
-[ -f asp_deps_p2.tar.gz ] && $gh release upload "$tag" -R "$repo" asp_deps_p2.tar.gz
+if $gh api "repos/$repo/releases/tags/$tag" >/dev/null 2>&1; then
+    for f in asp_deps_p1.tar.gz asp_deps_p2.tar.gz python_isis10.tar.gz; do
+        if [ -f $f ]; then
+            $here/upload_release_asset.sh "$tag" "$repo" $f
+        fi
+    done
+    if [ ! -f asp_deps_p2.tar.gz ]; then
+        # Drop a stale p2 from a prior 2-part split, else the consumer's
+        # cat asp_deps_p*.tar.gz appends garbage.
+        $gh release delete-asset "$tag" -R "$repo" asp_deps_p2.tar.gz -y 2>/dev/null || true
+    fi
+else
+    $gh release create "$tag" -R "$repo" -t "$tag" \
+      -n "linux-aarch64 ASP deps (conda-pack, openblas, VW and ASP excluded)" \
+      asp_deps_p1.tar.gz python_isis10.tar.gz
+    if [ -f asp_deps_p2.tar.gz ]; then
+        $gh release upload "$tag" -R "$repo" asp_deps_p2.tar.gz
+    fi
+fi
 echo "Uploaded $tag to $repo"
