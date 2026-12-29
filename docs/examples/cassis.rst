@@ -325,12 +325,10 @@ For each framelet a CSM camera model (:numref:`csm`) is created. It carries the
 spacecraft pose, read from the TGO and CaSSIS SPICE kernels, and the CaSSIS lens
 distortion.
 
-This is done in two stages, each in its own conda environment. First the
-framelets are downloaded and ingested to ISIS cubes, with ISIS. Then the CSM
-cameras are created from the cubes, with `ALE
-<https://github.com/DOI-USGS/ale>`_ (:numref:`cassis_csm`). The two stages need
-different versions of the underlying libraries (ALE is newer with some
-additional bugfixes), so they are kept in separate environments.
+This is done in two stages. First the framelets are downloaded and ingested to
+ISIS cubes, with ISIS. Then the CSM cameras are created from the cubes, with
+`ALE <https://github.com/DOI-USGS/ale>`_ (:numref:`cassis_csm`). Both stages use
+the same conda environment (:numref:`cassis_isis_env`).
 
 The commands below are spelled out for the Jezero observation
 ``MY36_016378_162_1`` (evaluated in :numref:`cassis_vendor`), and apply to any
@@ -340,27 +338,22 @@ all of this.
 
 .. _cassis_isis_env:
 
-ISIS environment
-""""""""""""""""
+Environment
+"""""""""""
 
-The ingestion and kernel download below use ISIS. Create an environment with
-ISIS 10.0.0 and ``rclone`` (needed by the kernel downloader), from the public
-``usgs-astrogeology`` channel::
+The steps below use ASP 3.8.0 or later, installed with conda
+(:numref:`conda_intro`). That environment has the ISIS, ALE, and USGSCSM
+versions that support CaSSIS (for ASP 3.8.0, ISIS 2026.12.07, ALE 2.0.0, and
+USGSCSM 2.1.0), and ``rclone``, needed by the kernel downloader. Activate it and
+set::
 
-    conda config --set channel_priority flexible
-    conda create -n isis10                \
-      -c usgs-astrogeology -c conda-forge \
-      isis=10.0.0 csm=3.0.3.3 rclone
-    conda activate isis10
+    conda activate asp
     export ISISROOT=$CONDA_PREFIX
     export ISISDATA=$HOME/projects/isisdata
-
-The ``csm`` package is pinned to ``3.0.3.3``. The default solve pulls a newer
-``csm`` whose shared library is not compatible with this ISIS release, which then
-fails to load.
+    export ALESPICEROOT=$ISISDATA
 
 This environment provides ``tgocassis2isis`` and ``editlab`` for the ingestion,
-and ``downloadIsisData`` for the kernels.
+``downloadIsisData`` for the kernels, and ``isd_generate`` for the cameras.
 
 .. _cassis_fetch:
 
@@ -478,49 +471,22 @@ Creating the CaSSIS CSM cameras
 A CSM camera model is created for each framelet cube file, from the SPICE pose
 and the CaSSIS lens distortion.
 
-This needs the CaSSIS-capable versions of ALE and `USGSCSM
-<https://github.com/DOI-USGS/usgscsm>`_. These are custom-built conda packages,
-with build string ``cassis``, on the ``nasa-ames-stereo-pipeline`` channel, as
-the official releases of these packages (as of July 2026) do not yet support
-CaSSIS.
-
-These packages are *newer* than with the ISIS environment above, with some logic
-added specifically for CaSSIS, so care is needed not to mix the two. These go
-in their own environment::
-
-    conda config --set channel_priority flexible
-    conda create -n usgscsm_cassis \
-      -c nasa-ames-stereo-pipeline \
-      -c usgs-astrogeology         \
-      -c conda-forge               \
-      'ale=1.2.0=cassis*'          \
-      'usgscsm=2.1.0=cassis*'      \
-      gdal numpy scipy
-
-The ``gdal``, ``numpy``, and ``scipy`` packages were added for convenience and
-are needed for some processing steps.
-
-Set up the environment::
-
-    conda activate usgscsm_cassis
-    export ISISDATA=$HOME/projects/isisdata
-    export ALESPICEROOT=$ISISDATA
+This uses ALE and `USGSCSM <https://github.com/DOI-USGS/usgscsm>`_, from the
+environment in :numref:`cassis_isis_env`. The variable ``ALESPICEROOT`` set there
+is where ALE finds the ESA CaSSIS metakernel.
 
 The cub file names are quite long. Set::
 
     cub=L1_838849161/cas_cal_sc_20210725T202818-20210725T202822-16378-10-PAN-838849161-0-0__4_0.cub
 
-The camera is then created with ``isd_generate``, from this environment, reading
-the cube and the TGO kernels in the ISIS data area::
+The camera is then created with ``isd_generate``, reading the cube and the TGO
+kernels in the ISIS data area::
 
     isd_generate $cub
 
 This writes a camera file with the same name but the ``.json`` extension in the
 USGS CSM frame-sensor format, with the CaSSIS distortion. Repeat for every
 framelet in both looks.
-
-Future versions of ISIS and ASP will have all of this in a single package, so
-the two separate environments above will no longer be needed.
 
 .. _cassis_init_reg:
 
