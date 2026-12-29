@@ -93,6 +93,14 @@ struct Options: public vw::GdalWriteOptions {
     return (asp::get_cloud_type(this->reference) == "DEM") && !dont_use_dem_distances;
   }
 
+  /// Return true if two DEMs are aligned with point-to-plane ICP
+  bool dem_pair_icp() const {
+    return (alignment_method == "point-to-plane" ||
+            alignment_method == "similarity-point-to-plane") &&
+           asp::get_cloud_type(this->reference) == "DEM" &&
+           asp::get_cloud_type(this->source) == "DEM";
+  }
+
 };
 
 void handle_arguments(int argc, char *argv[], Options& opt) {
@@ -927,10 +935,16 @@ void processSourceCloud(Options                       const& opt,
     bool calc_shift = false;
     Stopwatch sw;
     sw.start();
+    // With two DEMs, sample the source DEM at random positions within its
+    // pixels. Points at the pixel centers all have the same position relative
+    // to the reference grid. That pulls the solution toward the offset
+    // between the two grids.
+    bool random_subpixel = opt.dem_pair_icp();
     load_cloud(opt.source, num_source_pts, source_box,
                opt.src_copc_win, opt.src_copc_read_all,
                calc_shift, shift, geo, csv_conv, is_lola_rdr_format,
-               mean_source_longitude, opt.verbose, source_point_cloud);
+               mean_source_longitude, opt.verbose, source_point_cloud,
+               random_subpixel);
     sw.stop();
     if (opt.verbose)
       vw_out() << "Loading the source point cloud " << tag << "took "
@@ -1297,8 +1311,17 @@ int main(int argc, char *argv[]) {
     if (opt.verbose)
       vw_out() << "Building the reference cloud tree.\n";
     sw3.start();
+    // With two DEMs, compute a normal at each reference point, as with
+    // --highest-accuracy. The default normals are computed for groups of
+    // points. A group that has points from one grid row only gives a wrong
+    // normal.
+    bool per_point_normals = opt.highest_accuracy || opt.dem_pair_icp();
+    if (opt.dem_pair_icp())
+      vw_out() << "Both clouds are DEMs. Sampling the source DEM at random "
+               << "positions within its pixels and computing the normals at "
+               << "all reference points.\n";
     icp.initRefTree(ref_point_cloud, asp::alignment_method_fallback(opt.alignment_method),
-            opt.highest_accuracy, false /*opt.verbose*/);
+            per_point_normals, false /*opt.verbose*/);
     sw3.stop();
     if (opt.verbose)
       vw_out() << "Reference point cloud processing took " << sw3.elapsed_seconds() << " s\n";

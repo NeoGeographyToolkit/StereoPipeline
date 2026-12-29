@@ -372,7 +372,8 @@ template<typename DemPixelType>
 void load_dem_pixel_type(std::string const& file_name,
                          std::int64_t num_points_to_load, vw::BBox2 const& lonlat_box,
                          bool calc_shift, vw::Vector3 & shift,
-                         bool verbose, Eigen::MatrixXd & data){
+                         bool verbose, Eigen::MatrixXd & data,
+                         bool random_subpixel){
   
   data.conservativeResize(DIM+1, num_points_to_load);
 
@@ -437,7 +438,31 @@ void load_dem_pixel_type(std::string const& file_name,
       if (h == nodata || std::isnan(h) || std::isinf(h))
         continue;
       
-      vw::Vector2 lonlat = dem_geo.pixel_to_lonlat(vw::Vector2(i,j));
+      vw::Vector2 pix(i, j);
+      if (random_subpixel) {
+        // Sample the DEM at a random position within this pixel, with bilinear
+        // interpolation. Then the points do not all have the same position
+        // relative to the grid. Keep the pixel center if any of the four
+        // pixels around the random position is invalid or outside the DEM.
+        double dx = (double)std::rand()/(double)RAND_MAX - 0.5;
+        double dy = (double)std::rand()/(double)RAND_MAX - 0.5;
+        std::int64_t i0 = (dx < 0) ? i - 1 : i, j0 = (dy < 0) ? j - 1 : j;
+        double wx = (i + dx) - i0, wy = (j + dy) - j0;
+        if (i0 >= 0 && j0 >= 0 && i0 + 1 < dem.cols() && j0 + 1 < dem.rows()) {
+          DemPixelType v[4] = {dem(i0, j0), dem(i0 + 1, j0),
+                               dem(i0, j0 + 1), dem(i0 + 1, j0 + 1)};
+          bool good = true;
+          for (int k = 0; k < 4; k++)
+            if (v[k] == nodata || std::isnan(v[k]) || std::isinf(v[k]))
+              good = false;
+          if (good) {
+            h = (1.0 - wx) * (1.0 - wy) * v[0] + wx * (1.0 - wy) * v[1]
+              + (1.0 - wx) * wy * v[2] + wx * wy * v[3];
+            pix = vw::Vector2(i + dx, j + dy);
+          }
+        }
+      }
+      vw::Vector2 lonlat = dem_geo.pixel_to_lonlat(pix);
 
       // Skip points outside the given box
       if (!lonlat_box.empty() && !lonlat_box.contains(lonlat))
@@ -474,7 +499,8 @@ void load_dem_pixel_type(std::string const& file_name,
 void load_dem(std::string const& file_name,
               std::int64_t num_points_to_load, vw::BBox2 const& lonlat_box,
               bool calc_shift, vw::Vector3 & shift,
-              bool verbose, Eigen::MatrixXd & data){
+              bool verbose, Eigen::MatrixXd & data,
+              bool random_subpixel){
 
   boost::shared_ptr<vw::DiskImageResource> dem_rsrc(new vw::DiskImageResourceGDAL(file_name));
   vw::ImageFormat image_fmt = dem_rsrc->format();
@@ -485,12 +511,12 @@ void load_dem(std::string const& file_name,
     load_dem_pixel_type<double>(file_name,  
                                 num_points_to_load, lonlat_box,  
                                 calc_shift, shift,  
-                                verbose, data);
+                                verbose, data, random_subpixel);
   }else{
     load_dem_pixel_type<float>(file_name,  
                                num_points_to_load, lonlat_box,  
                                calc_shift, shift,  
-                               verbose, data);
+                               verbose, data, random_subpixel);
   }
 }
 

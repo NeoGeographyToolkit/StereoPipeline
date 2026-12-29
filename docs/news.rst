@@ -62,6 +62,13 @@ dem_geoid (:numref:`dem_geoid`):
     3.8.0 binary tarballs and the geoid conda package were fixed in place on
     December 29, 2026. EGM2008 and the Mars areoid were not affected.
 
+pc_align (:numref:`pc_align`):
+  * With two DEMs and point-to-plane ICP, sample the source DEM at a random
+    position within each pixel and compute the normals at all reference
+    points. Before, the horizontal translation was pulled toward the offset
+    between the two grids, by up to several pixels (:numref:`pc_icp`). This
+    uses as much memory as ``--highest-accuracy``.
+
 point2dem (:numref:`point2dem`):
   * Fixed a crash when ``--t_srs`` is an EPSG code and ``--datum`` is set.
   * Fail if the datum is of another planet than the input cloud.
