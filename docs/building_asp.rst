@@ -48,6 +48,14 @@ On macOS ARM64, ``conda-unpack`` invalidates the code signatures, and the system
 then stops the binaries from running. Re-sign the libraries and executables in
 both environments with ``codesign --force -s -``.
 
+If ``asp_deps_overlay.tar.gz`` is also present, extract it over the
+``asp_deps`` environment after ``conda-unpack``::
+
+    tar xzf asp_deps_overlay.tar.gz -C $envParent/asp_deps
+
+It has a few libraries rebuilt after the tarballs were made, and overwrites the
+ones there. On macOS ARM64, re-sign those as above.
+
 How these tarballs are made is in :numref:`deps_tarballs`.
 
 Build
@@ -249,6 +257,12 @@ The scripts ``save_linux_deps.sh``, ``save_linux_arm_deps.sh``, and
 packed, split into parts under the GitHub limit of 2 GB, and uploaded. Before
 using a new tarball, unpack it in a different location than where it was made,
 and check that the tools in it run.
+
+A fix in a few libraries can be shipped without remaking the tarballs, as
+``asp_deps_overlay.tar.gz`` next to them, with only the changed files and a list
+in ``share/asp_deps_overlay/manifest.txt``. A new overlay replaces the old one,
+and the overlay goes away when the tarballs are next remade. ASP builds with or
+without it.
 
 .. _helper_scripts:
 

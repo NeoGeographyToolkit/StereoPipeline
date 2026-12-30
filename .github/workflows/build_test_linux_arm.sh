@@ -92,6 +92,14 @@ find "$envParent/asp_deps" -name '._*' -delete 2>/dev/null
 tar xzf python_isis10.tar.gz -C "$envParent/python_isis10" 2>/dev/null
 find "$envParent/python_isis10" -name '._*' -delete 2>/dev/null
 "$envParent/python_isis10/bin/conda-unpack"
+# Optional overlay: libraries rebuilt after the tarball was packed, untarred on
+# top of the env. It goes away when the tarball is next repacked.
+if fetch_tarball ${bbUrl}/asp_deps_overlay.tar.gz asp_deps_overlay.tar.gz optional; then
+    echo "Applying asp_deps_overlay.tar.gz"
+    tar xzf asp_deps_overlay.tar.gz -C "$envParent/asp_deps" 2>/dev/null
+    cat "$envParent/asp_deps/share/asp_deps_overlay/manifest.txt"
+    rm -f asp_deps_overlay.tar.gz
+fi
 # Sanity-check the python env actually populated. An empty env here is exactly
 # what silently broke the 2026-08-26 nightly; fail now with a clear message
 # rather than deep inside make-dist.

@@ -143,6 +143,20 @@ else
     "$envParent/python_isis10/bin/conda-unpack"
 fi
 
+# Optional overlay: libraries rebuilt after the tarball was packed, untarred on
+# top of the env. It goes away when the tarball is next repacked.
+if fetch_tarball ${bbUrl}/asp_deps_overlay.tar.gz asp_deps_overlay.tar.gz optional; then
+    echo "Applying asp_deps_overlay.tar.gz"
+    tar xzf asp_deps_overlay.tar.gz -C "$envParent/asp_deps"
+    cat "$envParent/asp_deps/share/asp_deps_overlay/manifest.txt"
+    # Re-sign the overlaid libraries, as for the rest of the env on Arm64
+    if [ "$isArm64" != "" ]; then
+        for f in $(tar tzf asp_deps_overlay.tar.gz | grep '\.dylib$'); do
+            [ -L "$envParent/asp_deps/$f" ] || codesign --force -s - "$envParent/asp_deps/$f"
+        done
+    fi
+fi
+
 # Sanity-check the python env actually populated. An empty env here is exactly
 # what silently broke the 2026-08-26 Linux-arm nightly; fail now with a clear
 # message rather than deep inside make-dist.
