@@ -46,6 +46,15 @@ sparse_disp (:numref:`sparse_disp`):
   * Added ``--cost-mode hopc`` (or the value 5), to match images from different
     sensors, such as an optical image and a lidar DSM
     (:numref:`sparse_disp_cost_mode`).
+  * Added subpixel modes 23 and 24, which refine the offset with phase
+    correlation. Mode 23 uses the subspace method of Hoge (2003), and mode 24
+    the upsampled DFT of Guizar-Sicairos et al. (2008). The modes are compared
+    with each other and with the COSI-Corr correlator in
+    :numref:`sparse_disp_subpixel_compare`.
+  * Added ``--median-test``, to remove the matches whose offset differs from
+    those of their neighbors.
+  * Use one linear algebra thread per process. This made the run up to twice as
+    fast.
 
 bundle_adjust (:numref:`bundle_adjust`):
   * Match AKAZE and BRISK interest points (``--ip-detect-method`` 3 and 4) with
