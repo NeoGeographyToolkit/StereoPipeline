@@ -17,7 +17,7 @@
 
 #include <asp/Camera/XMLBase.h>
 #include <asp/Camera/PeruSatXML.h>
-#include <asp/Core/RPCModel.h>
+#include <asp/Camera/RPCModel.h>
 #include <asp/Camera/XMLBase.h>
 #include <asp/Camera/TimeProcessing.h>
 

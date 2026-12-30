@@ -30,7 +30,7 @@
 #include <asp/GUI/ChooseFilesDlg.h>
 #include <asp/Core/GCP.h>
 #include <asp/Core/Nvm.h>
-#include <asp/Core/IpMatchingAlgs.h>
+#include <asp/Algorithms/IpMatchingAlgs.h>
 #include <asp/IsisIO/BundleAdjustIsis.h>
 
 #include <vw/vw_config.h>

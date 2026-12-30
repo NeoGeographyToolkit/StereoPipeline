@@ -18,11 +18,11 @@
 /// \file stereo_corr.cc
 ///
 
-#include <asp/Core/DisparityProcessing.h>
+#include <asp/Algorithms/DisparityProcessing.h>
 #include <asp/Core/DemDisparity.h>
-#include <asp/Core/InterestPointMatching.h>
-#include <asp/Core/IpMatchingAlgs.h>
-#include <asp/Core/LocalAlignment.h>
+#include <asp/Algorithms/InterestPointMatching.h>
+#include <asp/Algorithms/IpMatchingAlgs.h>
+#include <asp/Algorithms/LocalAlignment.h>
 #include <asp/Core/StereoSettings.h>
 #include <asp/Sessions/StereoSession.h>
 #include <asp/Tools/stereo.h>

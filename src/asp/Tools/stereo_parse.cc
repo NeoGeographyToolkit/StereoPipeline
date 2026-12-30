@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -20,12 +20,12 @@
 /// This program is to allow python access to stereo settings.
 
 #include <asp/Core/StereoSettings.h>
-#include <asp/Core/StereoTiling.h>
+#include <asp/Algorithms/StereoTiling.h>
 #include <asp/Core/Macros.h>
 #include <asp/Tools/stereo.h>
 #include <asp/Sessions/StereoSession.h>
 #include <asp/Sessions/StereoSessionFactory.h>
-#include <asp/Core/DisparityProcessing.h>
+#include <asp/Algorithms/DisparityProcessing.h>
 
 #include <vw/Stereo/DisparityMap.h>
 #include <vw/Cartography/GeoReferenceUtils.h>

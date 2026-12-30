@@ -21,7 +21,7 @@
 
 #include <asp/Camera/XMLBase.h>
 #include <asp/Camera/PleiadesXML.h>
-#include <asp/Core/RPCModel.h>
+#include <asp/Camera/RPCModel.h>
 #include <asp/Camera/XMLBase.h>
 #include <asp/Camera/TimeProcessing.h>
 #include <asp/Camera/CsmUtils.h>

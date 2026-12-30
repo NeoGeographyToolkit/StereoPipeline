@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -20,7 +20,7 @@
 #ifndef __STEREO_CAMERA_RPC_MODEL_GEN_H__
 #define __STEREO_CAMERA_RPC_MODEL_GEN_H__
 
-#include <asp/Core/RPCModel.h>
+#include <asp/Camera/RPCModel.h>
 #include <vw/Math/LevenbergMarquardt.h>
 #include <vw/Math/BBox.h>
 

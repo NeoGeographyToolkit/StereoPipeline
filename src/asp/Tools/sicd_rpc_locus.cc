@@ -26,7 +26,7 @@
 /// Also measures the curvature of the rigorous locus: the distance from the
 /// R/Rdot point at height h to the straight line through the +/-50 m points.
 
-#include <asp/Core/RPCModel.h>
+#include <asp/Camera/RPCModel.h>
 #include <asp/Core/AspProgramOptions.h>
 #include <asp/Core/Macros.h>
 

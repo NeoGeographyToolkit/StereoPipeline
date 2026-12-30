@@ -30,7 +30,7 @@
 #include <asp/Core/StereoSettings.h>
 #include <asp/Sessions/StereoSession.h>
 #include <asp/Sessions/StereoSessionFactory.h>
-#include <asp/Core/RPCModel.h>
+#include <asp/Camera/RPCModel.h>
 #include <asp/Camera/CsmModel.h>
 #include <asp/Camera/Covariance.h>
 #include <asp/Sessions/CameraUtils.h>

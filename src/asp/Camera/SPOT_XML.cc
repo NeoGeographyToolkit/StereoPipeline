@@ -23,7 +23,7 @@
 
 #include <asp/Camera/XMLBase.h>
 #include <asp/Camera/SPOT_XML.h>
-#include <asp/Core/RPCModel.h>
+#include <asp/Camera/RPCModel.h>
 #include <asp/Camera/XMLBase.h>
 
 #include <xercesc/parsers/XercesDOMParser.hpp>

@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -25,7 +25,7 @@
 #include <asp/Core/FileUtils.h>
 #include <asp/Core/Nvm.h>
 #include <asp/Core/Macros.h>
-#include <asp/Core/DisparityProcessing.h>
+#include <asp/Algorithms/DisparityProcessing.h>
 #include <asp/Sessions/StereoSessionFactory.h>
 
 #include <vw/BundleAdjustment/ControlNetwork.h>

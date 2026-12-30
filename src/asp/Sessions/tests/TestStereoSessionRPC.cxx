@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -17,8 +17,8 @@
 
 
 #include <asp/Sessions/StereoSessionRPC.h>
-#include <asp/Core/RPCModel.h>
-#include <asp/Core/RPCStereoModel.h>
+#include <asp/Camera/RPCModel.h>
+#include <asp/Camera/RPCStereoModel.h>
 #include <asp/Camera/RPC_XML.h>
 #include <test/Helpers.h>
 

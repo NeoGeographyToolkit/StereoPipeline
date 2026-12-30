@@ -28,7 +28,7 @@
 #include <asp/Camera/LinescanUtils.h>
 #include <asp/Camera/CsmUtils.h>
 #include <asp/Camera/CsmModelFit.h>
-#include <asp/Core/RPCModel.h>
+#include <asp/Camera/RPCModel.h>
 #include <asp/Core/StereoSettings.h>
 #include <asp/Core/AspProgramOptions.h>
 #include <asp/Core/Macros.h>

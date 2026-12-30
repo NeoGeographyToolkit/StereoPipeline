@@ -20,10 +20,10 @@
 
 #include <asp/Core/ImageNormalization.h>
 #include <asp/Core/ImageUtils.h>
-#include <asp/Core/IpMatchingAlgs.h>
+#include <asp/Algorithms/IpMatchingAlgs.h>
 #include <asp/Core/StereoSettings.h>
 #include <asp/Core/FileUtils.h>
-#include <asp/Camera/BundleAdjustOptions.h>
+#include <asp/Algorithms/BundleAdjustOptions.h>
 #include <asp/Sessions/BundleAdjustSession.h>
 #include <asp/Sessions/StereoSession.h>
 #include <asp/Sessions/StereoSessionFactory.h>

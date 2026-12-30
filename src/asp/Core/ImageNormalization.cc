@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -17,7 +17,6 @@
 
 #include <asp/Core/ImageNormalization.h>
 #include <asp/Core/StereoSettings.h>
-#include <asp/Core/InterestPointMatching.h>
 #include <asp/Core/ImageUtils.h>
 
 #include <vw/FileIO/DiskImageResource.h>

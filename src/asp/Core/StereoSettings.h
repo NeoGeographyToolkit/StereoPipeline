@@ -26,6 +26,23 @@
 
 namespace asp {
 
+  // Choose the method used for IP matching
+  enum DetectIpMethod {
+    DETECT_IP_METHOD_INTEGRAL = 0,
+    DETECT_IP_METHOD_SIFT     = 1,
+    DETECT_IP_METHOD_ORB      = 2,
+    DETECT_IP_METHOD_AKAZE    = 3,
+    DETECT_IP_METHOD_BRISK    = 4,
+    DETECT_IP_METHOD_KAZE     = 5
+  };
+
+  // ORB, AKAZE, and BRISK have binary descriptors, compared with the Hamming distance
+  inline bool isBinaryDescriptor(int detect_method) {
+    return (detect_method == DETECT_IP_METHOD_ORB ||
+            detect_method == DETECT_IP_METHOD_AKAZE ||
+            detect_method == DETECT_IP_METHOD_BRISK);
+  }
+
   class StereoSession; // Forward declaration
 
   // 'Global scoped' variables

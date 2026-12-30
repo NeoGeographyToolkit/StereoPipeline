@@ -24,7 +24,7 @@
 #include <asp/Core/FileUtils.h>
 #include <asp/Camera/XMLBase.h>
 #include <asp/Camera/ASTER_XML.h>
-#include <asp/Core/RPCModel.h>
+#include <asp/Camera/RPCModel.h>
 
 #include <xercesc/parsers/XercesDOMParser.hpp>
 #include <xercesc/sax/HandlerBase.hpp>

@@ -19,7 +19,7 @@
 
 #include <asp/Sessions/StereoSessionFactory.h>
 #include <asp/Camera/CameraErrorPropagation.h>
-#include <asp/Core/RPCStereoModel.h>
+#include <asp/Camera/RPCStereoModel.h>
 #include <asp/Core/FileUtils.h>
 #include <asp/Core/StereoSettings.h>
 #include <asp/Core/Bathymetry.h>
@@ -27,8 +27,8 @@
 #include <asp/Core/AspProgramOptions.h>
 #include <asp/Core/AspLog.h>
 #include <asp/Core/StereoSettingsParse.h>
-#include <asp/Core/IpMatchingAlgs.h>
-#include <asp/Core/StereoTiling.h>
+#include <asp/Algorithms/IpMatchingAlgs.h>
+#include <asp/Algorithms/StereoTiling.h>
 #include <asp/Core/ImageUtils.h>
 #include <asp/Tools/stereo.h>
 

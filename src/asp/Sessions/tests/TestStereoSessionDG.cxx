@@ -19,7 +19,7 @@
 #include <asp/Sessions/StereoSessionGdal.h>
 #include <asp/Camera/XMLBase.h>
 #include <asp/Camera/RPC_XML.h>
-#include <asp/Core/RPCModel.h>
+#include <asp/Camera/RPCModel.h>
 #include <boost/shared_ptr.hpp>
 #include <test/Helpers.h>
 

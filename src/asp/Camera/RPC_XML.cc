@@ -17,7 +17,7 @@
 
 #include <asp/Camera/XMLBase.h>
 #include <asp/Camera/RPC_XML.h>
-#include <asp/Core/RPCModel.h>
+#include <asp/Camera/RPCModel.h>
 #include <asp/Camera/XMLBase.h>
 
 #include <vw/Core/Exception.h>          // for ArgumentErr, vw_throw, etc

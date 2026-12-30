@@ -21,7 +21,7 @@
 #ifndef __ASP_SESSION_BUNDLE_ADJUST_PARSE_H__
 #define __ASP_SESSION_BUNDLE_ADJUST_PARSE_H__
 
-#include <asp/Camera/BundleAdjustOptions.h>
+#include <asp/Algorithms/BundleAdjustOptions.h>
 
 namespace asp {
   

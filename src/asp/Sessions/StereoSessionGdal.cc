@@ -18,12 +18,12 @@
 /// \file StereoSessionGdal.cc
 ///
 #include <asp/Core/StereoSettings.h>
-#include <asp/Core/AffineEpipolar.h>
+#include <asp/Algorithms/AffineEpipolar.h>
 #include <asp/Core/FileUtils.h>
 #include <asp/Sessions/StereoSessionGdal.h>
 #include <asp/Sessions/StereoSessionASTER.h>
 #include <asp/Sessions/StereoSessionNadirPinhole.h>
-#include <asp/Core/RPCModel.h>
+#include <asp/Camera/RPCModel.h>
 #include <asp/Camera/RPC_XML.h>
 
 #include <vw/Image/ImageMath.h>

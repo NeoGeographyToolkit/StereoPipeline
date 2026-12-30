@@ -26,8 +26,8 @@
 #include <asp/Camera/XMLBase.h>
 #include <asp/Camera/RPC_XML.h>
 #include <asp/Camera/LinescanDGModel.h>
-#include <asp/Core/RPCModel.h>
-#include <asp/Core/RPCStereoModel.h>
+#include <asp/Camera/RPCModel.h>
+#include <asp/Camera/RPCStereoModel.h>
 #include <asp/Core/StereoSettings.h>
 #include <xercesc/util/PlatformUtils.hpp>
 
