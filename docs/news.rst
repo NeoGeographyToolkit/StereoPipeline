@@ -48,9 +48,9 @@ sparse_disp (:numref:`sparse_disp`):
     (:numref:`sparse_disp_cost_mode`).
   * Added subpixel modes 23 and 24, which refine the offset with phase
     correlation. Mode 23 uses the subspace method of Hoge (2003), and mode 24
-    the upsampled DFT of Guizar-Sicairos et al. (2008). The modes are compared
-    with each other and with the COSI-Corr correlator in
-    :numref:`sparse_disp_subpixel_compare`.
+    the upsampled DFT of Guizar-Sicairos et al. (2008). These are compared
+    with the other modes and the COSI-Corr correlator
+    (:numref:`sparse_disp_subpixel`).
   * Added ``--median-test``, to remove the matches whose offset differs from
     those of their neighbors.
   * Use one linear algebra thread per process. This made the run up to twice as

@@ -131,12 +131,12 @@ In modes 21 to 24, if the refinement fails, the mode 20 result is kept. Modes
 23 and 24 resample the second image at the current offset and repeat, until the
 offset changes by less than 0.001 pixels.
 
-Which mode is best depends on the images
-(:numref:`sparse_disp_subpixel_compare`). In short, mode 22 is recommended when
-the images may differ by rotation or scale, such as from terrain relief or a
-different view. For orthoimages of the same view, modes 21 and 24 were as
+Which mode is best depends on the images. In short, mode 22 is recommended
+when the images may differ by rotation or scale, such as from terrain relief or
+a different view. For orthoimages of the same view, modes 21 and 24 were as
 precise and gave fewer outliers on changing ground. Mode 24 is the one to use
-after the HOPC cost (:numref:`sparse_disp_cost_mode`).
+after the HOPC cost (:numref:`sparse_disp_cost_mode`). On real images, modes 23
+and 24 were on par with the COSI-Corr correlator :cite:`leprince2007automatic`.
 
 The option ``--left-right-tol`` removes false matches. Each found location in
 the second image is matched back to the first, over the same search range, and the
@@ -152,76 +152,8 @@ median offset of its 8 nearest matches, scaled by the median deviation of
 these from their median, plus 0.1 pixels for noise. A match is removed if this
 ratio exceeds the given threshold along either axis. A value of 2 is typical.
 On real images that change over time it reduced the share of matches off by
-over half a pixel by 2 to 6 times (:numref:`sparse_disp_subpixel_compare`). It
-is fast, and applies to the matches written with ``--save-match-file`` and
-``--match-points-geopackage``.
-
-.. _sparse_disp_subpixel_compare:
-
-Comparison of the sub-pixel modes
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-The modes were compared on images with a known shift and on real images of
-several kinds of terrain. All used a 56 pixel template on a 32 pixel grid,
-with the NCC cost, except where noted.
-
-For a known shift, a 3 m lidar intensity image was averaged over blocks of
-3 x 3 pixels, starting at the first pixel for one image and one or two pixels
-over for the other. This gives a shift of a third or two thirds of a pixel,
-without favoring any interpolation method. Noise, a brightness change, inverted
-contrast, and an affine warp were then added.
-
-The real images are Sentinel-2 red bands (10 m), each site on four cloud-free
-dates of one orbit, which differ in sun angle, season, and change on the
-ground. With no known offset, the score is the closure error. For dates A, B,
-and C, the offset from A to B plus that from B to C must equal that from A to
-C. The last site is a PlanetScope image of a dry lake bed, with the blue band
-matched to the green one, and the score is the spread of the offsets.
-
-The table gives the normalized median absolute deviation of the errors in
-pixels, averaged over the two axes. For real images, ``--median-test 2`` was
-used. The COSI-Corr frequency correlator :cite:`leprince2007automatic`, as in
-geoCosiCorr3D, was run on the same images as an external reference, with its
-own search, a 64 pixel window, and no HOPC cost.
-
-=================================  =====  =====  =====  =====  =====  =========
-Test                               20     21     22     23     24     COSI-Corr
-=================================  =====  =====  =====  =====  =====  =========
-Known shift                        0.021  0.006  0.006  0.013  0.008  0.017
-Noise, 10% of image std            0.038  0.026  0.027  0.025  0.026  0.021
-Noise, 40% of image std            0.095  0.088  0.095  0.072  0.079  0.045
-Brightness change (gamma 0.4)      0.030  0.017  0.017  0.024  0.020  0.024
-Inverted contrast, HOPC cost       0.038  n/a    n/a    0.007  0.004  0.066
-Rotation 2 deg, scale 2%           0.176  0.170  0.023  0.126  0.148  n/a
-City (Las Vegas)                   0.016  0.012  0.014  0.026  0.014  0.020
-Desert mountains (Red Rock)        0.047  0.039  0.036  0.039  0.035  0.033
-Canyon and forest (Grand Canyon)   0.061  0.046  0.041  0.051  0.041  0.043
-Farmland (Imperial Valley)         0.051  0.049  0.062  0.067  0.051  0.060
-Dry lake bed, blue vs green        0.082  0.088  0.092  0.140  0.104  0.143
-=================================  =====  =====  =====  =====  =====  =========
-
-Observations:
-
-- On clean, well-textured images modes 21, 22, and 24 are the most precise.
-  Mode 20 also has a bias toward whole pixels, of about 0.02 pixels, while the
-  others have about 0.001 pixels.
-- Only mode 22 handles a template that is rotated or scaled.
-- Under strong noise, the phase correlation modes 23 and 24 do best.
-- With inverted contrast, only the HOPC cost finds the matches, and the
-  intensity-based modes 21 and 22 cannot be used after it. Modes 23 and 24
-  refine these matches well, while the parabola is biased.
-- Where the ground changes between dates, as on farmland, modes 22 and 23 give
-  more outliers. On low-texture ground, mode 20 is best.
-- COSI-Corr is on par with modes 22 and 24 on real images, and best under
-  strong noise. It has a bias of about 0.02 pixels on the known shifts.
-
-On a 2048 x 2048 pixel image with 3840 matches, using one core, mode 20 took 35
-seconds, modes 21 and 22 about 58 seconds, and modes 23 and 24 about 65
-seconds. The work is split over the processes by large tiles, so a small image
-may use only about one core.
-
-Where two different modes disagree by more than a tenth of a pixel or so, the
-match is suspect. This can be used as a quality check.
+over half a pixel by 2 to 6 times. It is fast, and applies to the matches
+written with ``--save-match-file`` and ``--match-points-geopackage``.
 
 .. _sparse_disp_cost_mode:
 
@@ -275,8 +207,7 @@ small. A template of 100 pixels is recommended. Subpixel modes 0, 20, 23, and
 intensities, which is not the case where HOPC is needed. Mode 24 is
 recommended. It worked well when the contrast was inverted between the images,
 but neither it nor mode 23 helped between lidar intensity and a hillshade of
-the lidar DSM, where mode 20 was better
-(:numref:`sparse_disp_subpixel_compare`).
+the lidar DSM, where mode 20 was better.
 
 HOPC was tested by matching a PlanetScope NIR image, mapprojected at 3 m, to
 three lidar products on the same grid, over 4.5 km of urban area. The table
