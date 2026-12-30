@@ -26,6 +26,7 @@
 #include <asp/PcAlign/NuthAlignment.h>
 #include <asp/PcAlign/NuthAlignmentParse.h>
 #include <asp/PcAlign/NuthFit.h>
+#include <asp/Core/BundleAdjustUtils.h>
 
 #include <vw/Cartography/GeoTransform.h>
 #include <vw/Cartography/GeoReferenceUtils.h>
@@ -138,10 +139,11 @@ void prepareData(NuthOptions const& opt,
 
 // Warp the source DEM to the reference DEM's georef, while applying a
 // translation defined in the projected space of the reference DEM.
-void shiftWarp(int ref_cols, int ref_rows, 
+// thread_gt has one transform from the reference to the source per thread.
+void shiftWarp(int ref_cols, int ref_rows,
                vw::ImageView<vw::PixelMask<float>> const& src,
                vw::GeoReference const& ref_georef,
-               vw::GeoReference const& src_georef,
+               std::vector<vw::GeoTransform> const& thread_gt,
                double dx_total, double dy_total, double dz_total,
                // Outputs
                vw::ImageView<vw::PixelMask<float>> & src_warp) {
@@ -153,33 +155,42 @@ void shiftWarp(int ref_cols, int ref_rows,
   vw::ImageViewRef<vw::PixelMask<float>> src_interp 
     = vw::interpolate(src, vw::BicubicInterpolation(), nodata_ext);
   src_warp.set_size(ref_cols, ref_rows);
-  vw::GeoTransform gt(ref_georef, src_georef);
-  
-  // Interpolate  
-  #pragma omp parallel for
+
+  // Each thread uses its own GeoTransform (see nuthAlignment). The calls to
+  // ref_georef below are affine and can be shared.
+  int num_threads = thread_gt.size();
+
+  // Interpolate. An exception that leaves an OpenMP loop terminates the
+  // program, so catch it and rethrow it after the loop.
+  asp::OmpExceptionCatcher catcher;
+  #pragma omp parallel for num_threads(num_threads)
   for (int col = 0; col < ref_cols; col++) {
-    for (int row = 0; row < ref_rows; row++) {
-      vw::Vector2 ref_pix(col, row);
-      
-      // Convert to projected coordinates
-      vw::Vector2 proj_pt = ref_georef.pixel_to_point(ref_pix);
-      
-      // We want to shift src by this much in projected coordinates
-      // So shift this proj pt in reverse and find the corresponding pixel in src
-      proj_pt -= vw::Vector2(dx_total, dy_total);
-      
-      // Convert back to pixel coordinates, in the ref domain, as that
-      // is where all operations take place.
-      ref_pix = ref_georef.point_to_pixel(proj_pt);
-      
-      // go to src domain
-      vw::Vector2 src_pix = gt.forward(ref_pix);
-      src_warp(col, row) = src_interp(src_pix[0], src_pix[1]);
-      
-      // Add the vertical offset
-      src_warp(col, row) += dz_total;
-    }
+    vw::GeoTransform const& gt = thread_gt[omp_get_thread_num()];
+    catcher.run([&]() {
+      for (int row = 0; row < ref_rows; row++) {
+        vw::Vector2 ref_pix(col, row);
+
+        // Convert to projected coordinates
+        vw::Vector2 proj_pt = ref_georef.pixel_to_point(ref_pix);
+
+        // We want to shift src by this much in projected coordinates
+        // So shift this proj pt in reverse and find the corresponding pixel in src
+        proj_pt -= vw::Vector2(dx_total, dy_total);
+
+        // Convert back to pixel coordinates, in the ref domain, as that
+        // is where all operations take place.
+        ref_pix = ref_georef.point_to_pixel(proj_pt);
+
+        // go to src domain
+        vw::Vector2 src_pix = gt.forward(ref_pix);
+        src_warp(col, row) = src_interp(src_pix[0], src_pix[1]);
+
+        // Add the vertical offset
+        src_warp(col, row) += dz_total;
+      }
+    });
   }
+  catcher.rethrowIfError();
 
   return;
 }
@@ -209,43 +220,54 @@ void calcEcefTransform(vw::ImageView<vw::PixelMask<float>> const& ref,
   double inc = 1.0 / (double(ref.cols())/col_rate);
   tpc.report_progress(0);
   
-  #pragma omp parallel for
-  for (int col = 0; col < ref.cols(); col += col_rate) {
-    for (int row = 0; row < ref.rows(); row += row_rate) {
-      
-      vw::Vector2 ref_pix(col, row);
-      vw::PixelMask<float> ht = ref(col, row);
-      if (!is_valid(ht)) 
-        continue;
-      if (!is_valid(diff(col, row))) 
-        continue;
-      
-      // Convert to projected coordinates, then to ECEF
-      vw::Vector2 ref_pt = ref_georef.pixel_to_point(ref_pix);
-      vw::Vector2 ref_lon_lat = ref_georef.point_to_lonlat(ref_pt);
-      vw::Vector3 ref_ecef = ref_georef.datum().geodetic_to_cartesian
-        (vw::Vector3(ref_lon_lat[0], ref_lon_lat[1], ht.child()));
+  // A GeoReference must not be shared among threads, as its GDAL coordinate
+  // transformations are not thread-safe (see shiftWarp). Give each thread its
+  // own copy, made here, before the loop.
+  int num_threads = omp_get_max_threads();
+  std::vector<vw::GeoReference> thread_georef(num_threads, ref_georef);
 
-      // Same for the source. Must go back to the source domain, in x, y, z.
-      vw::Vector2 src_pt = ref_pt - vw::Vector2(dx_total, dy_total);
-      vw::Vector2 src_lon_lat = ref_georef.point_to_lonlat(src_pt);
-      vw::Vector3 src_ecef = ref_georef.datum().geodetic_to_cartesian
-        (vw::Vector3(src_lon_lat[0], src_lon_lat[1], ht.child() - dz_total));
-  
-      #pragma omp critical
-      {
-        ref_pts.push_back(ref_ecef);
-        src_pts.push_back(src_ecef);
+  // Catch an exception in the loop and rethrow it after the loop.
+  asp::OmpExceptionCatcher catcher;
+  #pragma omp parallel for num_threads(num_threads)
+  for (int col = 0; col < ref.cols(); col += col_rate) {
+    vw::GeoReference const& georef = thread_georef[omp_get_thread_num()];
+    catcher.run([&]() {
+      for (int row = 0; row < ref.rows(); row += row_rate) {
+
+        vw::Vector2 ref_pix(col, row);
+        vw::PixelMask<float> ht = ref(col, row);
+        if (!is_valid(ht))
+          continue;
+        if (!is_valid(diff(col, row)))
+          continue;
+
+        // Convert to projected coordinates, then to ECEF
+        vw::Vector2 ref_pt = georef.pixel_to_point(ref_pix);
+        vw::Vector2 ref_lon_lat = georef.point_to_lonlat(ref_pt);
+        vw::Vector3 ref_ecef = georef.datum().geodetic_to_cartesian
+          (vw::Vector3(ref_lon_lat[0], ref_lon_lat[1], ht.child()));
+
+        // Same for the source. Must go back to the source domain, in x, y, z.
+        vw::Vector2 src_pt = ref_pt - vw::Vector2(dx_total, dy_total);
+        vw::Vector2 src_lon_lat = georef.point_to_lonlat(src_pt);
+        vw::Vector3 src_ecef = georef.datum().geodetic_to_cartesian
+          (vw::Vector3(src_lon_lat[0], src_lon_lat[1], ht.child() - dz_total));
+
+        #pragma omp critical
+        {
+          ref_pts.push_back(ref_ecef);
+          src_pts.push_back(src_ecef);
+        }
+
       }
-      
-    }
+    });
     #pragma omp critical
     {
       tpc.report_progress(inc);
     }
   }
-  
   tpc.report_finished();
+  catcher.rethrowIfError();
   
   // This will not be robust unless we have a lot of samples
   int minSamples = 10;
@@ -303,7 +325,7 @@ void computeNuthOffset(NuthOptions const& opt,
                        vw::ImageView<vw::PixelMask<float>> const& ref,
                        vw::ImageView<vw::PixelMask<float>> const& src,
                        vw::GeoReference const& ref_georef,
-                       vw::GeoReference const& src_georef,
+                       std::vector<vw::GeoTransform> const& thread_gt,
                        double ref_nodata, double src_nodata,
                        double max_horiz_offset, double max_vert_offset, 
                        vw::Vector2 const& slope_lim,
@@ -315,7 +337,7 @@ void computeNuthOffset(NuthOptions const& opt,
 
   // Find shifted src, and interpolate it onto same grid as ref.
   vw::ImageView<vw::PixelMask<float>> src_warp;
-  shiftWarp(ref.cols(), ref.rows(), src, ref_georef, src_georef,
+  shiftWarp(ref.cols(), ref.rows(), src, ref_georef, thread_gt,
             dx_total, dy_total, dz_total, 
             src_warp); // output
   
@@ -459,7 +481,15 @@ Eigen::MatrixXd nuthAlignment(std::string const& ref_file,
   vw::GeoReference ref_georef, src_georef;
   // start stopwatch
   prepareData(opt, ref, src, ref_nodata, src_nodata, ref_georef, src_georef);
-  
+
+  // The source DEM is warped at each iteration in an OpenMP loop. A
+  // GeoTransform must not be shared among threads. It holds two GeoReference
+  // objects, and the projections of a GeoReference go through GDAL coordinate
+  // transformations, which are not thread-safe. Make one GeoTransform per
+  // thread, once, here. Each copy has its own transformations.
+  std::vector<vw::GeoTransform> thread_gt(omp_get_max_threads(),
+                                          vw::GeoTransform(ref_georef, src_georef));
+
   // Initialize
   double dx_total = 0, dy_total = 0, dz_total = 0;
   vw::Vector3 fit_params;
@@ -472,7 +502,7 @@ Eigen::MatrixXd nuthAlignment(std::string const& ref_file,
   while (1) {
     
     // Compute the Nuth offset
-    computeNuthOffset(opt, ref, src, ref_georef, src_georef, ref_nodata, src_nodata,
+    computeNuthOffset(opt, ref, src, ref_georef, thread_gt, ref_nodata, src_nodata,
                       opt.max_horiz_offset, opt.max_vert_offset, opt.slope_lim,
                       dx_total, dy_total, dz_total, 
                       diff, fit_params, median_diff); // outputs
