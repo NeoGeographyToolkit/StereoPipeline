@@ -9,12 +9,11 @@ jobs:
     runs-on: ubuntu-22.04-arm
     steps:
     - uses: actions/checkout@v3
-    # No caching of dependencies. See build_test_linux_arm.sh for how to fetch
+    # No caching of dependencies. See build_test.sh for how to fetch
     # an offline conda-pack tarball with dependencies (BinaryBuilder release
     # asp_deps_linux_arm_v1), and save_linux_arm_deps.sh for how to update it.
     - name: build_test
-      # Build and test ASP on Linux aarch64 (NOT build_test.sh, which is Mac-only)
-      run: ./.github/workflows/build_test_linux_arm.sh
+      run: ./.github/workflows/build_test.sh
     - name: Upload artifacts
       if: always()
       uses: actions/upload-artifact@v4
