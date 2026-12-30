@@ -55,6 +55,13 @@ bundle_adjust (:numref:`bundle_adjust`):
   * An initial transform with a scale can be applied to CSM Frame cameras, and
     this is exact. Warn that for linescan and RPC cameras it is approximate.
 
+dem_geoid (:numref:`dem_geoid`):
+  * Fixed a half-pixel shift (2.5 arcminutes) in the EGM96 and NAVD88 geoid
+    grids, which gave errors of up to 2 m. These grids were changed in
+    September 2026, so only builds since then and ASP 3.8.0 were affected. The
+    3.8.0 binary tarballs and the geoid conda package were fixed in place on
+    December 29, 2026. EGM2008 and the Mars areoid were not affected.
+
 point2dem (:numref:`point2dem`):
   * Fixed a crash when ``--t_srs`` is an EPSG code and ``--datum`` is set.
   * Fail if the datum is of another planet than the input cloud.
