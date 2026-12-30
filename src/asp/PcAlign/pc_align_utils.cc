@@ -82,7 +82,8 @@ void load_cloud_as_mat(std::string const& file_name,
                        double & median_longitude,
                        bool verbose,
                        Eigen::MatrixXd & data,
-                       bool random_subpixel) {
+                       bool random_subpixel,
+                       Eigen::MatrixXd * dem_normals) {
 
   if (verbose)
     vw::vw_out() << "Reading: " << file_name << std::endl;
@@ -104,7 +105,7 @@ void load_cloud_as_mat(std::string const& file_name,
   std::string file_type = get_cloud_type(file_name);
   if (file_type == "DEM")
     load_dem(file_name, num_points_to_load, lonlat_box,
-             calc_shift, shift, verbose, data, random_subpixel);
+             calc_shift, shift, verbose, data, random_subpixel, dem_normals);
   else if (file_type == "PC")
     load_pc(file_name, num_points_to_load, lonlat_box, calc_shift, shift,
             geo, verbose, data);
@@ -144,15 +145,20 @@ void load_cloud(std::string const& file_name,
                 double & median_longitude,
                 bool verbose,
                 typename PointMatcher<double>::DataPoints & data,
-                bool random_subpixel) {
+                bool random_subpixel,
+                bool dem_normals) {
 
+  // The normals are written in place, as the descriptors of the cloud
+  dem_normals = dem_normals && (get_cloud_type(file_name) == "DEM");
   data.featureLabels = form_labels(DIM);
   load_cloud_as_mat(file_name, num_points_to_load,  lonlat_box,
                     copc_win, copc_read_all,
                     calc_shift, shift,  geo,  csv_conv,  is_lola_rdr_format,
                     median_longitude, verbose,  data.features,
-                    random_subpixel);
-
+                    random_subpixel, dem_normals ? &data.descriptors : NULL);
+  if (dem_normals)
+    data.descriptorLabels.push_back
+      (typename PointMatcher<double>::DataPoints::Label("normals", DIM));
 }
 
 // Calculate the lon-lat bounding box of the points and bias it based

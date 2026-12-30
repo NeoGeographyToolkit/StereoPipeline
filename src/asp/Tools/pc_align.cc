@@ -137,7 +137,9 @@ void handle_arguments(int argc, char *argv[], Options& opt) {
      "similarity-least-squares.")
     ("highest-accuracy",
      po::bool_switch(&opt.highest_accuracy)->default_value(false)->implicit_value(true),
-     "Compute with highest accuracy for point-to-plane (can be much slower).")
+     "Compute with highest accuracy for point-to-plane (can be much slower). Has no "
+     "effect when both clouds are DEMs, as then the normals are found from the "
+     "reference DEM grid.")
     ("csv-format", po::value(&opt.csv_format_str)->default_value(""),
      asp::csv_opt_caption().c_str())
     ("csv-srs", po::value(&opt.csv_srs)->default_value(""),
@@ -1264,11 +1266,16 @@ int main(int argc, char *argv[]) {
     double mean_source_longitude = 0.0;  // may get overwritten
     Stopwatch sw1;
     sw1.start();
+    // With two DEMs, the normals of the reference DEM are found from its grid
+    // while it is loaded. They are used instead of the normals found from the
+    // nearest points. Those are wrong for groups of points along one grid row.
     asp::DP ref_point_cloud;
+    bool random_subpixel = false;
     asp::load_cloud(opt.reference, opt.max_num_reference_points, ref_box,
                     opt.ref_copc_win, opt.ref_copc_read_all,
                     calc_shift, shift, geo, csv_conv, is_lola_rdr_format,
-                    mean_ref_longitude, opt.verbose, ref_point_cloud);
+                    mean_ref_longitude, opt.verbose, ref_point_cloud,
+                    random_subpixel, opt.dem_pair_icp());
     sw1.stop();
     if (opt.verbose)
       vw_out() << "Loading the reference point cloud took "
@@ -1311,17 +1318,13 @@ int main(int argc, char *argv[]) {
     if (opt.verbose)
       vw_out() << "Building the reference cloud tree.\n";
     sw3.start();
-    // With two DEMs, compute a normal at each reference point, as with
-    // --highest-accuracy. The default normals are computed for groups of
-    // points. A group that has points from one grid row only gives a wrong
-    // normal.
-    bool per_point_normals = opt.highest_accuracy || opt.dem_pair_icp();
+    // The normals already in the reference cloud, if any, are used as they are
     if (opt.dem_pair_icp())
       vw_out() << "Both clouds are DEMs. Sampling the source DEM at random "
-               << "positions within its pixels and computing the normals at "
-               << "all reference points.\n";
+               << "positions within its pixels and finding the normals from "
+               << "the reference DEM grid.\n";
     icp.initRefTree(ref_point_cloud, asp::alignment_method_fallback(opt.alignment_method),
-            per_point_normals, false /*opt.verbose*/);
+            opt.highest_accuracy, false /*opt.verbose*/);
     sw3.stop();
     if (opt.verbose)
       vw_out() << "Reference point cloud processing took " << sw3.elapsed_seconds() << " s\n";

@@ -129,19 +129,11 @@ option is not necessary most of the time, but may result in better
 alignment at the expense of using more memory and processing time.
 
 When both clouds are DEMs and the method is ``point-to-plane`` or
-``similarity-point-to-plane``, each point of the source DEM is taken at a
-random position within its pixel, with bilinear interpolation, and the normals
-are computed at all reference points, as with ``--highest-accuracy``. With the
-source points at the pixel centers, all of them have the same position relative
-to the reference grid, and the horizontal translation is pulled toward the
-offset between the two grids. A source point is kept at the pixel center if
-any of the four pixels around its random position is invalid or is outside the
-DEM. The error statistics and the files ``-beg_errors.csv`` and
-``-end_errors.csv`` (:numref:`pc_align_error`) are then for the sampled
-positions. With ``--no-dem-distances``, these errors include the horizontal
-distance from a sampled position to the nearest reference point. This uses as
-much memory as ``--highest-accuracy``. The Nuth and Kaab method
-(:numref:`nuth`) is another way of finding a translation between two DEMs.
+``similarity-point-to-plane``, each source point is taken at a random position
+within its pixel, and each reference point gets its own normal from the
+reference DEM grid. Then the horizontal translation is not pulled toward the
+offset between the two grids. The error statistics (:numref:`pc_align_error`)
+are for the sampled positions.
 
 The default alignment transform is rigid, that is, a combination of rotation and
 translation. It is also possible to solve for a scale change, by setting
@@ -987,9 +979,11 @@ Command-line options for pc_align
 
 --highest-accuracy
     Compute with highest accuracy for point-to-plane (can be much slower).
-    The normals are then computed at all reference points. This is always
-    done when both clouds are DEMs and the method is ``point-to-plane`` or
-    ``similarity-point-to-plane`` (:numref:`pc_icp`).
+    The normals are then computed at all reference points. As of build
+    2026/12 (:numref:`release`), when both clouds are DEMs, each reference
+    point gets its own normal from the reference DEM grid (:numref:`pc_icp`).
+    That gives the accuracy this option used to provide, at the default memory
+    use, so the option then has no effect.
 
 --datum <string>
     Sets the datum for CSV files.

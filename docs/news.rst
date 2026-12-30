@@ -64,10 +64,9 @@ dem_geoid (:numref:`dem_geoid`):
 
 pc_align (:numref:`pc_align`):
   * With two DEMs and point-to-plane ICP, sample the source DEM at a random
-    position within each pixel and compute the normals at all reference
-    points. Before, the horizontal translation was pulled toward the offset
-    between the two grids, by up to several pixels (:numref:`pc_icp`). This
-    uses as much memory as ``--highest-accuracy``.
+    position within each pixel, and find the reference normals from the DEM
+    grid. The horizontal translation is no longer pulled toward the offset
+    between the two grids (:numref:`pc_icp`).
 
 point2dem (:numref:`point2dem`):
   * Fixed a crash when ``--t_srs`` is an EPSG code and ``--datum`` is set.

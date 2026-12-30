@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -54,10 +54,12 @@ void load_csv(std::string const& file_name,
   
 // Load a DEM, perhaps subsampling it along the way. With random_subpixel, each
 // point is at a random position within its pixel, with bilinear interpolation.
+// If normals is not NULL, it gets the normal of the DEM at each point, in ECEF.
 void load_dem(std::string const& file_name,
               std::int64_t num_points_to_load, vw::BBox2 const& lonlat_box,
               bool calc_shift, vw::Vector3 & shift, bool verbose, 
-              Eigen::MatrixXd & data, bool random_subpixel = false);
+              Eigen::MatrixXd & data, bool random_subpixel = false,
+              Eigen::MatrixXd * normals = NULL);
 
 // Load an ASP point cloud, perhaps subsampling it along the way  
 void load_pc(std::string const& file_name,
