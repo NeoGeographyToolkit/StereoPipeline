@@ -28,7 +28,7 @@
 #include <asp/Core/AspProgramOptions.h>
 #include <asp/Core/AspLog.h>
 #include <asp/Sessions/CameraUtils.h>
-#include <asp/Core/Bathymetry.h>
+#include <asp/Algorithms/Bathymetry.h>
 #include <asp/Core/FileUtils.h>
 #include <asp/Core/PointUtils.h>
 

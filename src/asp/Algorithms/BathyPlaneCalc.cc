@@ -15,7 +15,7 @@
 //  limitations under the License.
 // __END_LICENSE__
 
-#include <asp/Core/BathyPlaneCalc.h>
+#include <asp/Algorithms/BathyPlaneCalc.h>
 #include <asp/Core/PointUtils.h>
 
 #include <vw/FileIO/DiskImageUtils.h>

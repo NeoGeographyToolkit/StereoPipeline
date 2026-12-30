@@ -22,7 +22,7 @@
 #include <asp/Camera/RPCStereoModel.h>
 #include <asp/Core/FileUtils.h>
 #include <asp/Core/StereoSettings.h>
-#include <asp/Core/Bathymetry.h>
+#include <asp/Algorithms/Bathymetry.h>
 #include <asp/Core/AspStringUtils.h>
 #include <asp/Core/AspProgramOptions.h>
 #include <asp/Core/AspLog.h>

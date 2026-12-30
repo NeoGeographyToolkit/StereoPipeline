@@ -22,7 +22,7 @@
 #include <asp/Sessions/CameraUtils.h>
 #include <asp/Core/StereoSettings.h>
 #include <asp/Core/MaskUtils.h>
-#include <asp/Core/Bathymetry.h>
+#include <asp/Algorithms/Bathymetry.h>
 #include <asp/Core/Macros.h>
 #include <asp/Core/AspLog.h>
 #include <asp/Algorithms/IpMatchingAlgs.h>

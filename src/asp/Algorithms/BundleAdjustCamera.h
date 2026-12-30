@@ -33,7 +33,7 @@
 #include <asp/Algorithms/BundleAdjustMatchFiles.h>
 
 #include <asp/Core/BundleAdjustUtils.h>
-#include <asp/Core/Bathymetry.h>
+#include <asp/Algorithms/Bathymetry.h>
 
 #include <vw/Cartography/Datum.h>
 #include <vw/FileIO/DiskImageView.h>

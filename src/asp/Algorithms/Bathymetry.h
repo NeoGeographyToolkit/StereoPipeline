@@ -19,8 +19,8 @@
 /// \file Bathymetry.h
 ///
 
-#ifndef __ASP_CORE_BATHYMETRY_H__
-#define __ASP_CORE_BATHYMETRY_H__
+#ifndef __ASP_ALGORITHMS_BATHYMETRY_H__
+#define __ASP_ALGORITHMS_BATHYMETRY_H__
 
 #include <string>
 
@@ -69,4 +69,4 @@ bool hasBathy(vw::BathyData const& bathy_data);
 
 } // end namespace asp
 
-#endif //__ASP_CORE_BATHYMETRY_H__
+#endif //__ASP_ALGORITHMS_BATHYMETRY_H__

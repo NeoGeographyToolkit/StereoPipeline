@@ -55,7 +55,7 @@
 #include <asp/Core/PointUtils.h>
 #include <asp/Core/FileUtils.h>
 #include <asp/Core/Nvm.h>
-#include <asp/Core/Bathymetry.h>
+#include <asp/Algorithms/Bathymetry.h>
 
 #include <vw/BundleAdjustment/ControlNetwork.h>
 #include <vw/Image/ImageChannels.h>

@@ -17,8 +17,8 @@
 
 /// \file BathyPlaneCalc.h
 
-#ifndef __ASP_CORE_BATHYPLANECALC_H__
-#define __ASP_CORE_BATHYPLANECALC_H__
+#ifndef __ASP_ALGORITHMS_BATHYPLANECALC_H__
+#define __ASP_ALGORITHMS_BATHYPLANECALC_H__
 
 #include <vw/Math/Vector.h>
 #include <vw/Math/Matrix.h>
@@ -171,4 +171,4 @@ void calcMultiWaterBodyPlanes(std::string const& mask_file,
 
 } // end namespace asp
 
-#endif // __ASP_CORE_BATHYPLANECALC_H__
+#endif // __ASP_ALGORITHMS_BATHYPLANECALC_H__

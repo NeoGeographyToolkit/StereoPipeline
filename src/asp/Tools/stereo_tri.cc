@@ -32,7 +32,7 @@
 #include <asp/Core/StereoSettings.h>
 #include <asp/Core/PointUtils.h>
 #include <asp/Algorithms/DisparityProcessing.h>
-#include <asp/Core/Bathymetry.h>
+#include <asp/Algorithms/Bathymetry.h>
 #include <asp/Core/Macros.h>
 #include <asp/Core/AspLog.h>
 #include <asp/Algorithms/IpMatchingAlgs.h>

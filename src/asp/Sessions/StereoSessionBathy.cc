@@ -20,7 +20,7 @@
 
 #include <asp/Sessions/StereoSession.h>
 #include <asp/Core/StereoSettings.h>
-#include <asp/Core/Bathymetry.h>
+#include <asp/Algorithms/Bathymetry.h>
 #include <asp/Core/FileUtils.h>
 #include <asp/Core/AlignmentUtils.h>
 

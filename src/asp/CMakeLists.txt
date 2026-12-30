@@ -306,7 +306,7 @@ set(PDAL_LIB_NAMES pdal_plugin_kernel_fauxplugin
                    pdalcpp)
 find_external_library(PDAL ${ASP_DEPS_DIR} "pdal" "${PDAL_LIB_NAMES}" REQUIRED)
 
-set(TBB_LIB_NAMES tbb tbbmalloc)
+set(TBB_LIB_NAMES tbb tbbmalloc tbbmalloc_proxy)
 find_external_library(TBB ${ASP_DEPS_DIR} "" "${TBB_LIB_NAMES}" REQUIRED)
 
 # For convenience, list some libraries that ASP deneds on
