@@ -262,7 +262,8 @@ void MainWidget::handlePixelClick(int mouseRelX, int mouseRelY) {
     std::string val = "none";
     Vector2 q = app_data.world2image_trans(p, it);
 
-    int col = floor(q[0]), row = floor(q[1]);
+    // Pixel centers are at integer coordinates
+    int col = round(q[0]), row = round(q[1]);
 
     if (col >= 0 && row >= 0 && col < app_data.images[it].img().cols() &&
         row < app_data.images[it].img().rows())
@@ -422,11 +423,18 @@ void MainWidget::handleCropWin() {
     if (m_chooseFiles && m_chooseFiles->isHidden(fileName))
       continue;
 
+    // For an image, use the pixels whose centers are in the selection, and
+    // the area they cover. Polygons and csv files have no pixels.
     BBox2 image_box = app_data.world2image_trans(m_stereoCropWin, image_it);
-    vw_out() << std::setprecision(8)
-              << "src win for    " << app_data.images[image_it].name << ": "
-              << round(image_box.min().x()) << ' ' << round(image_box.min().y()) << ' '
-              << round(image_box.width())   << ' ' << round(image_box.height())  << std::endl;
+    if (!app_data.images[image_it].isPolyOrCsv()) {
+      BBox2i P = pixelsInBox(image_box);
+      vw_out() << "src win for    " << app_data.images[image_it].name << ": "
+                << P.min().x() << ' ' << P.min().y() << ' '
+                << P.width()   << ' ' << P.height()  << std::endl;
+      image_box = pixelArea(P);
+      if (image_box.empty())
+        continue;
+    }
 
     if (app_data.images[image_it].has_georef) {
       Vector2 proj_min, proj_max;

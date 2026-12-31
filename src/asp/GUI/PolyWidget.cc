@@ -429,6 +429,8 @@ void MainWidget::plotPoly(bool plotPoints, bool plotEdges,
                           vw::dPoly currPoly) {
 
   using namespace vw;
+
+  if (m_world_box.empty())
     return;
 
   // The box in world coordinates

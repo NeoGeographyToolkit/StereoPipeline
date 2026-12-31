@@ -81,6 +81,15 @@ point2dem (:numref:`point2dem`):
   * Fixed a crash when ``--t_srs`` is an EPSG code and ``--datum`` is set.
   * Fail if the datum is of another planet than the input cloud.
 
+stereo_gui (:numref:`stereo_gui`):
+  * Bugfix: polygons, shapefiles, contours, and profile lines were not
+    drawn in ASP 3.8.0.
+  * Draw each pixel centered at its integer coordinates, so polygons, interest
+    points, and georeferenced vector data line up correctly with the image.
+  * A pixel is part of a selected region or stereo crop window if its center is
+    inside the region. The proj window printed for a selection covers the
+    selected pixels exactly.
+
 Misc:
   * ``image_calc`` correctly reads the first band of a multi-band image.
   * ``image2qtree`` no longer makes black tiles for 8-bit images, and scales
@@ -384,7 +393,7 @@ dem2gcp (:numref:`dem2gcp`):
     and Up (:numref:`dem2gcp`).
 
 dem_mosaic (:numref:`dem_mosaic`):
-  * By default, smooth Euclidean blending weights are used. These 
+  * By default, smooth Euclidean blending weights are used. These
     behave better at irregular boundaries. The previous weights are available
     with ``--grassfire-weights`` (:numref:`dem_mosaic_blending_weights`).
   * Improved ``dem_mosaic`` priority blending in tricky situations with holes
