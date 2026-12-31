@@ -30,6 +30,7 @@
 #include <asp/Sessions/StereoSessionFactory.h>
 #include <asp/Core/GCP.h>
 #include <asp/Core/BundleAdjustUtils.h>
+#include <asp/Core/OmpUtils.h>
 
 #include <vw/Core/Stopwatch.h>
 #include <vw/Camera/CameraModel.h>

@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -26,7 +26,7 @@
 #include <asp/PcAlign/NuthAlignment.h>
 #include <asp/PcAlign/NuthAlignmentParse.h>
 #include <asp/PcAlign/NuthFit.h>
-#include <asp/Core/BundleAdjustUtils.h>
+#include <asp/Core/OmpUtils.h>
 
 #include <vw/Cartography/GeoTransform.h>
 #include <vw/Cartography/GeoReferenceUtils.h>

@@ -20,6 +20,7 @@
 
 #include <asp/Core/BaseCameraUtils.h>
 #include <asp/Core/BundleAdjustUtils.h>
+#include <asp/Core/OmpUtils.h>
 #include <asp/Core/GCP.h>
 #include <asp/Core/ImageUtils.h>
 #include <asp/Core/FileUtils.h>
