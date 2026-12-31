@@ -99,6 +99,11 @@ void setNoDataByWeight(double out_nodata_value,
                        vw::ImageView<double> & tile,
                        vw::ImageView<double> & weight);
 
+// Set the weight to zero where the tile is no-data
+void setZeroWeightAtNoData(double out_nodata_value,
+                           vw::ImageView<double> const& tile,
+                           vw::ImageView<double> & weight);
+
 void clampWeights(double bias, vw::ImageView<double> & weight);
 
 void raiseToPower(double exponent, vw::ImageView<double> & weight);

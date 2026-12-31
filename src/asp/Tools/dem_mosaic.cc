@@ -234,6 +234,12 @@ void priorityBlend(double out_nodata_value,
       asp::raiseToPower(weights_exp, weight_vec[clip_iter]);
   }
 
+  // A no-data pixel covered by no other clip is not a seed, so its weight is
+  // positive. It must not contribute its no-data value.
+  for (size_t clip_iter = 0; clip_iter < weight_vec.size(); clip_iter++)
+    asp::setZeroWeightAtNoData(out_nodata_value, tile_vec[clip_iter],
+                               weight_vec[clip_iter]);
+
   // Now we are ready for blending
   vw::fill(tile, out_nodata_value);
   vw::fill(weights, 0.0);

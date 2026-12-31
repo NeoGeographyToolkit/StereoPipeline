@@ -75,6 +75,8 @@ dem_mosaic (:numref:`dem_mosaic`):
   * Fixed wrong weights with ``--weight-list``, and wrong indices with
     ``--save-index-map`` and ``--save-dem-weight``, when only some of the input
     DEMs are loaded, as with ``--tile-index`` and ``--t_projwin``.
+  * Fixed spurious values with ``--priority-blending-length`` in areas covered
+    by no input DEM, a bug in version 3.8.0.
 
 pc_align (:numref:`pc_align`):
   * With two DEMs and point-to-plane ICP, sample the source DEM at a random

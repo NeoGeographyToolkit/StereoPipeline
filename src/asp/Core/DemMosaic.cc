@@ -517,6 +517,18 @@ void setNoDataByWeight(double out_nodata_value,
   }
 }
 
+// Set the weight to zero where the tile is no-data
+void setZeroWeightAtNoData(double out_nodata_value,
+                           vw::ImageView<double> const& tile,
+                           vw::ImageView<double> & weight) {
+  for (int col = 0; col < weight.cols(); col++) {
+    for (int row = 0; row < weight.rows(); row++) {
+      if (tile(col, row) == out_nodata_value)
+        weight(col, row) = 0.0;
+    }
+  }
+}
+
 void clampWeights(double bias, vw::ImageView<double> & weight) {
   for (int col = 0; col < weight.cols(); col++) {
     for (int row = 0; row < weight.rows(); row++) {
