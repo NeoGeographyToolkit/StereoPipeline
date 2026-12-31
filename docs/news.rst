@@ -84,6 +84,8 @@ pc_align (:numref:`pc_align`):
   * Fixed an abort with ``--alignment-method nuth`` and more than one thread
     when the two DEMs have different CRS strings, such as the 2D and 3D forms
     of one projected CRS.
+  * With ``--alignment-method nuth``, the result no longer depends on the
+    number of threads.
 
 point2dem (:numref:`point2dem`):
   * Fixed a crash when ``--t_srs`` is an EPSG code and ``--datum`` is set.

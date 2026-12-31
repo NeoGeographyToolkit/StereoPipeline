@@ -226,11 +226,17 @@ void calcEcefTransform(vw::ImageView<vw::PixelMask<float>> const& ref,
   int num_threads = omp_get_max_threads();
   std::vector<vw::GeoReference> thread_georef(num_threads, ref_georef);
 
+  // Points of each sampled column, joined in column order after the loop, so
+  // that the result does not depend on the order in which the threads finish.
+  int num_cols = (ref.cols() + col_rate - 1) / col_rate;
+  std::vector<std::vector<vw::Vector3>> col_ref_pts(num_cols), col_src_pts(num_cols);
+
   // Catch an exception in the loop and rethrow it after the loop.
   asp::OmpExceptionCatcher catcher;
   #pragma omp parallel for num_threads(num_threads)
   for (int col = 0; col < ref.cols(); col += col_rate) {
     vw::GeoReference const& georef = thread_georef[omp_get_thread_num()];
+    int col_index = col / col_rate;
     catcher.run([&]() {
       for (int row = 0; row < ref.rows(); row += row_rate) {
 
@@ -253,12 +259,8 @@ void calcEcefTransform(vw::ImageView<vw::PixelMask<float>> const& ref,
         vw::Vector3 src_ecef = georef.datum().geodetic_to_cartesian
           (vw::Vector3(src_lon_lat[0], src_lon_lat[1], ht.child() - dz_total));
 
-        #pragma omp critical
-        {
-          ref_pts.push_back(ref_ecef);
-          src_pts.push_back(src_ecef);
-        }
-
+        col_ref_pts[col_index].push_back(ref_ecef);
+        col_src_pts[col_index].push_back(src_ecef);
       }
     });
     #pragma omp critical
@@ -268,6 +270,12 @@ void calcEcefTransform(vw::ImageView<vw::PixelMask<float>> const& ref,
   }
   tpc.report_finished();
   catcher.rethrowIfError();
+
+  // Merge the per-column results from the threads, in column order
+  for (int c = 0; c < num_cols; c++) {
+    ref_pts.insert(ref_pts.end(), col_ref_pts[c].begin(), col_ref_pts[c].end());
+    src_pts.insert(src_pts.end(), col_src_pts[c].begin(), col_src_pts[c].end());
+  }
   
   // This will not be robust unless we have a lot of samples
   int minSamples = 10;
