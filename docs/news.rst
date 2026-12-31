@@ -76,6 +76,9 @@ pc_align (:numref:`pc_align`):
     position within each pixel, and find the reference normals from the DEM
     grid. The horizontal translation is no longer pulled toward the offset
     between the two grids (:numref:`pc_icp`).
+  * Fixed an abort with ``--alignment-method nuth`` and more than one thread
+    when the two DEMs have different CRS strings, such as the 2D and 3D forms
+    of one projected CRS.
 
 point2dem (:numref:`point2dem`):
   * Fixed a crash when ``--t_srs`` is an EPSG code and ``--datum`` is set.

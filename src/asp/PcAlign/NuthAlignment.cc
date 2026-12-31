@@ -482,11 +482,8 @@ Eigen::MatrixXd nuthAlignment(std::string const& ref_file,
   // start stopwatch
   prepareData(opt, ref, src, ref_nodata, src_nodata, ref_georef, src_georef);
 
-  // The source DEM is warped at each iteration in an OpenMP loop. A
-  // GeoTransform must not be shared among threads. It holds two GeoReference
-  // objects, and the projections of a GeoReference go through GDAL coordinate
-  // transformations, which are not thread-safe. Make one GeoTransform per
-  // thread, once, here. Each copy has its own transformations.
+  // One GeoTransform per thread for the OpenMP loop in shiftWarp, as the GDAL
+  // coordinate transformations it holds are not thread-safe.
   std::vector<vw::GeoTransform> thread_gt(omp_get_max_threads(),
                                           vw::GeoTransform(ref_georef, src_georef));
 
