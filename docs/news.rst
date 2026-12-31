@@ -88,6 +88,9 @@ pc_align (:numref:`pc_align`):
     of one projected CRS.
   * With ``--alignment-method nuth``, the result no longer depends on the
     number of threads.
+  * Loading a DEM is faster and uses all the threads. The gain is largest for
+    a reference DEM in a projected coordinate system when both clouds are DEMs.
+    The loaded points do not depend on the number of threads.
 
 point2dem (:numref:`point2dem`):
   * Fixed a crash when ``--t_srs`` is an EPSG code and ``--datum`` is set.

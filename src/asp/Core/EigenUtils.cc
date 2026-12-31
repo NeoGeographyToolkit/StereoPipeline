@@ -22,8 +22,13 @@
 #include <asp/Core/PointUtils.h>
 #include <asp/Core/EigenUtils.h>
 #include <asp/Core/PointCloudRead.h>
+#include <asp/Core/OmpUtils.h>
 #include <vw/Cartography/PointImageManipulation.h>
+#include <vw/Core/Settings.h>
 #include <vw/FileIO/DiskImageUtils.h>
+#include <vw/Image/Manipulation.h>
+
+#include <omp.h>
 
 using namespace vw;
 
@@ -367,17 +372,47 @@ void load_csv(std::string const& file_name,
   return;
 }
 
-// The normal of a DEM at a pixel, in ECEF. Fit a plane by least squares to the
-// valid heights of the 3x3 window, or of the 5x5 window if fewer than 6 of the
-// 3x3 pixels are valid. If no plane can be fit, the normal is vertical.
-template<typename DemPixelType>
-vw::Vector3 dem_normal(vw::DiskImageView<DemPixelType> const& dem,
-                       vw::GeoReference const& dem_geo, DemPixelType nodata,
-                       std::int64_t i, std::int64_t j) {
+namespace {
 
+// The lon-lat of many pixels, with one call to PROJ for all of them, as a call
+// for each pixel is slow. The pixels are replaced with the lon-lat, and ok says
+// which of them could be found.
+void pixels_to_lonlat(vw::GeoReference const& geo, std::vector<vw::Vector2> & pix,
+                      std::vector<char> & ok) {
+  for (size_t k = 0; k < pix.size(); k++)
+    pix[k] = geo.pixel_to_point(pix[k]);
+  geo.point_to_lonlat(pix, ok);
+}
+
+// A DEM pixel picked for loading, and where to sample it
+struct DemSample {
+  std::int64_t i, j; // the pixel
+  vw::Vector2 pix;   // the position of the sample, in pixels
+  double h;          // the height at that position
+};
+
+} // end anonymous namespace
+
+// The normal of a DEM at pixel (i, j), in ECEF. Fit a plane by least squares to
+// the valid heights of the 3x3 window, or of the 5x5 window if fewer than 6 of
+// the 3x3 pixels are valid. If no plane can be fit, the normal is vertical. The
+// DEM is given as a tile in memory, which starts at pixel tile_origin and has
+// all the DEM pixels within 2 pixels of (i, j). The inputs l0, li and lj are
+// the lon-lat of the centers of pixels (i, j), (i + 1, j) and (i, j + 1), and
+// p0 is the ECEF position of the first of them.
+template<typename DemPixelType>
+vw::Vector3 dem_normal(vw::ImageView<DemPixelType> const& tile,
+                       vw::Vector2i const& tile_origin,
+                       vw::Datum const& d, DemPixelType nodata,
+                       std::int64_t i, std::int64_t j,
+                       vw::Vector2 const& l0, vw::Vector2 const& li,
+                       vw::Vector2 const& lj, vw::Vector3 const& p0) {
+
+  std::int64_t ti = i - tile_origin[0];
+  std::int64_t tj = j - tile_origin[1];
   double gx = 0.0;
   double gy = 0.0;
-  double hc = dem(i, j);
+  double hc = tile(ti, tj);
   for (int rad = 1; rad <= 2; rad++) {
     // Sums for h - hc = a + gx * di + gy * dj, with di, dj the offsets in pixels
     double n = 0;
@@ -391,11 +426,11 @@ vw::Vector3 dem_normal(vw::DiskImageView<DemPixelType> const& dem,
     double sjh = 0;
     for (int di = -rad; di <= rad; di++) {
       for (int dj = -rad; dj <= rad; dj++) {
-        std::int64_t c = i + di;
-        std::int64_t r = j + dj;
-        if (c < 0 || r < 0 || c >= dem.cols() || r >= dem.rows())
+        std::int64_t c = ti + di;
+        std::int64_t r = tj + dj;
+        if (c < 0 || r < 0 || c >= tile.cols() || r >= tile.rows())
           continue;
-        DemPixelType v = dem(c, r);
+        DemPixelType v = tile(c, r);
         if (v == nodata || std::isnan(v) || std::isinf(v))
           continue;
         double h = double(v) - hc;
@@ -423,11 +458,6 @@ vw::Vector3 dem_normal(vw::DiskImageView<DemPixelType> const& dem,
   }
 
   // The steps along the columns and rows, in ECEF
-  vw::Datum const& d = dem_geo.datum();
-  vw::Vector2 l0 = dem_geo.pixel_to_lonlat(vw::Vector2(i, j));
-  vw::Vector2 li = dem_geo.pixel_to_lonlat(vw::Vector2(i + 1, j));
-  vw::Vector2 lj = dem_geo.pixel_to_lonlat(vw::Vector2(i, j + 1));
-  vw::Vector3 p0 = d.geodetic_to_cartesian(vw::Vector3(l0[0], l0[1], hc));
   vw::Vector3 up = d.geodetic_to_cartesian(vw::Vector3(l0[0], l0[1], hc + 1.0)) - p0;
   vw::Vector3 ei = d.geodetic_to_cartesian(vw::Vector3(li[0], li[1], hc)) - p0;
   vw::Vector3 ej = d.geodetic_to_cartesian(vw::Vector3(lj[0], lj[1], hc)) - p0;
@@ -453,24 +483,26 @@ vw::Vector3 dem_normal(vw::DiskImageView<DemPixelType> const& dem,
 // Sample a DEM at a random position within pixel (i, j), with bilinear
 // interpolation, so the samples do not all have the same position relative to
 // the grid. Keep the pixel center if any of the four pixels around the random
-// position is invalid or outside the DEM.
+// position is invalid or outside the DEM. The DEM is given as a tile in memory,
+// which starts at pixel tile_origin and has all the DEM pixels next to (i, j).
 template<typename DemPixelType>
-void dem_random_subpixel(vw::DiskImageView<DemPixelType> const& dem,
+void dem_random_subpixel(vw::ImageView<DemPixelType> const& tile,
+                         vw::Vector2i const& tile_origin,
                          DemPixelType nodata, std::int64_t i, std::int64_t j,
                          // Outputs
                          DemPixelType & h, vw::Vector2 & pix) {
 
   double dx = (double)std::rand()/(double)RAND_MAX - 0.5;
   double dy = (double)std::rand()/(double)RAND_MAX - 0.5;
-  std::int64_t i0 = (dx < 0) ? i - 1 : i;
-  std::int64_t j0 = (dy < 0) ? j - 1 : j;
-  double wx = (i + dx) - i0;
-  double wy = (j + dy) - j0;
-  if (i0 < 0 || j0 < 0 || i0 + 1 >= dem.cols() || j0 + 1 >= dem.rows())
+  std::int64_t i0 = ((dx < 0) ? i - 1 : i) - tile_origin[0];
+  std::int64_t j0 = ((dy < 0) ? j - 1 : j) - tile_origin[1];
+  double wx = (i + dx) - (i0 + tile_origin[0]);
+  double wy = (j + dy) - (j0 + tile_origin[1]);
+  if (i0 < 0 || j0 < 0 || i0 + 1 >= tile.cols() || j0 + 1 >= tile.rows())
     return;
 
-  DemPixelType v[4] = {dem(i0, j0), dem(i0 + 1, j0),
-                       dem(i0, j0 + 1), dem(i0 + 1, j0 + 1)};
+  DemPixelType v[4] = {tile(i0, j0), tile(i0 + 1, j0),
+                       tile(i0, j0 + 1), tile(i0 + 1, j0 + 1)};
   for (int k = 0; k < 4; k++) {
     if (v[k] == nodata || std::isnan(v[k]) || std::isinf(v[k]))
       return;
@@ -536,58 +568,189 @@ void load_dem_pixel_type(std::string const& file_name,
   std::int64_t points_count = 0;
 
   vw::TerminalProgressCallback tpc("asp", "\t--> ");
-  double inc_amount = 1.0 / double(pix_box.width());
   if (verbose)
     tpc.report_progress(0);
 
-  for (std::int64_t i = pix_box.min().x(); i < pix_box.max().x(); i++) {
+  // A GeoReference must not be shared among threads, as its GDAL coordinate
+  // transformations are not thread-safe. Each thread gets its own copy, made
+  // when the threads are first used.
+  int num_threads = std::max(1, int(vw::vw_settings().default_num_threads()));
+  std::vector<vw::GeoReference> thread_geo;
 
-    for (std::int64_t j = pix_box.min().y(); j < pix_box.max().y(); j++) {
-      if (points_count >= num_points_to_load)
-        break;
+  // The DEM is read in strips of columns, each held in memory with a border of
+  // 2 pixels, for the normals. The pixels to load are picked one at a time, in
+  // the order of the columns, so that the random numbers and the order of the
+  // points do not depend on the number of threads. The points and normals of
+  // the picked pixels are then found with all the threads, a batch at a time.
+  int border = 2;
+  std::int64_t max_strip_pixels = 4 * 1024 * 1024;
+  std::int64_t max_batch_size = 64 * 1024;
+  std::int64_t strip_cols
+    = std::max(std::int64_t(1), max_strip_pixels / std::max(1, pix_box.height()));
+  vw::ImageView<DemPixelType> tile;
+  vw::Vector2i tile_origin;
+  std::vector<DemSample> samples;
+  std::vector<char> is_good;
 
-      double r = (double)std::rand()/(double)RAND_MAX;
-      if (r > load_ratio)
+  // Find the points and normals of the picked pixels. Each is put in the column
+  // it would have if all the earlier samples are good. Then the good ones are
+  // moved to their final columns, in the same order.
+  auto find_points = [&]() {
+    std::int64_t num_samples = samples.size();
+    if (num_samples == 0)
+      return;
+    std::int64_t first_col = points_count;
+    is_good.assign(num_samples, 0);
+    bool use_threads = (num_threads > 1 && num_samples >= 1000);
+    if (use_threads && thread_geo.empty())
+      thread_geo.assign(num_threads, dem_geo);
+    asp::OmpExceptionCatcher catcher;
+    #pragma omp parallel num_threads(num_threads) if (use_threads)
+    {
+      catcher.run([&]() {
+        // The samples of this thread
+        std::int64_t t = omp_get_thread_num();
+        std::int64_t beg = num_samples * t / omp_get_num_threads();
+        std::int64_t num = num_samples * (t + 1) / omp_get_num_threads() - beg;
+        vw::GeoReference const& geo = use_threads ? thread_geo[t] : dem_geo;
+        vw::Datum const& datum = geo.datum();
+
+        // The lon-lat of the samples. For the normals, also of the centers of
+        // the pixels and of the next pixels along the columns and the rows.
+        std::vector<vw::Vector2> lonlat(num), l0, li, lj;
+        std::vector<char> ok, ok0, oki, okj;
+        for (std::int64_t k = 0; k < num; k++)
+          lonlat[k] = samples[beg + k].pix;
+        pixels_to_lonlat(geo, lonlat, ok);
+        if (normals != NULL) {
+          li.resize(num);
+          lj.resize(num);
+          for (std::int64_t k = 0; k < num; k++) {
+            DemSample const& s = samples[beg + k];
+            li[k] = vw::Vector2(s.i + 1, s.j);
+            lj[k] = vw::Vector2(s.i, s.j + 1);
+          }
+          pixels_to_lonlat(geo, li, oki);
+          pixels_to_lonlat(geo, lj, okj);
+          if (random_subpixel) {
+            l0.resize(num);
+            for (std::int64_t k = 0; k < num; k++)
+              l0[k] = vw::Vector2(samples[beg + k].i, samples[beg + k].j);
+            pixels_to_lonlat(geo, l0, ok0);
+          }
+        }
+
+        for (std::int64_t k = 0; k < num; k++) {
+          DemSample const& s = samples[beg + k];
+          if (!ok[k])
+            vw_throw(vw::ArgumentErr() << "Failed to project point.\n");
+
+          // Skip points outside the given box
+          if (!lonlat_box.empty() && !lonlat_box.contains(lonlat[k]))
+            continue;
+
+          vw::Vector3 llh(lonlat[k].x(), lonlat[k].y(), s.h);
+          vw::Vector3 xyz = datum.geodetic_to_cartesian(llh);
+          if (xyz == vw::Vector3() || !(xyz == xyz))
+            continue; // invalid and NaN check
+
+          std::int64_t col = first_col + beg + k;
+          for (std::int64_t row = 0; row < DIM; row++)
+            data(row, col) = xyz[row];
+          if (normals != NULL) {
+            if (!oki[k] || !okj[k] || (random_subpixel && !ok0[k]))
+              vw_throw(vw::ArgumentErr() << "Failed to project point.\n");
+            // The lon-lat and ECEF position of the pixel center
+            vw::Vector2 c = lonlat[k];
+            vw::Vector3 p0 = xyz;
+            if (random_subpixel) {
+              c = l0[k];
+              double hc = tile(s.i - tile_origin[0], s.j - tile_origin[1]);
+              p0 = datum.geodetic_to_cartesian(vw::Vector3(c[0], c[1], hc));
+            }
+            vw::Vector3 nrm = dem_normal(tile, tile_origin, datum, nodata, s.i, s.j,
+                                         c, li[k], lj[k], p0);
+            for (std::int64_t row = 0; row < DIM; row++)
+              (*normals)(row, col) = nrm[row];
+          }
+          is_good[beg + k] = 1;
+        }
+      });
+    }
+    catcher.rethrowIfError();
+
+    // Move the good points to their final columns
+    for (std::int64_t k = 0; k < num_samples; k++) {
+      if (!is_good[k])
         continue;
-
-      DemPixelType h = dem(i, j);
-      if (h == nodata || std::isnan(h) || std::isinf(h))
-        continue;
-      
-      vw::Vector2 pix(i, j);
-      if (random_subpixel)
-        dem_random_subpixel(dem, nodata, i, j, h, pix);
-      vw::Vector2 lonlat = dem_geo.pixel_to_lonlat(pix);
-
-      // Skip points outside the given box
-      if (!lonlat_box.empty() && !lonlat_box.contains(lonlat))
-        continue;
-
-      vw::Vector3 llh(lonlat.x(), lonlat.y(), h);
-      vw::Vector3 xyz = dem_geo.datum().geodetic_to_cartesian(llh);
-      if (xyz == vw::Vector3() || !(xyz == xyz))
-        continue; // invalid and NaN check
-
-      if (calc_shift && !shift_was_calc){
-        shift = xyz;
+      std::int64_t col = first_col + k;
+      if (calc_shift && !shift_was_calc) {
+        for (std::int64_t row = 0; row < DIM; row++)
+          shift[row] = data(row, col);
         shift_was_calc = true;
       }
-
       for (std::int64_t row = 0; row < DIM; row++)
-        data(row, points_count) = xyz[row] - shift[row];
+        data(row, points_count) = data(row, col) - shift[row];
       data(DIM, points_count) = 1; // Extend to be a homogenous coordinate
-      if (normals != NULL) {
-        vw::Vector3 nrm = dem_normal(dem, dem_geo, nodata, i, j);
-        for (std::int64_t row = 0; row < DIM; row++)
-          (*normals)(row, points_count) = nrm[row];
-      }
-
+      if (normals != NULL && col != points_count)
+        normals->col(points_count) = normals->col(col);
       points_count++;
-    } // end y loop
+    }
+    samples.clear();
+  };
+
+  bool done = false;
+  for (std::int64_t beg = pix_box.min().x(); beg < pix_box.max().x(); beg += strip_cols) {
+    if (done)
+      break;
+
+    std::int64_t end = std::min(beg + strip_cols, std::int64_t(pix_box.max().x()));
+    vw::BBox2i tile_box(beg, pix_box.min().y(), end - beg, pix_box.height());
+    tile_box.expand(border);
+    tile_box.crop(bounding_box(dem));
+    tile = vw::crop(dem, tile_box);
+    tile_origin = tile_box.min();
+
+    for (std::int64_t i = beg; i < end; i++) {
+      if (done)
+        break;
+      for (std::int64_t j = pix_box.min().y(); j < pix_box.max().y(); j++) {
+
+        // Stop when there are enough points. Some of the picked pixels may not
+        // give a point, so find the points before deciding.
+        if (points_count + std::int64_t(samples.size()) >= num_points_to_load) {
+          find_points();
+          if (points_count >= num_points_to_load) {
+            done = true;
+            break;
+          }
+        }
+
+        double r = (double)std::rand()/(double)RAND_MAX;
+        if (r > load_ratio)
+          continue;
+
+        DemPixelType h = tile(i - tile_origin[0], j - tile_origin[1]);
+        if (h == nodata || std::isnan(h) || std::isinf(h))
+          continue;
+
+        DemSample s;
+        s.i = i;
+        s.j = j;
+        s.pix = vw::Vector2(i, j);
+        if (random_subpixel)
+          dem_random_subpixel(tile, tile_origin, nodata, i, j, h, s.pix);
+        s.h = h;
+        samples.push_back(s);
+        if (std::int64_t(samples.size()) >= max_batch_size)
+          find_points();
+      } // end y loop
+    } // end x loop
+    find_points();
 
     if (verbose)
-      tpc.report_incremental_progress(inc_amount);
-  } // end x loop
+      tpc.report_incremental_progress(double(end - beg) / double(pix_box.width()));
+  } // end loop over strips
   if (verbose)
     tpc.report_finished();
 
