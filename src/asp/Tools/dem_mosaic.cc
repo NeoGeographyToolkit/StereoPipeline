@@ -1010,7 +1010,7 @@ void loadDemsForTiles(asp::DemMosaicOptions const& opt,
                       std::vector<vw::BBox2> const& demProjBboxes,
                       std::vector<vw::BBox2i> const& demPixelBboxes,
                       std::vector<vw::BBox2i> const& tilePixelBboxes,
-                      int startTile, int endTile,
+                      int startTile, int endTile, int bias,
                       vw::GeoReference const& mosaicGeoref,
                       vw::BBox2i const& outputDemBox,
                       // Outputs
@@ -1033,8 +1033,11 @@ void loadDemsForTiles(asp::DemMosaicOptions const& opt,
       if (!opt.tile_list.empty() && opt.tile_list.find(tile_id) == opt.tile_list.end())
         continue;
 
-      // Get tile bbox in pixels, then convert it to projected coords.
+      // Get tile bbox in pixels, then convert it to projected coords. Grow it by
+      // the read-ahead, as DemMosaicView does with priority blending, so a DEM
+      // near the tile is loaded whether the tile is made alone or not.
       vw::BBox2i tile_pixel_box = tilePixelBboxes[tile_id - startTile];
+      tile_pixel_box.expand(bias + vw::BilinearInterpolation::pixel_buffer + 1);
       vw::BBox2  tile_proj_box  = mosaicGeoref.pixel_to_point_bbox(tile_pixel_box);
 
       if (tile_proj_box.intersects(dem_bbox)) {
@@ -1511,7 +1514,7 @@ int main(int argc, char *argv[]) {
     vw::BBox2i output_dem_box = vw::BBox2i(0, 0, cols, rows); // output DEM box
     vw::vw_out() << "Reading the input DEMs.\n";
     asp::loadDemsForTiles(opt, dem_proj_bboxes, dem_pixel_bboxes, tile_pixel_bboxes,
-                          start_tile, end_tile, mosaic_georef, output_dem_box,
+                          start_tile, end_tile, bias, mosaic_georef, output_dem_box,
                           // Outputs
                           imgMgr, loaded_dem_indices, nodata_values, georefs,
                           loaded_dem_pixel_bboxes);
