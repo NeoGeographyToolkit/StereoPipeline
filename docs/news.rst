@@ -81,13 +81,17 @@ dem_mosaic (:numref:`dem_mosaic`):
 pc_align (:numref:`pc_align`):
   * With two DEMs and point-to-plane ICP, sample the source DEM at a random
     position within each pixel, and find the reference normals from the DEM
-    grid. The horizontal translation is no longer pulled toward the offset
-    between the two grids (:numref:`pc_icp`).
+    grid. A source pixel that has no such position with valid pixels around it
+    is skipped. The horizontal translation is no longer pulled toward the
+    offset between the two grids (:numref:`pc_icp`).
   * Fixed an abort with ``--alignment-method nuth`` and more than one thread
     when the two DEMs have different CRS strings, such as the 2D and 3D forms
     of one projected CRS.
   * With ``--alignment-method nuth``, the result no longer depends on the
     number of threads.
+  * Loading a DEM is faster and uses all the threads. The gain is largest for
+    a reference DEM in a projected coordinate system when both clouds are DEMs.
+    The loaded points do not depend on the number of threads.
 
 point2dem (:numref:`point2dem`):
   * Fixed a crash when ``--t_srs`` is an EPSG code and ``--datum`` is set.

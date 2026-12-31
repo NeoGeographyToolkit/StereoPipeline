@@ -133,7 +133,10 @@ When both clouds are DEMs and the method is ``point-to-plane`` or
 within its pixel, and each reference point gets its own normal from the
 reference DEM grid. Then the horizontal translation is not pulled toward the
 offset between the two grids. The error statistics (:numref:`pc_align_error`)
-are for the sampled positions.
+are for the sampled positions. The height at a position is interpolated from
+the four pixels around it. If one of them is invalid or outside the DEM, a
+mirror image of the position in another quarter of the pixel is used, and a
+source pixel with no such position is skipped.
 
 The default alignment transform is rigid, that is, a combination of rotation and
 translation. It is also possible to solve for a scale change, by setting
