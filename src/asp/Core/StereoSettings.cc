@@ -558,6 +558,11 @@ TriangulationDescription::TriangulationDescription():
       "Skip the computation of the point cloud center. This option is invoked from parallel_stereo.")
     ("compute-error-vector", po::bool_switch(&global.compute_error_vector)->default_value(false)->implicit_value(true),
       "Compute the triangulation error vector, not just its length.")
+    ("rigorous-rpc-intersect",
+      po::bool_switch(&global.rigorous_rpc_intersect)->default_value(false)->implicit_value(true),
+      "For RPC cameras, triangulate using the RPC-specific stereo model, which traces "
+      "the RPC model rather than intersecting straight rays. By default, the generic "
+      "stereo model is used.")
     ("enable-atmospheric-refraction-correction",
       po::bool_switch(&global.enable_atmospheric_refraction_correction)->default_value(false)->implicit_value(true),
       "Enable atmospheric refraction correction for Pleiades linescan cameras. By default, "

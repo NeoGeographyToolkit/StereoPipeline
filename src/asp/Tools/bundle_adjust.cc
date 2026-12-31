@@ -17,20 +17,22 @@
 
 /// \file bundle_adjust.cc
 
+#include <asp/Algorithms/BundleAdjustOptions.h>
+#include <asp/Algorithms/BundleAdjustGcp.h>
+#include <asp/Algorithms/BundleAdjustResiduals.h>
+#include <asp/Algorithms/BundleAdjustOutliers.h>
+#include <asp/Algorithms/InterestPointMatching.h>
+#include <asp/Algorithms/IpMatchingAlgs.h>
+#include <asp/Algorithms/BundleAdjustCostFuns.h>
+#include <asp/Algorithms/BundleAdjustOrbital.h>
+#include <asp/Algorithms/BundleAdjustEigen.h>
 #include <asp/Sessions/BundleAdjustParse.h>
 #include <asp/Sessions/StereoSession.h>
 #include <asp/Sessions/CameraUtils.h>
 #include <asp/Sessions/BundleAdjustSession.h>
-#include <asp/Camera/BundleAdjustOptions.h>
-#include <asp/Camera/BundleAdjustGcp.h>
-#include <asp/Camera/BundleAdjustResiduals.h>
-#include <asp/Camera/BundleAdjustOutliers.h>
 #include <asp/asp_config.h>
 #include <asp/IsisIO/BundleAdjustIsis.h>
-#include <asp/Camera/BundleAdjustEigen.h>
 #include <asp/Camera/BaseCostFuns.h>
-#include <asp/Camera/BundleAdjustCostFuns.h>
-#include <asp/Camera/BundleAdjustOrbital.h>
 #include <asp/Camera/LinescanUtils.h>
 #include <asp/Camera/CsmModel.h>
 #include <asp/Core/StereoSettings.h>
@@ -38,13 +40,11 @@
 #include <asp/Core/PointUtils.h>
 #include <asp/Core/Macros.h>
 #include <asp/Core/StereoSettings.h>
-#include <asp/Core/IpMatchingAlgs.h>
 #include <asp/Core/ImageUtils.h>
 #include <asp/Core/ImageNormalization.h>
 #include <asp/Core/OutlierProcessing.h>
 #include <asp/Core/BundleAdjustUtils.h>
 #include <asp/Core/GCP.h>
-#include <asp/Core/InterestPointMatching.h>
 #include <asp/Core/FileUtils.h>
 
 #include <vw/Camera/CameraUtilities.h>

@@ -73,7 +73,7 @@ target_link_libraries(geodiff AspCore)
 install(TARGETS geodiff DESTINATION bin)
 
 add_executable(lronacjitreg lronacjitreg.cc)
-target_link_libraries(lronacjitreg AspCore)
+target_link_libraries(lronacjitreg AspCore AspAlgorithms)
 install(TARGETS lronacjitreg DESTINATION bin)
 
 add_executable(mapproject_single mapproject_single.cc)
@@ -115,6 +115,10 @@ install(TARGETS point2mesh DESTINATION bin)
 add_executable(add_spot_rpc add_spot_rpc.cc)
 target_link_libraries(add_spot_rpc AspCamera AspSessions)
 install(TARGETS add_spot_rpc DESTINATION bin)
+
+add_executable(sicd_rpc_locus sicd_rpc_locus.cc)
+target_link_libraries(sicd_rpc_locus AspCamera AspCore)
+install(TARGETS sicd_rpc_locus DESTINATION bin)
 
 add_executable(cam2rpc cam2rpc.cc)
 target_link_libraries(cam2rpc AspSessions)
@@ -173,7 +177,7 @@ target_link_libraries(dem_mosaic AspCore)
 install(TARGETS dem_mosaic DESTINATION bin)
 
 add_executable(image_mosaic image_mosaic.cc) 
-target_link_libraries(image_mosaic AspCore)
+target_link_libraries(image_mosaic AspCore AspAlgorithms)
 install(TARGETS image_mosaic DESTINATION bin)
 
 add_executable(image_align image_align.cc) 
@@ -181,7 +185,7 @@ target_link_libraries(image_align AspCore AspSessions)
 install(TARGETS image_align DESTINATION bin)
 
 add_executable(tif_mosaic tif_mosaic.cc) 
-target_link_libraries(tif_mosaic AspCore)
+target_link_libraries(tif_mosaic AspCore AspAlgorithms)
 install(TARGETS tif_mosaic DESTINATION libexec)
 
 add_executable(wv_correct wv_correct.cc) 
@@ -267,7 +271,7 @@ if (NOT CORE_ASP_ONLY AND NOT ASP_STEREO_ONLY)
   
   add_executable(pc_align pc_align.cc)
   target_link_libraries(pc_align
-    AspPcAlign)
+    AspPcAlign AspAlgorithms)
   install(TARGETS pc_align DESTINATION bin)
 
   add_executable(n_align n_align.cc)

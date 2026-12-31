@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2006-2024, United States Government as represented by the
+//  Copyright (c) 2006-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -18,7 +18,7 @@
 #include <asp/GUI/MatchPointMgr.h>
 #include <asp/GUI/MainWidget.h>
 #include <asp/Core/StereoSettings.h>
-#include <asp/Core/IpMatchingAlgs.h>
+#include <asp/Algorithms/IpMatchingAlgs.h>
 
 #include <vw/Math/Vector.h>
 #include <vw/InterestPoint/MatcherIO.h>

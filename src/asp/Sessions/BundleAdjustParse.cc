@@ -21,14 +21,14 @@
 // must be in this directory.
 
 #include <asp/Sessions/BundleAdjustParse.h>
-#include <asp/Camera/BundleAdjustGcp.h>
-#include <asp/Camera/BundleAdjustIntrinsics.h>
+#include <asp/Algorithms/BundleAdjustGcp.h>
+#include <asp/Algorithms/BundleAdjustIntrinsics.h>
 #include <asp/Core/StereoSettings.h>
 #include <asp/Sessions/StereoSessionFactory.h>
 #include <asp/Core/AspProgramOptions.h>
 #include <asp/Core/AspLog.h>
 #include <asp/Sessions/CameraUtils.h>
-#include <asp/Core/Bathymetry.h>
+#include <asp/Algorithms/Bathymetry.h>
 #include <asp/Core/FileUtils.h>
 #include <asp/Core/PointUtils.h>
 

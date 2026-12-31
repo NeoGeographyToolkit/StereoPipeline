@@ -19,15 +19,16 @@
 
 #include <asp/Sessions/StereoSessionFactory.h>
 #include <asp/Camera/CameraErrorPropagation.h>
+#include <asp/Camera/RPCStereoModel.h>
 #include <asp/Core/FileUtils.h>
 #include <asp/Core/StereoSettings.h>
-#include <asp/Core/Bathymetry.h>
+#include <asp/Algorithms/Bathymetry.h>
 #include <asp/Core/AspStringUtils.h>
 #include <asp/Core/AspProgramOptions.h>
 #include <asp/Core/AspLog.h>
 #include <asp/Core/StereoSettingsParse.h>
-#include <asp/Core/IpMatchingAlgs.h>
-#include <asp/Core/StereoTiling.h>
+#include <asp/Algorithms/IpMatchingAlgs.h>
+#include <asp/Algorithms/StereoTiling.h>
 #include <asp/Core/ImageUtils.h>
 #include <asp/Tools/stereo.h>
 
@@ -1377,9 +1378,15 @@ void validateStereoOptions(ASPGlobalOptions const& opt) {
                  << norm_2(cam1_ctr - cam2_ctr) << " meters.\n";
 
       // Can cameras triangulate to point at something in front of them?
-      vw::StereoModel model(camera_model1.get(), camera_model2.get());
+
+      std::shared_ptr<vw::StereoModel> model_ptr;
+      if (stereo_settings().rigorous_rpc_intersect)
+        model_ptr.reset(new asp::RPCStereoModel(camera_model1.get(), camera_model2.get()));
+      else
+        model_ptr.reset(new vw::StereoModel(camera_model1.get(), camera_model2.get()));
+
       double error;
-      Vector3 point = model(Vector2(), Vector2(), error);
+      Vector3 point = (*model_ptr)(Vector2(), Vector2(), error);
       if (point != Vector3() && // triangulation succeeded
           ((dot_prod(cam1_vec, point - cam1_ctr) < 0) ||
            (dot_prod(cam2_vec, point - cam2_ctr) < 0))) {

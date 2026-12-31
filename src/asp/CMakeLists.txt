@@ -403,6 +403,11 @@ if (USE_ISIS)
   set(ASP_CAMERA_LIB_DEPENDENCIES ${ASP_CAMERA_LIB_DEPENDENCIES} AspIsisIO)
 endif()
 
+# ASP Algorithms
+get_all_source_files("Algorithms"       ASP_ALGORITHMS_SRC_FILES)
+get_all_source_files("Algorithms/tests" ASP_ALGORITHMS_TEST_FILES)
+set(ASP_ALGORITHMS_LIB_DEPENDENCIES AspCore AspCamera ${SOLVER_LIBRARIES})
+
 # ASP SfS
 get_all_source_files("SfS"       ASP_SfS_SRC_FILES)
 get_all_source_files("SfS/tests" ASP_SfS_TEST_FILES)
@@ -411,7 +416,7 @@ set(ASP_SfS_LIB_DEPENDENCIES AspCore AspCamera ${SOLVER_LIBRARIES})
 # ASP GUI
 get_all_source_files( "GUI"       ASP_GUI_SRC_FILES)
 get_all_source_files( "GUI/tests" ASP_GUI_TEST_FILES)
-set(ASP_GUI_LIB_DEPENDENCIES AspCore AspCamera Qt6::Core Qt6::Gui Qt6::Widgets
+set(ASP_GUI_LIB_DEPENDENCIES AspCore AspCamera AspAlgorithms Qt6::Core Qt6::Gui Qt6::Widgets
     ${QWT_LIBRARIES})
 
 # ASP SfmView
@@ -436,7 +441,7 @@ endif()
 # ASP Sessions
 get_all_source_files( "Sessions"       ASP_SESSIONS_SRC_FILES)
 get_all_source_files( "Sessions/tests" ASP_SESSIONS_TEST_FILES)
-set(ASP_SESSIONS_LIB_DEPENDENCIES AspCore AspCamera)
+set(ASP_SESSIONS_LIB_DEPENDENCIES AspCore AspCamera AspAlgorithms)
 
 # Add all of the library subdirectories
 
@@ -452,6 +457,7 @@ endif()
 
 add_subdirectory(Rig)
 add_subdirectory(Camera)
+add_subdirectory(Algorithms)
 
 add_subdirectory(Sessions)
 add_subdirectory(Gotcha)

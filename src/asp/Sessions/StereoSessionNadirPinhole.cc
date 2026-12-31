@@ -26,7 +26,7 @@
 #include <vw/Cartography/Datum.h>
 
 #include <asp/Core/StereoSettings.h>
-#include <asp/Core/AffineEpipolar.h>
+#include <asp/Algorithms/AffineEpipolar.h>
 #include <asp/Sessions/StereoSessionGdal.h>
 #include <asp/Sessions/StereoSessionASTER.h>
 #include <asp/Sessions/StereoSessionNadirPinhole.h>

@@ -528,8 +528,6 @@ struct RpcFunJac {
 // Intersect the ray from the given pixel with surface at this
 // height above the datum.  Use Newton's method. The obtained
 // intersection point must project back into the pixel.
-// TODO(oalexan1): Replace the solver here with the logic in
-// vw/Math/NewtonRaphson.h.
 Vector2 RPCModel::image_to_ground(Vector2 const& pixel, double height,
                                   Vector2 lonlat_guess) const {
 

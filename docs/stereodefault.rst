@@ -943,6 +943,11 @@ compute-error-vector
     contain the three components of the triangulation error vector in
     the North-East-Down coordinate system.
 
+rigorous-rpc-intersect
+    For RPC cameras, triangulate using the RPC-specific stereo model, which
+    traces the RPC model rather than intersecting straight rays. By default,
+    the generic stereo model is used. Only implemented for two images.
+
 enable-atmospheric-refraction-correction
     Enable atmospheric refraction correction for Pleiades linescan cameras. By default, 
     such a correction is enabled only for WorldView linescan cameras.

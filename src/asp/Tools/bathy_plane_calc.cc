@@ -23,7 +23,7 @@
 #include <asp/Core/AspLog.h>
 #include <asp/Core/StereoSettings.h>
 #include <asp/Sessions/StereoSessionFactory.h>
-#include <asp/Core/BathyPlaneCalc.h>
+#include <asp/Algorithms/BathyPlaneCalc.h>
 
 #include <vw/FileIO/DiskImageUtils.h>
 #include <vw/Cartography/BathyData.h>

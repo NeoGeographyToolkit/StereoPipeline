@@ -21,6 +21,7 @@
 
 #include <vw/Camera/CameraModel.h>
 #include <vw/Stereo/StereoModel.h>
+#include <vw/Cartography/Datum.h>
 #include <test/Helpers.h>
 #include <asp/Camera/XMLBase.h>
 #include <asp/Camera/RPC_XML.h>
@@ -84,7 +85,7 @@ TEST(RPCXML, ReadRPC) {
   xercesc::XMLPlatformUtils::Terminate();
 }
 
-TEST(StereoSessionRPC, InstantiateTest) {
+TEST(RPCModel, InstantiateTest) {
   xercesc::XMLPlatformUtils::Initialize();
 
   // Create an RPC Model
@@ -128,7 +129,7 @@ TEST(StereoSessionRPC, InstantiateTest) {
   xercesc::XMLPlatformUtils::Terminate();
 }
 
-TEST(StereoSessionRPC, CheckStereo) {
+TEST(RPCModel, CheckStereo) {
 
   xercesc::XMLPlatformUtils::Initialize();
 
@@ -143,15 +144,15 @@ TEST(StereoSessionRPC, CheckStereo) {
   double error;
   RPC_stereo(Vector2(), Vector2(), error);
 
+  // These pixel values don't have a proper intersection
   //EXPECT_NEAR( error, 54682.96251543280232, 1e-3 );
   // Ballpark tolerance.
   EXPECT_NEAR(error, 54705.95473285091, 100.0);
-
   xercesc::XMLPlatformUtils::Terminate();
 }
 
 /// Make sure that the AdjustedCameraModel class handles cropping with RPC models
-TEST(StereoSessionRPC, CheckRpcCrop) {
+TEST(RPCModel, CheckRpcCrop) {
 
   xercesc::XMLPlatformUtils::Initialize();
 

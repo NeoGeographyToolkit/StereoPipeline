@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -22,7 +22,13 @@
 #ifndef __STEREO_SESSION_RPC_H__
 #define __STEREO_SESSION_RPC_H__
 
+#include <asp/Camera/RPCStereoModel.h>
 #include <asp/Sessions/StereoSessionGdal.h>
+
+// TODO:
+// - Switch to using RPCStereoModel (why aren't we already?)
+// - Re-implement operator() to start with the current intersection estimate
+//   and then refine it using a 3D version of RPCModel::image_to_ground
 
 namespace asp {
 

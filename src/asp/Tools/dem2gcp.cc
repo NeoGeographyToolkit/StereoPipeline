@@ -24,7 +24,7 @@
 #include <asp/Core/StereoSettings.h>
 #include <asp/Core/ImageUtils.h>
 #include <asp/Core/FileUtils.h>
-#include <asp/Core/IpMatchingAlgs.h>
+#include <asp/Algorithms/IpMatchingAlgs.h>
 #include <asp/Sessions/CameraUtils.h>
 #include <asp/Sessions/StereoSession.h>
 #include <asp/Sessions/StereoSessionFactory.h>

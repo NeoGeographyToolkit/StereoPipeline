@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2025, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -26,8 +26,8 @@
 /// definition.  The RPC model is less complicated than the full Digital
 /// Globe camera model.
 
-#ifndef __STEREO_CAMERA_RPC_MODEL_H__
-#define __STEREO_CAMERA_RPC_MODEL_H__
+#ifndef __ASP_CAMERA_RPC_MODEL_H__
+#define __ASP_CAMERA_RPC_MODEL_H__
 
 #include <vw/Math/Matrix.h>
 #include <vw/Math/Vector.h>
@@ -161,4 +161,4 @@ namespace asp {
   std::ostream& operator<<(std::ostream& os, const RPCModel& rpc);
 }
 
-#endif //__STEREO_CAMERA_RPC_MODEL_H__
+#endif //__ASP_CAMERA_RPC_MODEL_H__
