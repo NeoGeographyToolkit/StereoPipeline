@@ -26,23 +26,10 @@ Installation
 As of the 2026/06 build (:numref:`release`), the needed Python modules ship with
 ASP, so no separate installation or environment setup are required.
 
-For older builds, the ``numpy``, ``scipy``, and ``gdal`` Python modules must be
-available. It is important to use the same version of ``python``, ``numpy``, and
-``gdal`` as in ASP. Make adjustments below and then run::
-
-    conda create -n sparse_disp -c conda-forge \
-      python=3.12.2 numpy=1.26.4 gdal=3.8.1 scipy
-
-ASP is told where to find these modules via::
-
-    export ASP_PYTHON_MODULES_PATH=$HOME/miniconda3/envs/sparse_disp/lib/python3.x/site-packages
-
-Adjust the ``conda`` installation location and ``python`` version as needed.
-
-If ASP is installed with ``conda`` (:numref:`conda_intro`), and the ISIS version
-is at least 9.0.0, the ASP environment already has all the needed modules. Then
-``ASP_PYTHON_MODULES_PATH`` can point to the ``site-packages`` directory of the
-ASP conda environment.
+Older builds need ``numpy``, ``scipy``, and ``gdal`` installed in a separate
+conda environment, with the same ``python``, ``numpy``, and ``gdal`` versions as
+in ASP. The variable ``ASP_PYTHON_MODULES_PATH`` must then point to the
+``site-packages`` directory of that environment.
 
 .. _dsub_match:
 
