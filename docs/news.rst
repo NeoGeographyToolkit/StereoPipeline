@@ -32,6 +32,8 @@ parallel_stereo (:numref:`parallel_stereo`):
   * With ``--propagate-errors`` and DG images mapprojected with DG cameras, use
     the satellite covariances when no horizontal stddev is set, as for raw DG
     images (:numref:`error_propagation`).
+  * Added a ``--rigorous-rpc-intersect`` option which enables a slower but
+    more accurate RPC intersection method when using two cameras.
 
 sparse_disp (:numref:`sparse_disp`):
   * Renamed subpixel mode 1 to 20, to be distinct from stereo subpixel mode 1
