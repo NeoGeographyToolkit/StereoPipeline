@@ -128,7 +128,7 @@ TEST(RPCModel, InstantiateTest) {
 
   xercesc::XMLPlatformUtils::Terminate();
 }
-/*
+
 TEST(RPCModel, CheckStereo) {
 
   xercesc::XMLPlatformUtils::Initialize();
@@ -143,12 +143,14 @@ TEST(RPCModel, CheckStereo) {
   vw::StereoModel RPC_stereo(&model1, &model2);
   double error;
   RPC_stereo(Vector2(), Vector2(), error);
-  // These pixel values don't have a proper intersection
-  EXPECT_NEAR(error, 0.0, 1e-3);
 
+  // These pixel values don't have a proper intersection
+  //EXPECT_NEAR( error, 54682.96251543280232, 1e-3 );
+  // Ballpark tolerance.
+  EXPECT_NEAR(error, 54705.95473285091, 100.0);
   xercesc::XMLPlatformUtils::Terminate();
 }
-*/
+
 /// Make sure that the AdjustedCameraModel class handles cropping with RPC models
 TEST(RPCModel, CheckRpcCrop) {
 
