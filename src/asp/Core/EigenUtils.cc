@@ -482,35 +482,49 @@ vw::Vector3 dem_normal(vw::ImageView<DemPixelType> const& tile,
 
 // Sample a DEM at a random position within pixel (i, j), with bilinear
 // interpolation, so the samples do not all have the same position relative to
-// the grid. Keep the pixel center if any of the four pixels around the random
-// position is invalid or outside the DEM. The DEM is given as a tile in memory,
-// which starts at pixel tile_origin and has all the DEM pixels next to (i, j).
+// the grid. If any of the four pixels around the random position is invalid or
+// outside the DEM, try the mirror images of that position in the other three
+// quarters of the pixel. Return false if none of the four positions has a
+// height. Such a pixel is skipped, as keeping it at its center would bring back
+// samples with the same position relative to the grid. The DEM is given as a
+// tile in memory, which starts at pixel tile_origin and has all the DEM pixels
+// next to (i, j).
 template<typename DemPixelType>
-void dem_random_subpixel(vw::ImageView<DemPixelType> const& tile,
+bool dem_random_subpixel(vw::ImageView<DemPixelType> const& tile,
                          vw::Vector2i const& tile_origin,
                          DemPixelType nodata, std::int64_t i, std::int64_t j,
                          // Outputs
                          DemPixelType & h, vw::Vector2 & pix) {
 
-  double dx = (double)std::rand()/(double)RAND_MAX - 0.5;
-  double dy = (double)std::rand()/(double)RAND_MAX - 0.5;
-  std::int64_t i0 = ((dx < 0) ? i - 1 : i) - tile_origin[0];
-  std::int64_t j0 = ((dy < 0) ? j - 1 : j) - tile_origin[1];
-  double wx = (i + dx) - (i0 + tile_origin[0]);
-  double wy = (j + dy) - (j0 + tile_origin[1]);
-  if (i0 < 0 || j0 < 0 || i0 + 1 >= tile.cols() || j0 + 1 >= tile.rows())
-    return;
+  double rx = (double)std::rand()/(double)RAND_MAX - 0.5;
+  double ry = (double)std::rand()/(double)RAND_MAX - 0.5;
+  for (int flip = 0; flip < 4; flip++) {
+    double dx = (flip & 1) ? -rx : rx;
+    double dy = (flip & 2) ? -ry : ry;
+    std::int64_t i0 = ((dx < 0) ? i - 1 : i) - tile_origin[0];
+    std::int64_t j0 = ((dy < 0) ? j - 1 : j) - tile_origin[1];
+    double wx = (i + dx) - (i0 + tile_origin[0]);
+    double wy = (j + dy) - (j0 + tile_origin[1]);
+    if (i0 < 0 || j0 < 0 || i0 + 1 >= tile.cols() || j0 + 1 >= tile.rows())
+      continue;
 
-  DemPixelType v[4] = {tile(i0, j0), tile(i0 + 1, j0),
-                       tile(i0, j0 + 1), tile(i0 + 1, j0 + 1)};
-  for (int k = 0; k < 4; k++) {
-    if (v[k] == nodata || std::isnan(v[k]) || std::isinf(v[k]))
-      return;
+    DemPixelType v[4] = {tile(i0, j0), tile(i0 + 1, j0),
+                         tile(i0, j0 + 1), tile(i0 + 1, j0 + 1)};
+    bool is_valid = true;
+    for (int k = 0; k < 4; k++) {
+      if (v[k] == nodata || std::isnan(v[k]) || std::isinf(v[k]))
+        is_valid = false;
+    }
+    if (!is_valid)
+      continue;
+
+    h = (1.0 - wx) * (1.0 - wy) * v[0] + wx * (1.0 - wy) * v[1]
+      + (1.0 - wx) * wy * v[2] + wx * wy * v[3];
+    pix = vw::Vector2(i + dx, j + dy);
+    return true;
   }
 
-  h = (1.0 - wx) * (1.0 - wy) * v[0] + wx * (1.0 - wy) * v[1]
-    + (1.0 - wx) * wy * v[2] + wx * wy * v[3];
-  pix = vw::Vector2(i + dx, j + dy);
+  return false;
 }
 
 // Load a DEM
@@ -738,8 +752,9 @@ void load_dem_pixel_type(std::string const& file_name,
         s.i = i;
         s.j = j;
         s.pix = vw::Vector2(i, j);
-        if (random_subpixel)
-          dem_random_subpixel(tile, tile_origin, nodata, i, j, h, s.pix);
+        if (random_subpixel &&
+            !dem_random_subpixel(tile, tile_origin, nodata, i, j, h, s.pix))
+          continue;
         s.h = h;
         samples.push_back(s);
         if (std::int64_t(samples.size()) >= max_batch_size)

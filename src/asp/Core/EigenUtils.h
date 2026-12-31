@@ -53,7 +53,8 @@ void load_csv(std::string const& file_name,
               Eigen::MatrixXd & data);
   
 // Load a DEM, perhaps subsampling it along the way. With random_subpixel, each
-// point is at a random position within its pixel, with bilinear interpolation.
+// point is at a random position within its pixel, with bilinear interpolation,
+// and a pixel is skipped if it has no such position with valid pixels around.
 // If normals is not NULL, it gets the normal of the DEM at each point, in ECEF.
 void load_dem(std::string const& file_name,
               std::int64_t num_points_to_load, vw::BBox2 const& lonlat_box,
