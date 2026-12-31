@@ -71,6 +71,11 @@ dem_geoid (:numref:`dem_geoid`):
     3.8.0 binary tarballs and the geoid conda package were fixed in place on
     December 29, 2026. EGM2008 and the Mars areoid were not affected.
 
+dem_mosaic (:numref:`dem_mosaic`):
+  * Fixed wrong weights with ``--weight-list``, and wrong indices with
+    ``--save-index-map`` and ``--save-dem-weight``, when only some of the input
+    DEMs are loaded, as with ``--tile-index`` and ``--t_projwin``.
+
 pc_align (:numref:`pc_align`):
   * With two DEMs and point-to-plane ICP, sample the source DEM at a random
     position within each pixel, and find the reference normals from the DEM

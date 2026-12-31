@@ -675,6 +675,7 @@ class DemMosaicView: public vw::ImageViewBase<DemMosaicView> {
   vw::GeoReference m_out_georef;
   std::vector<double> const& m_nodata_values; // alias
   std::vector<vw::BBox2i> const& m_dem_pixel_bboxes; // alias
+  std::vector<int> const& m_dem_indices; // alias, index of each loaded DEM in opt.dem_files
   std::int64_t & m_num_valid_pixels; // alias, to populate on output
   vw::Mutex & m_count_mutex; // alias, a lock for m_num_valid_pixels
 
@@ -685,6 +686,7 @@ public:
                 vw::GeoReference              const& out_georef,
                 std::vector<double>                        const& nodata_values,
                 std::vector<vw::BBox2i>                    const& dem_pixel_bboxes,
+                std::vector<int>                           const& dem_indices,
                 // Outputs
                 vw::DiskImageManager<float> & imgMgr,
                 std::int64_t                & num_valid_pixels,
@@ -692,15 +694,16 @@ public:
     m_cols(cols), m_rows(rows), m_bias(bias), m_opt(opt),
     m_imgMgr(imgMgr), m_georefs(georefs),
     m_out_georef(out_georef), m_nodata_values(nodata_values),
-    m_dem_pixel_bboxes(dem_pixel_bboxes), m_num_valid_pixels(num_valid_pixels),
-    m_count_mutex(count_mutex) {
+    m_dem_pixel_bboxes(dem_pixel_bboxes), m_dem_indices(dem_indices),
+    m_num_valid_pixels(num_valid_pixels), m_count_mutex(count_mutex) {
 
     // How many valid pixels we will have
     m_num_valid_pixels = 0;
 
     if (imgMgr.size() != georefs.size()       ||
         imgMgr.size() != nodata_values.size() ||
-        imgMgr.size() != dem_pixel_bboxes.size())
+        imgMgr.size() != dem_pixel_bboxes.size() ||
+        imgMgr.size() != dem_indices.size())
       vw::vw_throw(vw::ArgumentErr() << "Inputs expected to have the same size do not.\n");
 
     // Sanity check, see if datums differ, then the tool won't work
@@ -779,15 +782,19 @@ public:
       // any of the indices in the map, as then the two cannot be
       // distinguished.
       for (int dem_iter = 0; dem_iter < (int)m_imgMgr.size(); dem_iter++) {
-        if (dem_iter == m_opt.out_nodata_value)
+        if (m_dem_indices[dem_iter] == m_opt.out_nodata_value)
           vw::vw_throw(vw::ArgumentErr() << "Cannot have the output no-data value equal to "
                    << m_opt.out_nodata_value
                    << " as this is one of the indices being saved in the index map.\n");
       }
     }
 
-    // Loop through all input DEMs
+    // Loop through the loaded DEMs
     for (int dem_iter = 0; dem_iter < (int)m_imgMgr.size(); dem_iter++) {
+
+      // Index in the full list of input DEMs. It differs from dem_iter when some
+      // DEMs were not loaded, as they do not intersect the tiles being created.
+      int dem_index = m_dem_indices[dem_iter];
 
       // Load the information for this DEM
       vw::GeoReference georef= m_georefs[dem_iter];
@@ -830,7 +837,7 @@ public:
       // Compute weights for this DEM
       vw::ImageView<double> local_wts;
       computeDemWeights(dem, nodata_value, m_opt, m_bias, use_priority_blend,
-                        dem_iter, in_box, local_wts);
+                        dem_index, in_box, local_wts);
 
       // Save the weights with georeference. Very useful for debugging
       // non-uniqueness issues across tiles.
@@ -846,7 +853,7 @@ public:
 
       // Process the DEM tile pixel by pixel
       processDemTile(m_opt, bbox, in_box.min(), dem, interp_dem, geotrans,
-                     tile_vec, noblend, use_priority_blend, dem_iter, g_tol,
+                     tile_vec, noblend, use_priority_blend, dem_index, g_tol,
                      // Outputs
                      tile, weights, weight_modifier, saved_weight, index_map);
 
@@ -865,7 +872,7 @@ public:
       }
 
       if (use_priority_blend || m_opt.save_index_map)
-        clip2dem_index.push_back(dem_iter);
+        clip2dem_index.push_back(dem_index);
 
     } // End iterating over DEMs
 
@@ -1002,7 +1009,7 @@ void loadDemsForTiles(asp::DemMosaicOptions const& opt,
                       vw::BBox2i const& outputDemBox,
                       // Outputs
                       vw::DiskImageManager<float>& imgMgr,
-                      std::vector<std::string>& loadedDems,
+                      std::vector<int>& loadedDemIndices,
                       std::vector<double>& nodataValues,
                       std::vector<vw::GeoReference>& georefs,
                       std::vector<vw::BBox2i>& loadedDemPixelBboxes) {
@@ -1063,7 +1070,7 @@ void loadDemsForTiles(asp::DemMosaicOptions const& opt,
         curr_nodata_value = float(in_rsrc.nodata_read());
     }
 
-    loadedDems.push_back(opt.dem_files[dem_iter]);
+    loadedDemIndices.push_back(dem_iter);
 
     if (!std::isnan(opt.nodata_threshold))
       curr_nodata_value = opt.nodata_threshold;
@@ -1226,6 +1233,7 @@ void generateTile(int tile_id, int start_tile, int cols, int rows, int bias,
                   vw::GeoReference const& mosaic_georef,
                   std::vector<double> const& nodata_values,
                   std::vector<vw::BBox2i> const& loaded_dem_pixel_bboxes,
+                  std::vector<int> const& loaded_dem_indices,
                   vw::DiskImageManager<float>& imgMgr) {
 
   // Get the bounding box we previously computed
@@ -1249,7 +1257,7 @@ void generateTile(int tile_id, int start_tile, int cols, int rows, int bias,
   vw::ImageViewRef<float> out_dem
     = vw::crop(DemMosaicView(cols, rows, bias, opt,
                              georefs, mosaic_georef,
-                             nodata_values, loaded_dem_pixel_bboxes,
+                             nodata_values, loaded_dem_pixel_bboxes, loaded_dem_indices,
                              imgMgr, num_valid_pixels, count_mutex), tile_box);
   vw::GeoReference crop_georef
     = vw::crop(mosaic_georef, tile_box.min().x(),
@@ -1490,7 +1498,7 @@ int main(int argc, char *argv[]) {
     vw::vw_out() << "Reading the input DEMs.\n";
     std::vector<double>       nodata_values;
     std::vector<vw::GeoReference> georefs;
-    std::vector<std::string>  loaded_dems;
+    std::vector<int>          loaded_dem_indices;
     vw::DiskImageManager<float>   imgMgr;
 
     // Load DEMs that intersect with this tile batch. Also calc the output DEM box.
@@ -1499,7 +1507,7 @@ int main(int argc, char *argv[]) {
     asp::loadDemsForTiles(opt, dem_proj_bboxes, dem_pixel_bboxes, tile_pixel_bboxes,
                           start_tile, end_tile, mosaic_georef, output_dem_box,
                           // Outputs
-                          imgMgr, loaded_dems, nodata_values, georefs,
+                          imgMgr, loaded_dem_indices, nodata_values, georefs,
                           loaded_dem_pixel_bboxes);
 
     // If there are 17 tiles, let them be tile-00, ..., tile-16.
@@ -1518,16 +1526,17 @@ int main(int argc, char *argv[]) {
 
       asp::generateTile(tile_id, start_tile, cols, rows, bias, block_size, num_digits,
                         write_to_precise_file, opt, tile_pixel_bboxes, georefs,
-                        mosaic_georef, nodata_values, loaded_dem_pixel_bboxes, imgMgr);
+                        mosaic_georef, nodata_values, loaded_dem_pixel_bboxes,
+                        loaded_dem_indices, imgMgr);
 
     } // End loop through tiles
 
-    // Write the name of each DEM file that was used together with its index
+    // Write the name of each input DEM file together with its index
     if (opt.save_index_map) {
       std::string index_map = opt.out_prefix + "-index-map.txt";
       vw::vw_out() << "Writing: " << index_map << "\n";
       std::ofstream ih(index_map.c_str());
-      for (int dem_iter = 0; dem_iter < (int)loaded_dems.size(); dem_iter++) {
+      for (int dem_iter = 0; dem_iter < (int)opt.dem_files.size(); dem_iter++) {
         ih << opt.dem_files[dem_iter] << ' ' << dem_iter << "\n";
       }
     }
