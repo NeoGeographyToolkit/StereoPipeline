@@ -422,16 +422,32 @@ vw::Vector3 dem_normal(vw::DiskImageView<DemPixelType> const& dem,
     break;
   }
 
-  // The tangent vectors along the columns and rows, in ECEF
+  // The steps along the columns and rows, in ECEF
   vw::Datum const& d = dem_geo.datum();
   vw::Vector2 l0 = dem_geo.pixel_to_lonlat(vw::Vector2(i, j));
   vw::Vector2 li = dem_geo.pixel_to_lonlat(vw::Vector2(i + 1, j));
   vw::Vector2 lj = dem_geo.pixel_to_lonlat(vw::Vector2(i, j + 1));
   vw::Vector3 p0 = d.geodetic_to_cartesian(vw::Vector3(l0[0], l0[1], hc));
   vw::Vector3 up = d.geodetic_to_cartesian(vw::Vector3(l0[0], l0[1], hc + 1.0)) - p0;
-  vw::Vector3 ti = d.geodetic_to_cartesian(vw::Vector3(li[0], li[1], hc)) - p0 + gx * up;
-  vw::Vector3 tj = d.geodetic_to_cartesian(vw::Vector3(lj[0], lj[1], hc)) - p0 + gy * up;
-  return vw::normalize(vw::cross_prod(ti, tj));
+  vw::Vector3 ei = d.geodetic_to_cartesian(vw::Vector3(li[0], li[1], hc)) - p0;
+  vw::Vector3 ej = d.geodetic_to_cartesian(vw::Vector3(lj[0], lj[1], hc)) - p0;
+
+  // At a pole of a lon-lat grid a step along the columns does not move. Then
+  // use the horizontal direction perpendicular to the other step, with no slope.
+  double tol = 1e-6 * std::max(vw::norm_2(ei), vw::norm_2(ej));
+  if (vw::norm_2(ei) <= tol) {
+    ei = vw::cross_prod(ej, up);
+    gx = 0.0;
+  } else if (vw::norm_2(ej) <= tol) {
+    ej = vw::cross_prod(up, ei);
+    gy = 0.0;
+  }
+
+  vw::Vector3 nrm = vw::cross_prod(ei + gx * up, ej + gy * up);
+  double len = vw::norm_2(nrm);
+  if (!(len > 0.0) || std::isnan(len) || std::isinf(len))
+    return vw::normalize(up);
+  return nrm / len;
 }
 
 // Sample a DEM at a random position within pixel (i, j), with bilinear
