@@ -64,8 +64,9 @@ void MainWidget::plotProfile(std::vector<imageData> const& images,
       endP = app_data.world2image_trans(pt, imgInd);
     }
 
-    int begX = begP.x(),   begY = begP.y();
-    int endX = endP.x(),   endY = endP.y();
+    // Pixel centers are at integer coordinates
+    int begX = round(begP.x()), begY = round(begP.y());
+    int endX = round(endP.x()), endY = round(endP.y());
     int seg_len = std::abs(begX - endX) + std::abs(begY - endY);
     if (seg_len == 0) seg_len = 1; // ensure it is never empty
     for (int p = 0; p <= seg_len; p++) {

@@ -71,9 +71,12 @@ void load_cloud_as_mat(std::string const& file_name,
                        bool   & is_lola_rdr_format,
                        double & median_longitude,
                        bool verbose,
-                       Eigen::MatrixXd & data);
+                       Eigen::MatrixXd & data,
+                       bool random_subpixel = false,
+                       Eigen::MatrixXd * dem_normals = NULL);
 
-/// Load a file from disk and convert to libpointmatcher's format
+/// Load a file from disk and convert to libpointmatcher's format. With
+/// dem_normals, a DEM also gets its normals as the "normals" descriptor.
 void load_cloud(std::string const& file_name,
                 std::int64_t num_points_to_load,
                 vw::BBox2 const& lonlat_box,
@@ -85,7 +88,9 @@ void load_cloud(std::string const& file_name,
                 bool   & is_lola_rdr_format,
                 double & median_longitude,
                 bool verbose,
-                typename PointMatcher<double>::DataPoints & data);
+                typename PointMatcher<double>::DataPoints & data,
+                bool random_subpixel = false,
+                bool dem_normals = false);
 
 /// Calculate the lon-lat bounding box of the points and bias it based
 /// on max displacement (which is in meters). This is used to throw

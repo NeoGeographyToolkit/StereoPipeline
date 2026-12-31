@@ -93,6 +93,14 @@ struct Options: public vw::GdalWriteOptions {
     return (asp::get_cloud_type(this->reference) == "DEM") && !dont_use_dem_distances;
   }
 
+  /// Return true if two DEMs are aligned with point-to-plane ICP
+  bool dem_pair_icp() const {
+    return (alignment_method == "point-to-plane" ||
+            alignment_method == "similarity-point-to-plane") &&
+           asp::get_cloud_type(this->reference) == "DEM" &&
+           asp::get_cloud_type(this->source) == "DEM";
+  }
+
 };
 
 void handle_arguments(int argc, char *argv[], Options& opt) {
@@ -129,7 +137,9 @@ void handle_arguments(int argc, char *argv[], Options& opt) {
      "similarity-least-squares.")
     ("highest-accuracy",
      po::bool_switch(&opt.highest_accuracy)->default_value(false)->implicit_value(true),
-     "Compute with highest accuracy for point-to-plane (can be much slower).")
+     "Compute with highest accuracy for point-to-plane (can be much slower). Has no "
+     "effect when both clouds are DEMs, as then the normals are found from the "
+     "reference DEM grid.")
     ("csv-format", po::value(&opt.csv_format_str)->default_value(""),
      asp::csv_opt_caption().c_str())
     ("csv-srs", po::value(&opt.csv_srs)->default_value(""),
@@ -927,10 +937,16 @@ void processSourceCloud(Options                       const& opt,
     bool calc_shift = false;
     Stopwatch sw;
     sw.start();
+    // With two DEMs, sample the source DEM at random positions within its
+    // pixels. Points at the pixel centers all have the same position relative
+    // to the reference grid. That pulls the solution toward the offset
+    // between the two grids.
+    bool random_subpixel = opt.dem_pair_icp();
     load_cloud(opt.source, num_source_pts, source_box,
                opt.src_copc_win, opt.src_copc_read_all,
                calc_shift, shift, geo, csv_conv, is_lola_rdr_format,
-               mean_source_longitude, opt.verbose, source_point_cloud);
+               mean_source_longitude, opt.verbose, source_point_cloud,
+               random_subpixel);
     sw.stop();
     if (opt.verbose)
       vw_out() << "Loading the source point cloud " << tag << "took "
@@ -1250,11 +1266,16 @@ int main(int argc, char *argv[]) {
     double mean_source_longitude = 0.0;  // may get overwritten
     Stopwatch sw1;
     sw1.start();
+    // With two DEMs, the normals of the reference DEM are found from its grid
+    // while it is loaded. They are used instead of the normals found from the
+    // nearest points. Those are wrong for groups of points along one grid row.
     asp::DP ref_point_cloud;
+    bool random_subpixel = false;
     asp::load_cloud(opt.reference, opt.max_num_reference_points, ref_box,
                     opt.ref_copc_win, opt.ref_copc_read_all,
                     calc_shift, shift, geo, csv_conv, is_lola_rdr_format,
-                    mean_ref_longitude, opt.verbose, ref_point_cloud);
+                    mean_ref_longitude, opt.verbose, ref_point_cloud,
+                    random_subpixel, opt.dem_pair_icp());
     sw1.stop();
     if (opt.verbose)
       vw_out() << "Loading the reference point cloud took "
@@ -1297,6 +1318,11 @@ int main(int argc, char *argv[]) {
     if (opt.verbose)
       vw_out() << "Building the reference cloud tree.\n";
     sw3.start();
+    // The normals already in the reference cloud, if any, are used as they are
+    if (opt.dem_pair_icp())
+      vw_out() << "Both clouds are DEMs. Sampling the source DEM at random "
+               << "positions within its pixels and finding the normals from "
+               << "the reference DEM grid.\n";
     icp.initRefTree(ref_point_cloud, asp::alignment_method_fallback(opt.alignment_method),
             opt.highest_accuracy, false /*opt.verbose*/);
     sw3.stop();

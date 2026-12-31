@@ -49,6 +49,10 @@ struct AppData {
   vw::Vector2 image2world_trans(vw::Vector2 const& P, int imageIndex) const;
   vw::BBox2 world2image_trans(vw::BBox2 const& R, int imageIndex) const;
   vw::BBox2 image2world_trans(vw::BBox2 const& R, int imageIndex) const;
+
+  // The region in world coordinates covered by a layer. Image pixel centers
+  // are at integer coordinates, so pixel i covers [i - 0.5, i + 0.5].
+  vw::BBox2 worldBox(int imageIndex) const;
     
   // Convert from world coordinates to projected coordinates in given geospatial
   // projection, and vice versa

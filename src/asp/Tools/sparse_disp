@@ -50,6 +50,11 @@ sys.path.insert(0, libexecpath)
 import asp_system_utils
 asp_system_utils.verify_python_version_is_supported()
 
+# The work is spread over --processes worker processes, so each uses one linear
+# algebra thread. Else they oversubscribe the cores. Set before numpy loads.
+for v in ['OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS']:
+    os.environ.setdefault(v, '1')
+
 try:
     from osgeo import gdal, gdalconst, ogr, osr
 except ImportError:
@@ -587,6 +592,180 @@ def lucas_kanade_refine(T_filt, S_filt, KW, template_size, off_x, off_y, dx, dy,
             return dx, dy, True
     return dx, dy, True
 
+def raised_cosine_window(n, beta=0.5):
+
+    # A 1D raised-cosine (Tukey) taper of length n: flat in the middle, with
+    # cosine roll-off over a fraction beta of the length. Reduces the edge effects
+    # of the periodic Fourier transform.
+    w = np.ones(n)
+    m = int(beta * n / 2.0)
+    if m > 0:
+        k = np.arange(m)
+        ramp = 0.5 * (1.0 - np.cos(np.pi * (k + 0.5) / m))
+        w[:m] = ramp
+        w[n-m:] = ramp[::-1]
+    return w
+
+def normalized_cross_power(T, C, power=1.0, beta=0.5):
+
+    # The normalized cross-power spectrum Q = F_C conj(F_T) / |F_C conj(F_T)|^power
+    # of two equal-size chips, after removing the mean and tapering the edges with
+    # a raised cosine of roll-off beta. With power 1 this is the phase correlation:
+    # if C is T shifted by r (C(p) = T(p - r)), then Q = exp(-i w.r). A power below
+    # 1 keeps some weight on the stronger frequencies, as in the generalized
+    # cross-correlation (Knapp and Carter 1976). Also return the magnitude
+    # |F_C conj(F_T)|, which tells which frequencies carry signal.
+    nr, nc = T.shape
+    w = np.outer(raised_cosine_window(nr, beta), raised_cosine_window(nc, beta))
+    FT = np.fft.fft2((T - T.mean()) * w)
+    FC = np.fft.fft2((C - C.mean()) * w)
+    P = FC * np.conj(FT)
+    mag = np.abs(P)
+    Q = np.zeros_like(P)
+    good = mag > 1e-12 * max(mag.max(), 1e-300)
+    Q[good] = P[good] / mag[good]**power
+    if power != 1.0:
+        Q = Q / np.abs(Q).max()
+    return Q, mag
+
+def weighted_line_slope(wfreq, phase, wts):
+
+    # Fit phase = a + b * wfreq by weighted least squares, then refit once without
+    # the points whose residual exceeds 3 times the weighted median absolute
+    # residual. Return the slope b, or None if the fit is not possible.
+    for it in range(2):
+        if np.sum(wts > 0) < 3:
+            return None
+        A = np.stack([np.ones_like(wfreq), wfreq], axis=1) * np.sqrt(wts)[:, None]
+        sol, _, rank, _ = np.linalg.lstsq(A, phase * np.sqrt(wts), rcond=None)
+        if rank < 2:
+            return None
+        res = np.abs(phase - sol[0] - sol[1] * wfreq)
+        if it == 0:
+            mad = np.median(res[wts > 0])
+            wts = np.where(res <= 3.0 * mad + 1e-6, wts, 0.0)
+    return sol[1]
+
+def svd_phase_shift(T, C, band=0.7, min_mag=1e-3):
+
+    # The shift r of chip C relative to chip T (C(p) = T(p - r)), by the subspace
+    # phase correlation of Hoge (2003). Q = exp(-i wy ry) exp(-i wx rx) has rank
+    # one, so its dominant singular vectors are exp(-i wy ry) and exp(-i wx rx), up
+    # to a constant phase. Unwrap the phase of each and fit a line, weighted by the
+    # singular vector magnitude, over the frequencies below band times Nyquist.
+    # Frequencies whose cross-power is below min_mag times the maximum are
+    # zeroed before the SVD. Returns (rx, ry, ok).
+    Q, mag = normalized_cross_power(T, C)
+    Q = np.where(mag >= min_mag * mag.max(), Q, 0.0)
+    Q = np.fft.fftshift(Q)
+    try:
+        U, S, Vh = np.linalg.svd(Q)
+    except np.linalg.LinAlgError:
+        return 0.0, 0.0, False
+    shifts = []
+    for vec, n in ((U[:, 0], Q.shape[0]), (Vh[0, :], Q.shape[1])):
+        wfreq = 2.0 * np.pi * np.fft.fftshift(np.fft.fftfreq(n))
+        sel = np.abs(wfreq) <= band * np.pi
+        wfreq = wfreq[sel]
+        v = vec[sel]
+        wts = np.abs(v)
+        # Unwrap outward from the zero frequency, so the phase there is not
+        # affected by wrapping at the band edges
+        ph = np.angle(v)
+        i0 = np.argmin(np.abs(wfreq))
+        ph[i0:] = np.unwrap(ph[i0:])
+        ph[:i0+1] = np.unwrap(ph[:i0+1][::-1])[::-1]
+        slope = weighted_line_slope(wfreq, ph, wts)
+        if slope is None:
+            return 0.0, 0.0, False
+        shifts.append(-slope)
+    ry, rx = shifts
+    return rx, ry, True
+
+def upsampled_dft(R, rows, cols):
+
+    # The inverse DFT of the spectrum R evaluated at arbitrary, possibly
+    # fractional, positions rows x cols, by matrix products (Guizar-Sicairos et
+    # al. 2008). Unnormalized.
+    nr, nc = R.shape
+    fr = np.fft.fftfreq(nr)
+    fc = np.fft.fftfreq(nc)
+    Kr = np.exp(2j * np.pi * np.outer(rows, fr))
+    Kc = np.exp(2j * np.pi * np.outer(fc, cols))
+    return Kr @ R @ Kc
+
+def dft_upsample_shift(T, C, upsample=100, min_mag=1e-2, power=0.5, beta=0.25):
+
+    # The shift r of chip C relative to chip T (C(p) = T(p - r)), as the peak of
+    # the correlation surface located to 1/upsample of a pixel with the
+    # upsampled DFT of Guizar-Sicairos et al. (2008). The integer peak comes from
+    # the plain inverse FFT, then the surface is evaluated on a fine grid within
+    # 1.5 pixels of it. The absolute value is used, so a contrast inversion
+    # between the chips does not matter. Frequencies whose cross-power is below
+    # min_mag times the maximum are zeroed, else their noisy phase pulls the peak
+    # toward zero shift. The spectrum is divided by its magnitude to the given power,
+    # and tapered with roll-off beta. These defaults did best in tests on real and
+    # synthetic images. Returns (rx, ry, ok).
+    Q, mag = normalized_cross_power(T, C, power, beta)
+    Q = np.where(mag >= min_mag * mag.max(), Q, 0.0)
+    corr = np.abs(np.fft.ifft2(Q))
+    pr, pc = np.unravel_index(np.argmax(corr), corr.shape)
+    nr, nc = Q.shape
+    if pr > nr // 2:
+        pr -= nr
+    if pc > nc // 2:
+        pc -= nc
+    m = int(np.ceil(1.5 * upsample))
+    offs = (np.arange(m) - m // 2) / float(upsample)
+    fine = np.abs(upsampled_dft(Q, pr + offs, pc + offs))
+    i, j = np.unravel_index(np.argmax(fine), fine.shape)
+    # A parabola through the fine peak and its neighbors, so the estimate is not
+    # limited to the 1/upsample grid
+    di, dj, _, _ = parabola_subpixel(fine, (i, j))
+    rx = pc + (j - m // 2 + dj) / float(upsample)
+    ry = pr + (i - m // 2 + di) / float(upsample)
+    return rx, ry, True
+
+def phase_refine(T_filt, S_filt, KW, template_size, off_x, off_y, dx, dy,
+                 method, max_iter=5):
+
+    # Refine the offset (dx, dy) of the template T_filt[KW:KW+t, KW:KW+t] in S_filt
+    # by phase correlation, with the conventions of lucas_kanade_refine. The search
+    # image is sampled at the current offset with bicubic splines, the residual
+    # shift is measured with the given method (svd_phase_shift or
+    # dft_upsample_shift), and this repeats until the update is tiny, so the final
+    # estimate is made at near-zero residual shift, where the phase is cleanest.
+    # Returns the refined offset and True on success. On failure (leaving the
+    # image, or a move of more than a pixel) returns the input and False.
+    t = template_size
+    T = T_filt[KW:KW+t, KW:KW+t]
+    if T.std() <= 0.0:
+        return dx, dy, False
+    ii, jj = np.mgrid[KW:KW+t, KW:KW+t].astype(np.float64)
+    coef = sf.spline_filter(S_filt, order=3)
+    dx_in, dy_in = dx, dy
+    for it in range(max_iter):
+        rows = ii + off_y + dy
+        cols = jj + off_x + dx
+        if (rows.min() < 2 or cols.min() < 2 or rows.max() > S_filt.shape[0] - 3 or
+            cols.max() > S_filt.shape[1] - 3):
+            return dx_in, dy_in, False
+        C = sf.map_coordinates(coef, [rows, cols], order=3, prefilter=False)
+        if C.std() <= 0.0:
+            return dx_in, dy_in, False
+        rx, ry, ok = method(T, C)
+        if not ok:
+            return dx_in, dy_in, False
+        # With T(p) = S(p + d_true), C(p) = S(p + d) = T(p - (d_true - d)), so the
+        # measured shift r is the remaining offset d_true - d
+        dx += rx
+        dy += ry
+        if abs(dx - dx_in) > 1.0 or abs(dy - dy_in) > 1.0:
+            return dx_in, dy_in, False
+        if np.hypot(rx, ry) < 1e-3:
+            break
+    return dx, dy, True
+
 def phase_congruency(img, nscale=4, norient=6, min_wavelength=3.0, mult=2.1,
                      sigma_onf=0.55, k=2.0, cutoff=0.5, g=10.0, eps=1e-4):
 
@@ -878,6 +1057,27 @@ def snr_metric(result, ij):
         return 0.0
     return float(max((Cmax - bg.mean()) / sd, 0.0))
 
+def normalized_median_test(x, y, dx, dy, thresh, num_nbrs=8, eps=0.1):
+
+    # The normalized median test of Westerweel and Scarano (2005) from particle
+    # image velocimetry. For each match, compare its offset to the median offset
+    # of its nearest neighbors, scaled by the median deviation of the neighbors
+    # from that median, plus eps pixels for noise. Return a boolean array, True
+    # for the matches that pass along both axes.
+    n = len(x)
+    keep = np.ones(n, dtype=bool)
+    if n <= num_nbrs:
+        return keep
+    tree = spatial.cKDTree(np.stack([x, y], axis=1))
+    _, nbrs = tree.query(np.stack([x, y], axis=1), k=num_nbrs + 1)
+    nbrs = nbrs[:, 1:] # skip the point itself
+    for d in (dx, dy):
+        nd = d[nbrs]
+        med = np.median(nd, axis=1)
+        dev = np.median(np.abs(nd - med[:, None]), axis=1)
+        keep &= np.abs(d - med) / (dev + eps) <= thresh
+    return keep
+
 def asp_match_filename(out_prefix, file1, file2, ext='.match'):
 
     # Form an ASP match file name, <out_prefix>-<name1>__<name2><ext>, following
@@ -1126,6 +1326,12 @@ def run_one_block(template_size, KW, min_template_sigma, Xc, Yc,
         dx, dy, ok = lucas_kanade_refine(T_filt, S_filt, KW, template_size,
                                          off_x, off_y, dx, dy,
                                          affine=(subpixel_mode == 22))
+    elif subpixel_mode in [23, 24]:
+        # Phase correlation, the subspace method (23) or the upsampled DFT (24),
+        # starting from the parabola. On failure keep the parabola.
+        method = svd_phase_shift if subpixel_mode == 23 else dft_upsample_shift
+        dx, dy, ok = phase_refine(T_filt, S_filt, KW, template_size,
+                                  off_x, off_y, dx, dy, method)
 
     return (result[ij], Xc, Yc, std_T, dx, dy, metric_val)
 
@@ -1706,7 +1912,7 @@ def main():
     parser.add_option("-P", "--processes",      dest="processes",     default=cpu_count(), type="int",
                       help="The number of processes to use (%default)")
     parser.add_option("--subpixel-mode",        dest="subpixel_mode", default=0, type="int",
-                      help="Sub-pixel refinement of the correlation peak. 0 = none, the peak stays at the integer location (as used for the low-resolution seed). 20 = fit a parabola along each axis through the peak and its neighbors and use its vertex, giving sub-pixel matches. This is not the same as stereo subpixel mode 1. 21 = as 20, then a Lucas-Kanade refinement of the shift. 22 = as 21, with an affine template. See the manual (%default)")
+                      help="Sub-pixel refinement of the correlation peak. 0 = none, the peak stays at the integer location (as used for the low-resolution seed). 20 = fit a parabola along each axis through the peak and its neighbors and use its vertex, giving sub-pixel matches. This is not the same as stereo subpixel mode 1. 21 = as 20, then a Lucas-Kanade refinement of the shift. 22 = as 21, with an affine template. 23 = as 20, then phase correlation with the subspace (SVD) method of Hoge (2003). 24 = as 20, then phase correlation with the upsampled DFT method of Guizar-Sicairos et al. (2008). See the manual (%default)")
     parser.add_option("--cost-mode",            dest="cost_mode", default="ncc", type="string",
                       help="The cost function for template matching, given as a number or a name. 2 or ncc: normalized cross-correlation of the Laplacian of Gaussian filtered images. 5 or hopc: normalized cross-correlation of histograms of the orientation of phase congruency, which is robust to non-linear intensity differences between images from different sensors. With hopc the full search range is searched at full resolution, so it should be small. A template of 100 is recommended. The numbers agree with the stereo --cost-mode. See the manual (%default)")
     parser.add_option("--left-right-tol",       dest="lr_tol", default=-1.0, type="float",
@@ -1717,6 +1923,8 @@ def main():
                       help="In addition to the disparity, write the matches to an ASP .match file, in full-resolution left and right pixel coordinates. The name is formed automatically from the output prefix and the input image names. Intended for standalone use to produce sparse sub-pixel matches (see --subpixel-mode and --coarse/--fine)")
     parser.add_option("--max-offset-from-median", dest="max_offset_from_median", default=-1.0, type="float",
                       help="If positive, remove the matches whose offset differs from the median offset by more than this many pixels (%default)")
+    parser.add_option("--median-test",        dest="median_test", default=-1.0, type="float",
+                      help="If positive, remove the matches that fail the normalized median test of Westerweel and Scarano (2005), comparing each offset to those of its 8 nearest neighbors. The value is the threshold, 2 is typical. Applies to the matches written with --save-match-file and --match-points-geopackage. See the manual (%default)")
     parser.add_option("--matches-as-txt",       dest="matches_as_txt", action="store_true", default=False,
                       help="With --save-match-file, write the matches as a plain text file (six numbers per line: x1 y1 unc1 x2 y2 unc2) instead of a binary .match file, with the same name but ending in .txt. The uncertainty is the per-match sigma (see --metric)")
     parser.add_option("--match-points-geopackage", dest="match_points_gpkg", default="", type="string",
@@ -1754,9 +1962,10 @@ def main():
                                      'intensities, so they cannot be used with '
                                      '--cost-mode hopc. Use mode 20.', code=2)
 
-    if options.subpixel_mode not in [0, 20, 21, 22]:
+    if options.subpixel_mode not in [0, 20, 21, 22, 23, 24]:
         asp_system_utils.raise_error('Invalid value for --subpixel-mode: %d. Expecting '
-                                     '0, 20, 21, or 22.' % options.subpixel_mode, code=2)
+                                     '0, 20, 21, 22, 23, or 24.' % options.subpixel_mode,
+                                     code=2)
 
     if options.mask_file is not None:
         mask_file=gdal.Open(options.mask_file)
@@ -2213,6 +2422,12 @@ def main():
             keep = (np.abs(mdx - med_x) <= thr) & (np.abs(mdy - med_y) <= thr)
             print(" kept %d of %d matches within %g pixels of the median offset %.3f %.3f" %
                   (np.sum(keep), len(mx), thr, med_x, med_y))
+            mx, my, mdx, mdy, msig, mC = \
+                mx[keep], my[keep], mdx[keep], mdy[keep], msig[keep], mC[keep]
+        if options.median_test > 0 and len(mx) > 0:
+            keep = normalized_median_test(mx, my, mdx, mdy, options.median_test)
+            print(" kept %d of %d matches passing the normalized median test with "
+                  "threshold %g" % (np.sum(keep), len(mx), options.median_test))
             mx, my, mdx, mdy, msig, mC = \
                 mx[keep], my[keep], mdx[keep], mdy[keep], msig[keep], mC[keep]
 

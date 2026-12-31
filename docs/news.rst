@@ -7,7 +7,7 @@ Changes since last release
 --------------------------
 
 Added an example of registering satellite images to a lidar reference with GCP,
-for one image at a time and for many images with GCP on only one of them
+for one image at a time and for many images jointly
 (:numref:`lidar_registration`).
 
 cam_gen (:numref:`cam_gen`):
@@ -46,6 +46,15 @@ sparse_disp (:numref:`sparse_disp`):
   * Added ``--cost-mode hopc`` (or the value 5), to match images from different
     sensors, such as an optical image and a lidar DSM
     (:numref:`sparse_disp_cost_mode`).
+  * Added subpixel modes 23 and 24, which refine the offset with phase
+    correlation. Mode 23 uses the subspace method of Hoge (2003), and mode 24
+    the upsampled DFT of Guizar-Sicairos et al. (2008). These are compared
+    with the other modes and the COSI-Corr correlator
+    (:numref:`sparse_disp_subpixel`).
+  * Added ``--median-test``, to remove the matches whose offset differs from
+    those of their neighbors.
+  * Use one linear algebra thread per process. This made the run up to twice as
+    fast.
 
 bundle_adjust (:numref:`bundle_adjust`):
   * Match AKAZE and BRISK interest points (``--ip-detect-method`` 3 and 4) with
@@ -55,9 +64,34 @@ bundle_adjust (:numref:`bundle_adjust`):
   * An initial transform with a scale can be applied to CSM Frame cameras, and
     this is exact. Warn that for linescan and RPC cameras it is approximate.
 
+dem_geoid (:numref:`dem_geoid`):
+  * Fixed a half-pixel shift (2.5 arcminutes) in the EGM96 and NAVD88 geoid
+    grids, which gave errors of up to 2 m. These grids were changed in
+    September 2026, so only builds since then and ASP 3.8.0 were affected. The
+    3.8.0 binary tarballs and the geoid conda package were fixed in place on
+    December 29, 2026. EGM2008 and the Mars areoid were not affected.
+
+pc_align (:numref:`pc_align`):
+  * With two DEMs and point-to-plane ICP, sample the source DEM at a random
+    position within each pixel, and find the reference normals from the DEM
+    grid. The horizontal translation is no longer pulled toward the offset
+    between the two grids (:numref:`pc_icp`).
+  * Fixed an abort with ``--alignment-method nuth`` and more than one thread
+    when the two DEMs have different CRS strings, such as the 2D and 3D forms
+    of one projected CRS.
+
 point2dem (:numref:`point2dem`):
   * Fixed a crash when ``--t_srs`` is an EPSG code and ``--datum`` is set.
   * Fail if the datum is of another planet than the input cloud.
+
+stereo_gui (:numref:`stereo_gui`):
+  * Bugfix: polygons, shapefiles, contours, and profile lines were not
+    drawn in ASP 3.8.0.
+  * Draw each pixel centered at its integer coordinates, so polygons, interest
+    points, and georeferenced vector data line up correctly with the image.
+  * A pixel is part of a selected region or stereo crop window if its center is
+    inside the region. The proj window printed for a selection covers the
+    selected pixels exactly.
 
 Misc:
   * ``image_calc`` correctly reads the first band of a multi-band image.
@@ -362,7 +396,7 @@ dem2gcp (:numref:`dem2gcp`):
     and Up (:numref:`dem2gcp`).
 
 dem_mosaic (:numref:`dem_mosaic`):
-  * By default, smooth Euclidean blending weights are used. These 
+  * By default, smooth Euclidean blending weights are used. These
     behave better at irregular boundaries. The previous weights are available
     with ``--grassfire-weights`` (:numref:`dem_mosaic_blending_weights`).
   * Improved ``dem_mosaic`` priority blending in tricky situations with holes

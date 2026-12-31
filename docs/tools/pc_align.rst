@@ -128,6 +128,13 @@ Point-to-Plane ICP at all points rather than about a tenth of them. This
 option is not necessary most of the time, but may result in better
 alignment at the expense of using more memory and processing time.
 
+When both clouds are DEMs and the method is ``point-to-plane`` or
+``similarity-point-to-plane``, each source point is taken at a random position
+within its pixel, and each reference point gets its own normal from the
+reference DEM grid. Then the horizontal translation is not pulled toward the
+offset between the two grids. The error statistics (:numref:`pc_align_error`)
+are for the sampled positions.
+
 The default alignment transform is rigid, that is, a combination of rotation and
 translation. It is also possible to solve for a scale change, by setting
 ``--alignment-method`` to ``similarity-point-to-plane`` or
@@ -972,6 +979,11 @@ Command-line options for pc_align
 
 --highest-accuracy
     Compute with highest accuracy for point-to-plane (can be much slower).
+    The normals are then computed at all reference points. As of build
+    2026/12 (:numref:`release`), when both clouds are DEMs, each reference
+    point gets its own normal from the reference DEM grid (:numref:`pc_icp`).
+    That gives the accuracy this option used to provide, at the default memory
+    use, so the option then has no effect.
 
 --datum <string>
     Sets the datum for CSV files.

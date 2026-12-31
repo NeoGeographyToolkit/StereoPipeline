@@ -13,7 +13,7 @@
 # include/asp) - the nightly rebuilds those from source into a separate
 # installDir. It KEEPS the inline deps (libnabo, libpointmatcher, fgr/FGR, geoid/
 # libegm2008) + theia/voxblox/texrecon/cgal headers - the ASP source build needs
-# them (build_test_linux_arm.sh only builds libelas inline). BLAS is openblas
+# them (build_test.sh only builds libelas inline). BLAS is openblas
 # (aarch64 blis 2.0 aborts at runtime in a VM).
 
 set -e
@@ -37,7 +37,7 @@ echo "Packing python_isis10..."
 conda pack -n python_isis10 -o python_isis10.tar.gz --n-threads 4 --force
 
 # GitHub release assets cap at 2 GB. Split asp_deps if needed into 2 GB parts
-# named asp_deps_p1.tar.gz, asp_deps_p2.tar.gz (build_test_linux_arm.sh does
+# named asp_deps_p1.tar.gz, asp_deps_p2.tar.gz (build_test.sh does
 # `cat asp_deps_p*.tar.gz | tar xzf -`). If it fits, just rename to _p1.
 sz=$(stat -c %s asp_deps.tar.gz 2>/dev/null || stat -f %z asp_deps.tar.gz)
 if [ "$sz" -gt 1900000000 ]; then

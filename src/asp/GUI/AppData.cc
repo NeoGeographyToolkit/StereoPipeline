@@ -154,10 +154,19 @@ vw::BBox2 AppData::world2image_trans(vw::BBox2 const& R, int imageIndex) const {
     return world2image[imageIndex].point_to_point_bbox(flip_in_y(R));
   }
 
-  // Image
+  // Image. Map the box edges point by point, without rounding to integer
+  // pixels, as the box may be a selection that must stay sub-pixel exact.
   if (!use_georef)
     return R;
-  return world2image[imageIndex].point_to_pixel_bbox(flip_in_y(R));
+  std::vector<vw::Vector2> points;
+  vw::sample_float_box(R, points);
+  vw::BBox2 out;
+  for (auto const& P: points) {
+    try {
+      out.grow(world2image_trans(P, imageIndex));
+    } catch (...) {}
+  }
+  return out;
 }
 
 // The reverse of world2image_trans()
@@ -194,9 +203,28 @@ vw::BBox2 AppData::image2world_trans(vw::BBox2 const& R, int imageIndex) const {
     return flip_in_y(image2world[imageIndex].point_to_point_bbox(R));
   }
 
+  // Image. Map the box edges point by point, without rounding to integer
+  // pixels, as the box may be a selection that must stay sub-pixel exact.
   if (!use_georef)
     return R;
-  return flip_in_y(image2world[imageIndex].pixel_to_point_bbox(R));
+  std::vector<vw::Vector2> points;
+  vw::sample_float_box(R, points);
+  vw::BBox2 out;
+  for (auto const& P: points) {
+    try {
+      out.grow(image2world_trans(P, imageIndex));
+    } catch (...) {}
+  }
+  return out;
+}
+
+// The region in world coordinates covered by a layer. Image pixel centers
+// are at integer coordinates, so pixel i covers [i - 0.5, i + 0.5].
+vw::BBox2 AppData::worldBox(int imageIndex) const {
+  vw::BBox2 B = images[imageIndex].image_bbox;
+  if (!images[imageIndex].isPolyOrCsv() && !B.empty())
+    B -= vw::Vector2(0.5, 0.5);
+  return image2world_trans(B, imageIndex);
 }
 
 // Convert from world coordinates to projected coordinates in given geospatial

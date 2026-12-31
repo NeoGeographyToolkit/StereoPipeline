@@ -88,6 +88,11 @@ namespace asp {
   // Convert a BBox2 object to a QRect object.
   QRect bbox2qrect(vw::BBox2 const& B);
 
+  // Pixel i covers [i - 0.5, i + 0.5]. Find the pixels whose centers are in
+  // a box in pixel coordinates, and the area covered by a box of pixels.
+  vw::BBox2i pixelsInBox(vw::BBox2 const& B);
+  vw::BBox2 pixelArea(vw::BBox2i const& B);
+
   // Save a hillshaded file
   bool write_hillshade(vw::GdalWriteOptions const& opt,
                        bool have_gui,

@@ -129,7 +129,7 @@ MainWidget::MainWidget(QWidget *parent,
     }
 
     // Grow the world box to fit all the images
-    BBox2 B = app_data.image2world_trans(app_data.images[i].image_bbox, i);
+    BBox2 B = app_data.worldBox(i);
     m_world_box.grow(B);
 
     // The first existing vector layer in the current widget becomes
@@ -520,8 +520,7 @@ void MainWidget::zoomToImage(int imageIndex) {
   bringImageOnTop(imageIndex);
 
   // Set the view window to be the region encompassing the image
-  BBox2 world_box = app_data.image2world_trans(
-    app_data.images[imageIndex].image_bbox, imageIndex);
+  BBox2 world_box = app_data.worldBox(imageIndex);
   double aspect = double(m_window_width) / m_window_height;
   m_current_view = vw::expandBoxToRatio(world_box, aspect);
 
@@ -614,7 +613,12 @@ bool MainWidget::get_crop_win(QRect & win) {
     return false;
   }
 
-  win = bbox2qrect(app_data.world2image_trans(m_stereoCropWin, m_beg_image_id));
+  BBox2i P = pixelsInBox(app_data.world2image_trans(m_stereoCropWin, m_beg_image_id));
+  if (P.empty()) {
+    popUp("The region selected for stereo contains no pixel centers.");
+    return false;
+  }
+  win = QRect(P.min().x(), P.min().y(), P.width(), P.height());
   return true;
 }
 
@@ -730,15 +734,16 @@ void MainWidget::renderGeoreferencedImage(double scale_out,
       if (skip_drawn && drawn_already(x, y) != 0 && !has_csv)
         continue;
 
-      // p is in pixel coordinates of image i
+      // p is in pixel coordinates of image i. Sample the screen pixel at its
+      // center, as polygons and matches are drawn at continuous coordinates.
       Vector2 p;
       if (can_cache) {
-        double col = double(x)/double(rate);
-        double row = double(y)/double(rate);
+        double col = (x + 0.5)/double(rate);
+        double row = (y + 0.5)/double(rate);
         p = screen2world_cache_interp(col, row);
       } else {
         // Convert from a pixel as seen on screen to the world coordinate system
-        Vector2 world_pt = screen2world(Vector2(x, y));
+        Vector2 world_pt = screen2world(Vector2(x + 0.5, y + 0.5));
 
         try {
           p = app_data.world2image_trans(world_pt, image_index);
@@ -747,8 +752,9 @@ void MainWidget::renderGeoreferencedImage(double scale_out,
         }
       }
 
-      // Convert to scaled image pixels and snap to integer value
-      p = floor(p/scale_out);
+      // Pixel (i, j) has its center at (i, j) and spans [i - 0.5, i + 0.5].
+      // A pixel at the subsampled level covers scale_out full-res pixels.
+      p = floor((p + Vector2(0.5, 0.5))/scale_out);
 
       int px = p.x() - region_out.min().x();
       int py = p.y() - region_out.min().y();
@@ -917,8 +923,7 @@ void MainWidget::drawImage(QPainter* paint) {
 
     // The portion of the image in the current view.
     BBox2 curr_world_box = m_current_view;
-    BBox2 B = app_data.image2world_trans(app_data.images[i].image_bbox, i);
-    curr_world_box.crop(B);
+    curr_world_box.crop(app_data.worldBox(i));
 
     // This is a bugfix for the case when the world boxes
     // of images do not overlap.
@@ -958,10 +963,9 @@ void MainWidget::drawImage(QPainter* paint) {
     // Go from world coordinates to pixels in the current image.
     BBox2 image_box = app_data.world2image_trans(curr_world_box, i);
 
-    // Grow a bit to integer, as otherwise strange things happen
-    // when zooming in too close
-    image_box.min() = floor(image_box.min());
-    image_box.max() = ceil(image_box.max());
+    // Indices of the pixels whose area [i - 0.5, i + 0.5] meets this box
+    image_box.min() = floor(image_box.min() + Vector2(0.5, 0.5));
+    image_box.max() = ceil(image_box.max() + Vector2(0.5, 0.5));
 
     // Since the image portion contained in image_box could be huge, but the
     // screen area small, render a sub-sampled version of the image for speed.
@@ -1024,9 +1028,16 @@ void MainWidget::drawImage(QPainter* paint) {
     paint->setOpacity(app_data.images[i].opacity);
 
     if (!app_data.use_georef) {
-      // This is a regular image, no georeference, just pass it to the Qt painter
-      QRect rect(screen_box.min().x(), screen_box.min().y(),
-                  screen_box.width(), screen_box.height());
+      // No georeference. Place the clip at the exact area of its pixels. Pixel
+      // k at this level covers full-res pixels from k*scale_out, each pixel
+      // centered at its integer index. The last one may be partial.
+      Vector2 a = scale_out * Vector2(region_out.min());
+      Vector2 b = scale_out * Vector2(region_out.max());
+      b.x() = std::min(b.x(), app_data.images[i].image_bbox.max().x());
+      b.y() = std::min(b.y(), app_data.images[i].image_bbox.max().y());
+      BBox2 clip_area(a - Vector2(0.5, 0.5), b - Vector2(0.5, 0.5));
+      BBox2 S = world2screen(app_data.image2world_trans(clip_area, i));
+      QRectF rect(S.min().x(), S.min().y(), S.width(), S.height());
       paint->drawImage(rect, qimg);
     } else {
       MainWidget::renderGeoreferencedImage(scale_out, i, paint, has_csv, qimg,
@@ -1444,8 +1455,9 @@ void MainWidget::hideImagesNotInRegion() {
 
     int image_it = m_filesOrder[j];
     std::string fileName = app_data.images[image_it].name;
-    BBox2i image_box = app_data.world2image_trans(m_stereoCropWin, image_it);
-    image_box.crop(BBox2(0, 0, app_data.images[image_it].img().cols(),
+    BBox2i image_box
+      = pixelsInBox(app_data.world2image_trans(m_stereoCropWin, image_it));
+    image_box.crop(BBox2i(0, 0, app_data.images[image_it].img().cols(),
                           app_data.images[image_it].img().rows()));
 
     if (image_box.empty())
@@ -1602,8 +1614,11 @@ void MainWidget::saveScreenshot() {
 
 }
 
+// The input is a box of pixels, such as from --left-image-crop-win
 void MainWidget::setCropWin(vw::BBox2 const& stereoCropWin) {
-  m_stereoCropWin = stereoCropWin;
+  vw::BBox2i P(round(stereoCropWin.min().x()), round(stereoCropWin.min().y()),
+               round(stereoCropWin.width()), round(stereoCropWin.height()));
+  m_stereoCropWin = app_data.image2world_trans(pixelArea(P), m_beg_image_id);
 }
 
 } // namespace asp

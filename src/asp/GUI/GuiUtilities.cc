@@ -109,6 +109,26 @@ QRect bbox2qrect(BBox2 const& B){
                round(B.width()), round(B.height()));
 }
 
+// Pixel i covers [i - 0.5, i + 0.5]. Find the pixels whose centers are in
+// a box in pixel coordinates.
+vw::BBox2i pixelsInBox(vw::BBox2 const& B) {
+  if (B.empty())
+    return vw::BBox2i();
+  vw::Vector2i a(ceil(B.min().x()), ceil(B.min().y()));
+  vw::Vector2i b(floor(B.max().x()) + 1, floor(B.max().y()) + 1);
+  if (b.x() <= a.x() || b.y() <= a.y())
+    return vw::BBox2i();
+  return vw::BBox2i(a, b);
+}
+
+// The area covered by a box of pixels, with the max corner exclusive
+vw::BBox2 pixelArea(vw::BBox2i const& B) {
+  if (B.empty())
+    return vw::BBox2();
+  return vw::BBox2(vw::Vector2(B.min()) - vw::Vector2(0.5, 0.5),
+                   vw::Vector2(B.max()) - vw::Vector2(0.5, 0.5));
+}
+
 bool write_hillshade(vw::GdalWriteOptions const& opt,
                      bool have_gui,
                      double azimuth, double elevation,
@@ -170,9 +190,6 @@ bool write_hillshade(vw::GdalWriteOptions const& opt,
   return true;
 }
 
-// TODO(oalexan1): The 0.5 bias may be the wrong thing to do. Need to test
-// more overlaying an image which is above threshold in a rectangular region
-// and below it outside that region
 void contour_image(DiskImagePyramidMultiChannel const& img,
                    vw::GeoReference const & georef,
                    double threshold,
@@ -217,13 +234,10 @@ void contour_image(DiskImagePyramidMultiChannel const& img,
     std::vector<double> xv(contours[k].size()), yv(contours[k].size());
     for (size_t vIter = 0; vIter < contours[k].size(); vIter++) {
 
-      // We would like the contour to go through the center of the
-      // pixels not through their upper-left corners. Hence add 0.5.
-      double bias = 0.5;
-      
-      // Note how we flip x and y, because in our GUI the first
+      // The contour goes through pixel centers, which are at integer
+      // coordinates. Note how we flip x and y, because in our GUI the first
       // coordinate is the column.
-      Vector2 S(contours[k][vIter].y + bias, contours[k][vIter].x + bias);
+      Vector2 S(contours[k][vIter].y, contours[k][vIter].x);
 
       // The GUI expects the contours to be in georeferenced coordinates
       S = georef.pixel_to_point(S);

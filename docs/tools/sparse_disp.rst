@@ -26,23 +26,10 @@ Installation
 As of the 2026/06 build (:numref:`release`), the needed Python modules ship with
 ASP, so no separate installation or environment setup are required.
 
-For older builds, the ``numpy``, ``scipy``, and ``gdal`` Python modules must be
-available. It is important to use the same version of ``python``, ``numpy``, and
-``gdal`` as in ASP. Make adjustments below and then run::
-
-    conda create -n sparse_disp -c conda-forge \
-      python=3.12.2 numpy=1.26.4 gdal=3.8.1 scipy
-
-ASP is told where to find these modules via::
-
-    export ASP_PYTHON_MODULES_PATH=$HOME/miniconda3/envs/sparse_disp/lib/python3.x/site-packages
-
-Adjust the ``conda`` installation location and ``python`` version as needed.
-
-If ASP is installed with ``conda`` (:numref:`conda_intro`), and the ISIS version
-is at least 9.0.0, the ASP environment already has all the needed modules. Then
-``ASP_PYTHON_MODULES_PATH`` can point to the ``site-packages`` directory of the
-ASP conda environment.
+Older builds need ``numpy``, ``scipy``, and ``gdal`` installed in a separate
+conda environment, with the same ``python``, ``numpy``, and ``gdal`` versions as
+in ASP. The variable ``ASP_PYTHON_MODULES_PATH`` must then point to the
+``site-packages`` directory of that environment.
 
 .. _dsub_match:
 
@@ -117,22 +104,26 @@ different methods.
   refinement fails, the mode 20 result is kept.
 - 22: As 21, but the template may also stretch, shear, and rotate (an affine
   map).
+- 23: Mode 20, then phase correlation with the subspace method of
+  :cite:`hoge2003subspace`. The normalized cross-power spectrum of the
+  template and the matching patch is approximated by a rank-one matrix, and a
+  line is fit to the phase of each of its two factors, giving the shift along
+  each axis.
+- 24: Mode 20, then the correlation peak is located with the upsampled discrete
+  Fourier transform of :cite:`guizar2008efficient`. The cross-power spectrum is
+  divided by the square root of its magnitude, as in the generalized
+  cross-correlation of :cite:`knapp1976generalized`.
 
-Modes 20, 21, and 22 are in order of increasing accuracy and run time.
+In modes 21 to 24, if the refinement fails, the mode 20 result is kept. Modes
+23 and 24 resample the second image at the current offset and repeat, until the
+offset changes by less than 0.001 pixels.
 
-In tests on 2048 x 2048 pixel images with known sub-pixel shifts, the bias of
-mode 20 was up to 0.02 pixels and its spread up to 0.04 pixels, for an image
-matched to a shifted copy of itself. Mode 21 reduced these to about 0.001
-pixels. Between an optical image and lidar intensity, mode 21 roughly halved the
-spread of mode 20.
-
-When the template is also slightly rotated or stretched, as with terrain relief
-or a different view, the shift-only modes 20 and 21 lose accuracy. With a 2
-degree rotation and a 2% scale, their spread was about 0.2 pixels, while mode 22
-stayed below 0.001 pixels (same image) and 0.04 pixels (optical vs lidar).
-
-Mode 22 is recommended for accurate matches. It takes about twice as long as
-mode 20, and only a little longer than mode 21.
+Which mode is best depends on the images. In short, mode 22 is recommended
+when the images may differ by rotation or scale, such as from terrain relief or
+a different view. For orthoimages of the same view, modes 21 and 24 were as
+precise and gave fewer outliers on changing ground. Mode 24 is the one to use
+after the HOPC cost (:numref:`sparse_disp_cost_mode`). On real images, modes 23
+and 24 were on par with the COSI-Corr correlator :cite:`leprince2007automatic`.
 
 The option ``--left-right-tol`` removes false matches. Each found location in
 the second image is matched back to the first, over the same search range, and the
@@ -140,6 +131,16 @@ match is kept only if the two offsets agree within this many pixels. A value of 
 removed about 2% of the matches between optical and lidar images. That halved the
 share of errors above 1 pixel, and reduced the 99th percentile error from 5.6 to
 1.1 pixels. The check adds 35% to 85% to the run time.
+
+The option ``--median-test`` removes matches whose offset differs from those of
+their neighbors, with the normalized median test of
+:cite:`westerweel2005universal`. The offset of each match is compared to the
+median offset of its 8 nearest matches, scaled by the median deviation of
+these from their median, plus 0.1 pixels for noise. A match is removed if this
+ratio exceeds the given threshold along either axis. A value of 2 is typical.
+On real images that change over time it reduced the share of matches off by
+over half a pixel by 2 to 6 times. It is fast, and applies to the matches
+written with ``--save-match-file`` and ``--match-points-geopackage``.
 
 .. _sparse_disp_cost_mode:
 
@@ -188,9 +189,12 @@ It can be omitted for speed, if the matches are used by a tool that is robust to
 outliers, such as bundle adjustment (:numref:`how_ba_works`).
 
 HOPC searches the full range at full resolution, so the search range should be
-small. A template of 100 pixels is recommended. Only subpixel modes 0 and 20 are
-supported. Modes 21 and 22 count on the two images having similar intensities,
-which is not the case where HOPC is needed.
+small. A template of 100 pixels is recommended. Subpixel modes 0, 20, 23, and
+24 are supported. Modes 21 and 22 count on the two images having similar
+intensities, which is not the case where HOPC is needed. Mode 24 is
+recommended. It worked well when the contrast was inverted between the images,
+but neither it nor mode 23 helped between lidar intensity and a hillshade of
+the lidar DSM, where mode 20 was better.
 
 HOPC was tested by matching a PlanetScope NIR image, mapprojected at 3 m, to
 three lidar products on the same grid, over 4.5 km of urban area. The table
@@ -415,7 +419,9 @@ Command-line options
     Sub-pixel refinement of the correlation peak. 0 = none, the peak stays at the
     integer location (as used for the low-resolution seed). 20 = a parabola along
     each axis. 21 = as 20, then a Lucas-Kanade refinement of the shift. 22 = as
-    21, with an affine template. See :numref:`sparse_disp_subpixel`.
+    21, with an affine template. 23 = as 20, then phase correlation with the
+    subspace method. 24 = as 20, then phase correlation with the upsampled DFT.
+    See :numref:`sparse_disp_subpixel`.
 
 --left-right-tol <float (default: -1)>
     If positive, match each found location in the second image back to the first,
@@ -454,6 +460,10 @@ Command-line options
     (:numref:`txt_format`), instead of a binary ``.match`` file. The name is the
     same but ends in ``.txt``. The uncertainty is the per-match ``sigma`` (see
     ``--metric``).
+
+--median-test <float (default: -1)>
+    If positive, remove the matches that fail the normalized median test, with
+    this threshold. 2 is typical. See :numref:`sparse_disp_subpixel`.
 
 --max-offset-from-median <float (default: -1)>
     If positive, remove the matches whose offset differs from the median offset

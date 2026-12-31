@@ -5,18 +5,22 @@ Registering satellite images to a lidar reference
 
 This example shows how to register satellite images with RPC cameras
 (:numref:`rpc`) to an airborne lidar survey, which consists of a dense 3D point
-cloud with an intensity value for each point. Ground control points (GCP) are
-made from matches between the images and the lidar intensity image.
-
-The images are registered first one at a time, and then all together, with tie
-points between them. Three cases are compared: GCP on only one image, versus a
-few GCP on each image, versus many GCP on each image.
+cloud with an intensity value for each point. This is done with ground control
+points (GCP), made automatically from matches between the camera images and the
+lidar intensity image. The images can be registered to the lidar individually
+or jointly.
 
 The data are 47 overlapping near-nadir images of the same city, taken over a
 year, with a ground sample distance (GSD) of about 3 m. The lidar point cloud
-was gridded at 1 m into a DSM and an intensity image. With the vendor RPC
-cameras, the images are 0.65 - 2.2 m away from the lidar in the ground plane,
-with a median of 1.7 m.
+was gridded at 1 m into a DSM and an intensity image.
+
+With the vendor RPC cameras, the images are 0.65 - 2.2 m away from the lidar
+in the ground plane, with a median of 1.7 m. After registering each image
+individually, the median offset against the lidar goes down to 0.04 m, and
+after registering them jointly it is 0.18 m. A smooth distortion of 1 - 2 m
+inside each image remains, which a rigid camera motion cannot remove.
+
+This expects the ASP build of 2026-12-25 or later (:numref:`release`).
 
 Preparing the reference
 ~~~~~~~~~~~~~~~~~~~~~~~
@@ -40,6 +44,10 @@ Each image is mapprojected onto the lidar DSM with its RPC camera, with
       --t_projwin xmin ymin xmax ymax --gdal-tap \
       lidar_dsm_3m.tif image.tif image_map.tif
 
+The option ``--gdal-tap`` puts the pixels on the same grid as the input lidar.
+The registration does not need this, but without it the validation below would
+show a half-pixel offset, which comes only from how the two grids are defined.
+
 The file ``image.tif`` has both the image and the RPC camera, which otherwise
 would be given as a separate file after the image. The values passed to
 ``--t_projwin`` are the footprint of the image, in the projection of the DSM.
@@ -57,14 +65,19 @@ The mapprojected image is matched to the lidar intensity image with
       --max-offset-from-median 5               \
       --save-match-file
 
-This writes the match file ``sd/run-image_map__lidar_int_3m.match``. The option
-``--max-offset-from-median`` removes false matches, here about 6% of them. The
-option ``--left-right-tol`` is another way to do that.
+This writes the match file ``sd/run-image_map__lidar_int_3m.match``.
 
 In the near-infrared band, the lidar intensity looks similar to the image, so
 the default normalized cross-correlation works well. If only the DSM is
 available, or the reference looks very different from the image, use the
 ``--cost-mode hopc`` option (:numref:`sparse_disp_cost_mode`).
+
+The option ``--max-offset-from-median`` removes the matches whose offset
+differs from the median offset by more than the given number of pixels, here
+about 6% of them. The option ``--left-right-tol`` removes another kind of
+false match, one that does not return to the same place when matched back from
+the second image. It adds 35 - 85% to the run time. The two options can be
+used together.
 
 Making GCP
 ~~~~~~~~~~
@@ -86,29 +99,97 @@ from the raw image::
 This produces tens of thousands of GCP per image. Inspect them with
 :ref:`stereo_gui` (:numref:`stereo_gui_vwip_gcp`).
 
-One image at a time
-~~~~~~~~~~~~~~~~~~~
+Single image registration
+~~~~~~~~~~~~~~~~~~~~~~~~~
 
-With GCP on every image, each camera is adjusted on its own::
+With the GCP made above, the camera of each image is adjusted on its own::
 
     bundle_adjust -t rpc image.tif image.gcp \
       --fix-gcp-xyz --num-iterations 100     \
       -o ba/run
 
-Then the image is mapprojected again with ``--bundle-adjust-prefix ba/run``.
+Then the image is mapprojected again with the adjusted camera::
 
-For the 47 images, this brings the median offset to the lidar from 1.7 m to
-under 0.2 m.
+    mapproject -t rpc --tr 3                     \
+      --t_projwin xmin ymin xmax ymax --gdal-tap \
+      --bundle-adjust-prefix ba/run              \
+      lidar_dsm_3m.tif image.tif image_map_ba.tif
 
-Many images together
-~~~~~~~~~~~~~~~~~~~~
+Validation
+^^^^^^^^^^
+
+The lidar intensity is first cropped to the footprint of the mapprojected
+image, so that both are on the same grid::
+
+    gdal_translate -projwin xmin ymax xmax ymin \
+      lidar_int_3m.tif lidar_int_crop.tif
+
+The mapprojected image, before and after the adjustment, is matched to the
+cropped lidar intensity, with the matches saved as text::
+
+    sparse_disp image_map_ba.tif lidar_int_crop.tif \
+      ev/run -x 16 -y 16                            \
+      --coarse 32 --fine 32                         \
+      --subpixel-mode 20                            \
+      --save-match-file --matches-as-txt
+
+Each line of the text file has ``x1 y1 sigma1 x2 y2 sigma2``. The offset of a
+match is ``(x2 - x1, y2 - y1)``, in pixels, as the two images are on the same
+grid. The median of the offsets is the remaining shift of the image, and their
+normalized median absolute deviation (NMAD) is the spread.
+
+For a dense map of the offsets, the two images can also be correlated at each
+pixel, with :ref:`parallel_stereo` used as a plain correlator
+(:numref:`correlator-mode`)::
+
+    parallel_stereo --correlator-mode        \
+      --stereo-algorithm asp_mgm             \
+      --subpixel-mode 2                      \
+      --corr-seed-mode 0                     \
+      --corr-search -8 -8 8 8                \
+      --individually-normalize               \
+      image_map_ba.tif lidar_int_crop.tif    \
+      dense/run
+
+    disparitydebug --raw dense/run-F.tif
+
+This writes the horizontal and vertical components of the offset as
+``dense/run-F-H.tif`` and ``dense/run-F-V.tif``. Subpixel mode 9 is several
+times faster, but its subpixel values cluster around two values, so it is good
+for maps only. Use the sparse matches for the numbers.
+
+.. figure:: ../images/lidar_registration_dense.png
+   :name: lidar_registration_dense
+
+   Offset of one of the 47 images to the lidar, in meters, from the dense
+   correlation, shown as medians of 64 x 64 pixel blocks. Top: before the
+   adjustment. Bottom: after. Left: the horizontal component (positive east).
+   Right: the vertical component (positive south). Before, the medians are
+   -1.40 m and -1.62 m, with an NMAD of 1.69 m and 1.80 m. After, the medians
+   are -0.02 m and -0.07 m, with an NMAD of 1.46 m and 1.66 m.
+
+For the 47 images, each registered separately, the median offset to the lidar
+(the length of the median match offset) goes from 1.69 m to 0.04 m, with a
+90th percentile of 0.08 m. The spread of the offsets within each image goes
+down only a little, from an NMAD of about 1.1 - 1.4 m to 0.9 - 1.3 m. It comes
+from a smooth pattern of 1 - 2 m inside each image, which a rigid camera
+motion cannot remove (:numref:`lidar_registration_dense`).
+
+The adjustment can move the camera far, by a median of 100 m here and up to
+950 m, with a matching change in pointing. That keeps the bulk of the image in
+place, but moves ground at other heights. In one image, ground 300 - 600 m
+above the city moved by 1 - 2 m. The option ``--camera-position-uncertainty
+3,3`` of ``bundle_adjust`` (:numref:`ba_cam_constraints`) kept the camera
+within 20 m and removed most of that, at the cost of a slightly larger spread
+elsewhere.
+
+Joint registration
+~~~~~~~~~~~~~~~~~~
 
 The images are then adjusted together, with tie points between them and a DEM
-constraint to keep the heights in place. This makes the images agree with each
-other. Three cases are compared: GCP on every image (all those made above), a
-few GCP on each image, and a few GCP on only one image. The last two stand for
-the common case where few GCP can be found, for example where the ground changes
-a lot.
+constraint to keep the heights in place. The process is similar: the GCP of
+each image are made as above, then tie points are found between the images,
+then all images are adjusted at once.
 
 Tie points
 ^^^^^^^^^^
@@ -123,6 +204,7 @@ taken on different dates::
       --mapprojected-data-list map_images.txt      \
       --auto-overlap-params "lidar_dsm_3m.tif 15"  \
       --ip-per-tile 300 --matches-per-tile 100     \
+      --ip-detect-method 0                         \
       --heights-from-dem lidar_dsm_3m.tif          \
       --heights-from-dem-uncertainty 2.0           \
       --num-iterations 100                         \
@@ -133,7 +215,7 @@ Only the match files of this run are used later.
 The joint adjustment
 ^^^^^^^^^^^^^^^^^^^^
 
-With all the GCP of every image::
+All the GCP of every image are used::
 
     bundle_adjust -t rpc                           \
       --image-list images.txt                      \
@@ -149,135 +231,27 @@ With all the GCP of every image::
 The option ``--max-gcp-to-tri-points-ratio 1`` keeps a random subset of at most
 as many GCP as tie points, so the GCP do not dominate (:numref:`gcp_vs_tri`).
 
-With few GCP, here ``few.gcp`` holds 10 GCP on one of the images, spread over
-it::
+Validation
+^^^^^^^^^^
 
-    bundle_adjust -t rpc                           \
-      --image-list images.txt                      \
-      --camera-list images.txt                     \
-      few.gcp --fix-gcp-xyz                        \
-      --match-files-prefix ba_tie/run              \
-      --heights-from-dem lidar_dsm_3m.tif          \
-      --heights-from-dem-uncertainty 200           \
-      --num-iterations 100                         \
-      -o ba_few/run
+Each image is mapprojected with its adjusted camera and matched to the lidar as
+above. The agreement between images is measured the same way, by matching the
+mapprojected images of each overlapping pair to each other, on their overlap.
 
-Results
-^^^^^^^
+=========================  ================  ==================
+Cameras                    Offset to lidar   Image to image
+=========================  ================  ==================
+Vendor RPC                 1.69 m            1.17 m
+Joint adjustment           0.18 m            0.76 m
+=========================  ================  ==================
 
-The offset of each image to the lidar is the median of its match offsets
-(see the evaluation below).
+The values are medians over the 47 images, and over the 1023 overlapping pairs
+with enough matches.
 
-=========================  =============  ===============  ========
-Cameras                    Median offset  90th percentile  Max
-=========================  =============  ===============  ========
-Vendor RPC                 1.69 m         2.01 m           2.17 m
-10 GCP on one image        0.98 m         1.70 m           2.65 m
-GCP on every image         0.18 m         0.33 m           0.42 m
-=========================  =============  ===============  ========
-
-.. figure:: ../images/lidar_registration_offsets.png
-   :name: lidar_registration_offsets
-
-   Offset of each of the 47 images to the lidar, in meters, with the vendor
-   cameras (gray), with 10 GCP on one image (blue), and with GCP on every image
-   (green). The images are sorted by the blue value. The star marks the image
-   with the GCP.
-
-The few GCP remove about 40% of the offset. The image with the GCP is itself
-still 0.7 m off, as its tie points to the other 46 images outweigh 10 GCP. Of
-the other images, some come within 0.5 m of the lidar, and some end up worse
-than with the vendor cameras. This run used a GCP pixel sigma of 0.1, and a
-pixel sigma of 1 does about the same (see below).
-
-Lessons and limitations
-^^^^^^^^^^^^^^^^^^^^^^^
-
-Several settings were tried. Each was scored by how far its cameras land from
-those of the joint adjustment with GCP on every image, as a median over each
-image and then over all images (:ref:`cam_test`, see below). With tie points
-and no GCP, this difference is 0.37 pixels, or 1.1 m.
-
-The ``--heights-from-dem`` constraint (:numref:`heights_from_dem`) ties each
-triangulated point, in all three coordinates, to where the rays from the input
-cameras meet the DEM. With the input cameras off by 1 - 2 m, all these points
-are off by as much horizontally, and the constraint holds the images in place.
-With ``--heights-from-dem-uncertainty`` of 10 or 50 m, the 10 GCP made no
-difference. With 200 m, the difference went down to 0.30 pixels.
-
-Loosening the DEM constraint further made things worse (0.4 - 0.9 pixels at
-1000 m and above, or with no DEM constraint). The heights of the points then
-drift, the images see the ground at slightly different angles, and a height
-error turns into a horizontal one. The camera centers moved by hundreds of
-meters, with rotations that nearly cancel this on the ground. Constraining only
-the height to the DEM, with ``--use-lon-lat-height-gcp-error`` (the DEM
-uncertainty is then in degrees for latitude and longitude), also made it worse.
-
-Making the GCP pixel sigma smaller did not help. The GCP pixel residuals get the
-same robust cost function as the tie points (``--robust-threshold``, applied to
-the residual divided by its sigma). With a pixel sigma of 0.1, a GCP residual of
-0.6 pixels counts as 6 sigma, and the GCP is treated almost as an outlier.
-Raising ``--robust-threshold`` to 2, so that the GCP count more, did not help
-either. Five GCP did about as well as ten.
-
-Without ``--heights-from-dem``, the ``--tri-weight`` constraint plays the same
-role as the DEM constraint. Its default of 0.1 ties each point to its initial
-position with a sigma of the GSD divided by 0.1, here 30 m. Setting it to 0.001,
-with no DEM constraint, made things worse (0.48 pixels), for the same reason as
-a loose DEM constraint.
-
-Two passes, first with the tie points and GCP only, then adding the DEM
-constraint (:numref:`ba_gcp_balance`), did not help here either (0.38 pixels,
-and 0.55 pixels with ``--tri-weight 0.001`` in the first pass). That approach
-works when the images agree well with each other, but here each image has its
-own small distortion, as discussed next.
-
-The main limit is how well the images agree with each other. A correction of
-the RPC camera of each image is close to a rigid shift and rotation, and cannot
-remove the small distortion inside each image. So overlapping images agree only
-to about 0.8 m with each other, with or without GCP. An image with no GCP is
-then off by about that much, as it is held in place only by tie points to the
-others. The best few-GCP result, 0.30 pixels (0.9 m), is close to this.
-
-In short:
-
-- More GCP give better results. GCP on each image bring each image to within
-  about 0.2 m of the lidar (as a median). GCP on one image remove the shift
-  common to all images, and the other images stay within about 1 m.
-- As a rule of thumb, use at least 5 to 10 GCP spread over each image. This
-  count per image was not tested here, as the runs with GCP on every image used
-  thousands of them.
-- With few GCP and a DEM constraint, use a ``--heights-from-dem-uncertainty``
-  of a few hundred meters, not 10 m, and keep the GCP pixel sigma at 1.
-- Do not loosen the DEM constraint much further, or remove it, as the heights
-  then drift.
-
-Evaluation
-~~~~~~~~~~
-
-Each image is mapprojected with the adjusted cameras and matched to the lidar
-intensity, as before, but with the matches saved as text::
-
-    sparse_disp image_map_ba.tif lidar_int_3m.tif \
-      ev/run -x 16 -y 16                          \
-      --coarse 32 --fine 32                       \
-      --subpixel-mode 20                          \
-      --save-match-file --matches-as-txt
-
-The median of the match offsets is the remaining shift of the image. For the
-images without GCP, the joint adjustment with GCP on every image is a good
-reference. The camera difference can be measured with :ref:`cam_test`, with no
-mapprojection::
-
-    cam_test --image image.tif                 \
-      --cam1 image.tif --cam2 image.tif        \
-      --session1 rpc --session2 rpc            \
-      --cam1-bundle-adjust-prefix ba_all/run   \
-      --cam2-bundle-adjust-prefix ba_few/run   \
-      --height-above-datum 600                 \
-      --sample-rate 200
-
-It prints the median pixel difference between the two cameras over the image.
+The joint adjustment brings the images within 0.18 m of the lidar, a little
+more than one at a time (0.04 m), as the tie points also pull the images
+toward each other. The images agree to about 0.8 m with each other at best, as
+a rigid camera motion cannot remove the small distortion inside each image.
 
 See also
 ~~~~~~~~
@@ -287,4 +261,3 @@ See also
   (:numref:`ba_gcp_balance`).
 - The CaSSIS example, which also balances GCP against a DEM constraint
   (:numref:`cassis_ba`).
-

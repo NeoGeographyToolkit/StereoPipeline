@@ -1,5 +1,5 @@
 // __BEGIN_LICENSE__
-//  Copyright (c) 2009-2013, United States Government as represented by the
+//  Copyright (c) 2009-2026, United States Government as represented by the
 //  Administrator of the National Aeronautics and Space Administration. All
 //  rights reserved.
 //
@@ -367,12 +367,127 @@ void load_csv(std::string const& file_name,
   return;
 }
 
+// The normal of a DEM at a pixel, in ECEF. Fit a plane by least squares to the
+// valid heights of the 3x3 window, or of the 5x5 window if fewer than 6 of the
+// 3x3 pixels are valid. If no plane can be fit, the normal is vertical.
+template<typename DemPixelType>
+vw::Vector3 dem_normal(vw::DiskImageView<DemPixelType> const& dem,
+                       vw::GeoReference const& dem_geo, DemPixelType nodata,
+                       std::int64_t i, std::int64_t j) {
+
+  double gx = 0.0;
+  double gy = 0.0;
+  double hc = dem(i, j);
+  for (int rad = 1; rad <= 2; rad++) {
+    // Sums for h - hc = a + gx * di + gy * dj, with di, dj the offsets in pixels
+    double n = 0;
+    double si = 0;
+    double sj = 0;
+    double sii = 0;
+    double sjj = 0;
+    double sij = 0;
+    double sh = 0;
+    double sih = 0;
+    double sjh = 0;
+    for (int di = -rad; di <= rad; di++) {
+      for (int dj = -rad; dj <= rad; dj++) {
+        std::int64_t c = i + di;
+        std::int64_t r = j + dj;
+        if (c < 0 || r < 0 || c >= dem.cols() || r >= dem.rows())
+          continue;
+        DemPixelType v = dem(c, r);
+        if (v == nodata || std::isnan(v) || std::isinf(v))
+          continue;
+        double h = double(v) - hc;
+        n += 1;
+        si += di;
+        sj += dj;
+        sii += di * di;
+        sjj += dj * dj;
+        sij += di * dj;
+        sh += h;
+        sih += di * h;
+        sjh += dj * h;
+      }
+    }
+    if (rad == 1 && n < 6)
+      continue;
+    Eigen::Matrix3d M;
+    M << n, si, sj, si, sii, sij, sj, sij, sjj;
+    if (n >= 3 && std::abs(M.determinant()) > 1e-9) {
+      Eigen::Vector3d x = M.ldlt().solve(Eigen::Vector3d(sh, sih, sjh));
+      gx = x[1];
+      gy = x[2];
+    }
+    break;
+  }
+
+  // The steps along the columns and rows, in ECEF
+  vw::Datum const& d = dem_geo.datum();
+  vw::Vector2 l0 = dem_geo.pixel_to_lonlat(vw::Vector2(i, j));
+  vw::Vector2 li = dem_geo.pixel_to_lonlat(vw::Vector2(i + 1, j));
+  vw::Vector2 lj = dem_geo.pixel_to_lonlat(vw::Vector2(i, j + 1));
+  vw::Vector3 p0 = d.geodetic_to_cartesian(vw::Vector3(l0[0], l0[1], hc));
+  vw::Vector3 up = d.geodetic_to_cartesian(vw::Vector3(l0[0], l0[1], hc + 1.0)) - p0;
+  vw::Vector3 ei = d.geodetic_to_cartesian(vw::Vector3(li[0], li[1], hc)) - p0;
+  vw::Vector3 ej = d.geodetic_to_cartesian(vw::Vector3(lj[0], lj[1], hc)) - p0;
+
+  // At a pole of a lon-lat grid a step along the columns does not move. Then
+  // use the horizontal direction perpendicular to the other step, with no slope.
+  double tol = 1e-6 * std::max(vw::norm_2(ei), vw::norm_2(ej));
+  if (vw::norm_2(ei) <= tol) {
+    ei = vw::cross_prod(ej, up);
+    gx = 0.0;
+  } else if (vw::norm_2(ej) <= tol) {
+    ej = vw::cross_prod(up, ei);
+    gy = 0.0;
+  }
+
+  vw::Vector3 nrm = vw::cross_prod(ei + gx * up, ej + gy * up);
+  double len = vw::norm_2(nrm);
+  if (!(len > 0.0) || std::isnan(len) || std::isinf(len))
+    return vw::normalize(up);
+  return nrm / len;
+}
+
+// Sample a DEM at a random position within pixel (i, j), with bilinear
+// interpolation, so the samples do not all have the same position relative to
+// the grid. Keep the pixel center if any of the four pixels around the random
+// position is invalid or outside the DEM.
+template<typename DemPixelType>
+void dem_random_subpixel(vw::DiskImageView<DemPixelType> const& dem,
+                         DemPixelType nodata, std::int64_t i, std::int64_t j,
+                         // Outputs
+                         DemPixelType & h, vw::Vector2 & pix) {
+
+  double dx = (double)std::rand()/(double)RAND_MAX - 0.5;
+  double dy = (double)std::rand()/(double)RAND_MAX - 0.5;
+  std::int64_t i0 = (dx < 0) ? i - 1 : i;
+  std::int64_t j0 = (dy < 0) ? j - 1 : j;
+  double wx = (i + dx) - i0;
+  double wy = (j + dy) - j0;
+  if (i0 < 0 || j0 < 0 || i0 + 1 >= dem.cols() || j0 + 1 >= dem.rows())
+    return;
+
+  DemPixelType v[4] = {dem(i0, j0), dem(i0 + 1, j0),
+                       dem(i0, j0 + 1), dem(i0 + 1, j0 + 1)};
+  for (int k = 0; k < 4; k++) {
+    if (v[k] == nodata || std::isnan(v[k]) || std::isinf(v[k]))
+      return;
+  }
+
+  h = (1.0 - wx) * (1.0 - wy) * v[0] + wx * (1.0 - wy) * v[1]
+    + (1.0 - wx) * wy * v[2] + wx * wy * v[3];
+  pix = vw::Vector2(i + dx, j + dy);
+}
+
 // Load a DEM
 template<typename DemPixelType>
 void load_dem_pixel_type(std::string const& file_name,
                          std::int64_t num_points_to_load, vw::BBox2 const& lonlat_box,
                          bool calc_shift, vw::Vector3 & shift,
-                         bool verbose, Eigen::MatrixXd & data){
+                         bool verbose, Eigen::MatrixXd & data,
+                         bool random_subpixel, Eigen::MatrixXd * normals){
   
   data.conservativeResize(DIM+1, num_points_to_load);
 
@@ -414,6 +529,8 @@ void load_dem_pixel_type(std::string const& file_name,
   // Use int64_t to avoid integer overflow
   std::int64_t num_points = std::int64_t(pix_box.width()) * std::int64_t(pix_box.height());
   double load_ratio = (double)num_points_to_load/std::max(1.0, (double)num_points);
+  if (normals != NULL)
+    normals->resize(DIM, std::min(num_points_to_load, num_points));
 
   bool shift_was_calc = false;
   std::int64_t points_count = 0;
@@ -437,7 +554,10 @@ void load_dem_pixel_type(std::string const& file_name,
       if (h == nodata || std::isnan(h) || std::isinf(h))
         continue;
       
-      vw::Vector2 lonlat = dem_geo.pixel_to_lonlat(vw::Vector2(i,j));
+      vw::Vector2 pix(i, j);
+      if (random_subpixel)
+        dem_random_subpixel(dem, nodata, i, j, h, pix);
+      vw::Vector2 lonlat = dem_geo.pixel_to_lonlat(pix);
 
       // Skip points outside the given box
       if (!lonlat_box.empty() && !lonlat_box.contains(lonlat))
@@ -456,6 +576,11 @@ void load_dem_pixel_type(std::string const& file_name,
       for (std::int64_t row = 0; row < DIM; row++)
         data(row, points_count) = xyz[row] - shift[row];
       data(DIM, points_count) = 1; // Extend to be a homogenous coordinate
+      if (normals != NULL) {
+        vw::Vector3 nrm = dem_normal(dem, dem_geo, nodata, i, j);
+        for (std::int64_t row = 0; row < DIM; row++)
+          (*normals)(row, points_count) = nrm[row];
+      }
 
       points_count++;
     } // end y loop
@@ -467,14 +592,16 @@ void load_dem_pixel_type(std::string const& file_name,
     tpc.report_finished();
 
   data.conservativeResize(Eigen::NoChange, points_count);
-
+  if (normals != NULL)
+    normals->conservativeResize(Eigen::NoChange, points_count);
 }
 
 // Load a DEM
 void load_dem(std::string const& file_name,
               std::int64_t num_points_to_load, vw::BBox2 const& lonlat_box,
               bool calc_shift, vw::Vector3 & shift,
-              bool verbose, Eigen::MatrixXd & data){
+              bool verbose, Eigen::MatrixXd & data,
+              bool random_subpixel, Eigen::MatrixXd * normals){
 
   boost::shared_ptr<vw::DiskImageResource> dem_rsrc(new vw::DiskImageResourceGDAL(file_name));
   vw::ImageFormat image_fmt = dem_rsrc->format();
@@ -485,12 +612,12 @@ void load_dem(std::string const& file_name,
     load_dem_pixel_type<double>(file_name,  
                                 num_points_to_load, lonlat_box,  
                                 calc_shift, shift,  
-                                verbose, data);
+                                verbose, data, random_subpixel, normals);
   }else{
     load_dem_pixel_type<float>(file_name,  
                                num_points_to_load, lonlat_box,  
                                calc_shift, shift,  
-                               verbose, data);
+                               verbose, data, random_subpixel, normals);
   }
 }
 

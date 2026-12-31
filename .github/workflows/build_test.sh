@@ -1,7 +1,9 @@
 #!/bin/bash
 
-# This is run by GitHub Actions to build and test the Mac version of ASP.
-# See docs/building_asp.rst for detailed build commands for ASP and its dependencies.
+# This is run by GitHub Actions to build and test ASP on macOS ARM64, macOS
+# x86_64, and Linux aarch64. What differs between these is set in the platform
+# section below. See docs/building_asp.rst for detailed build commands for ASP
+# and its dependencies.
 
 # Track infrastructure failures separately from test failures.
 # Infrastructure failures (build, packaging) are fatal.
@@ -25,28 +27,70 @@ installDir=$baseDir/install
 packageDir=$baseDir/packages
 testDir=$baseDir/StereoPipelineTest
 
-# Throw an error unless on a Mac
-isMac=$(uname -s | grep Darwin)
-if [ "$isMac" = "" ]; then
-    echo "This script is for Mac only"
-    exit 1
-fi
+# Platform. The ASP dependencies are in the BinaryBuilder release with the given
+# tag, made with save_mac_deps.sh or save_linux_arm_deps.sh. Sometimes the names
+# and versions of these change during development.
+# On Linux uname -m is "aarch64", not "arm64" as on Mac.
+isMac=""
+isMacArm64=""
+isLinux=""
+case "$(uname -s)-$(uname -m)" in
+    Darwin-arm64)
+        echo "Platform: Arm64 Mac"
+        isMac=1
+        isMacArm64=1
+        tag=asp_deps_mac_arm64_v4
+        ;;
+    Darwin-x86_64)
+        echo "Platform: Intel Mac"
+        isMac=1
+        tag=asp_deps_mac_x64_v4
+        ;;
+    Linux-aarch64)
+        echo "Platform: Linux aarch64"
+        isLinux=1
+        tag=asp_deps_linux_arm_v1
+        ;;
+    *)
+        echo "This script is for macOS ARM64, macOS x86_64, and Linux aarch64 only"
+        exit 1
+        ;;
+esac
+envName=asp_deps
 
-# See if this is Arm64 or Intel x64
-isArm64=$(uname -m | grep arm64)
-
-# The ASP dependencies at the location below are updated using the script
-# save_mac_deps.sh. See that script for more info. Sometimes the names and
-# versions of these change during development.
-if [ "$isArm64" != "" ]; then
-    echo "Platform: Arm64 Mac"
-    tag=asp_deps_mac_arm64_v4
-    envName=asp_deps
+# What differs between platforms, other than the steps under isMac and isLinux
+# below. cmakeOpts and elasOpts are arrays, so a multi-word value stays one
+# argument.
+if [ "$isMac" != "" ]; then
+    numProc=10
+    cc_comp=clang
+    cxx_comp=clang++
+    libExt=dylib
+    # No special linker flags needed. The deps tarball provides x86_64 isis libs
+    # and ASP links them with the default toolchain. (The earlier "undefined
+    # isis symbol" failures were an ARCH MISMATCH: the deps tarball had arm64
+    # isis libs that ld silently ignores on the x86_64 runner, caused by a shared
+    # conda pkgs-cache collision at pack time. Fixed by packing the deps with an
+    # isolated x86_64 pkgs cache.)
+    vwCmakeOpts=(-DCMAKE_OSX_DEPLOYMENT_TARGET=10.10)
+    aspCmakeOpts=(-DCMAKE_OSX_DEPLOYMENT_TARGET=10.13)
+    elasOpts=()
+    # Clone with the system git, as conda's libiconv conflicts with it
+    gitCmd=/usr/bin/git
+    testWgetOpts=()
 else
-    echo "Platform: Intel Mac"
-    tag=asp_deps_mac_x64_v4
-    envName=asp_deps
+    numProc=$(nproc)
+    cc_comp=aarch64-conda-linux-gnu-gcc
+    cxx_comp=aarch64-conda-linux-gnu-g++
+    libExt=so
+    # The linker options are set once the env is found
+    gitCmd=git
+    # By the time the test data is fetched the conda env is active, and its wget
+    # cannot verify GitHub's certificate. This is a public tarball, so skip that.
+    testWgetOpts=(--no-check-certificate)
 fi
+echo cc_comp=$cc_comp
+echo cxx_comp=$cxx_comp
 
 # Robustly fetch a conda-pack tarball to a local file, verifying gzip integrity
 # and retrying. A silently partial or failed download otherwise unpacks to an
@@ -76,33 +120,67 @@ fetch_tarball() {
     exit 1
 }
 
-# Fetch and unzip the ASP dependencies
-bbUrl=https://github.com/NeoGeographyToolkit/BinaryBuilder/releases/download/${tag}
-if [ "$isArm64" != "" ]; then
-    # ARM64: conda-pack tarballs (relocatable; the bundled conda-unpack rewrites
-    # the baked prefix on this runner). asp_deps is one part (< 2 GB after
-    # conda-pack); the cat-glob handles 1 or 2 parts if it ever grows past the
-    # GitHub 2 GB asset limit. The python env is a separate conda-pack tarball.
-    # Then re-sign all Mach-O: conda-unpack patches binaries, which invalidates
-    # their code signature, and Apple Silicon SIGKILLs binaries with a bad
-    # signature (exit 137). An ad-hoc codesign fixes it. (Intel does not need
-    # this; x86_64 macOS does not enforce signatures.)
-    # conda is not on PATH this early in build_test.sh, so derive the envs dir
-    # from $HOME (the env-discovery glob below also expects $HOME/*conda3/envs).
-    envParent="$HOME/miniconda3/envs"
-    fetch_tarball ${bbUrl}/asp_deps_p1.tar.gz   asp_deps_p1.tar.gz   required part
-    fetch_tarball ${bbUrl}/asp_deps_p2.tar.gz   asp_deps_p2.tar.gz   optional part # may not exist (single part)
-    fetch_tarball ${bbUrl}/python_isis10.tar.gz python_isis10.tar.gz required
-    mkdir -p "$envParent/asp_deps"
-    if ! cat asp_deps_p*.tar.gz | gzip -t 2>/dev/null; then
-        echo "Error: the asp_deps parts do not form a valid gzip stream"
-        exit 1
+# Unpack a conda-pack tarball, read from stdin, into an env dir, and relocate it
+# with conda-unpack. The tarballs are made with macOS tar, which also stores
+# AppleDouble sidecar files (._name). These extract as real files on Linux, and
+# a stray ._*-DetermineCompiler.cmake aborts every cmake configure, so strip
+# them there. GNU tar also warns about the Apple xattr headers, so tar errors
+# are silenced.
+# Usage: unpack_env <env dir> < tarball
+unpack_env() {
+    local env="$1"
+    mkdir -p "$env"
+    tar xzf - -C "$env" 2>/dev/null
+    if [ "$isLinux" != "" ]; then
+        find "$env" -name '._*' -delete 2>/dev/null
     fi
-    cat asp_deps_p*.tar.gz | tar xzf - -C "$envParent/asp_deps" 2>/dev/null
-    "$envParent/asp_deps/bin/conda-unpack"
-    mkdir -p "$envParent/python_isis10"
-    tar xzf python_isis10.tar.gz -C "$envParent/python_isis10" 2>/dev/null
-    "$envParent/python_isis10/bin/conda-unpack"
+    "$env/bin/conda-unpack"
+}
+
+# Run the unit tests of the current build dir, reported but not fatal. The
+# libraries are found through the library path of each platform.
+# Usage: run_gtest <name> <output file>
+run_gtest() {
+    local name="$1" out="$2"
+    echo Running $name unit tests
+    ( if [ "$isMac" != "" ]; then
+          export DYLD_FALLBACK_LIBRARY_PATH=$envPath/lib
+      else
+          export LD_LIBRARY_PATH=$installDir/lib:$envPath/lib:$LD_LIBRARY_PATH
+      fi
+      export ISISROOT=$envPath
+      export ISISDATA=$HOME/isisdata
+      export PROJ_DATA=$envPath/share/proj
+      export GDAL_DATA=$envPath/share/gdal
+      export PROJ_LIB=$envPath/share/proj
+      make gtest_all ) > $out 2>&1
+    if [ $? -ne 0 ]; then echo "$name unit tests failed"; unit_test_failed=1; fi
+    tail -n 200 $out
+}
+
+# Fetch and unpack the ASP dependencies. These are conda-pack tarballs,
+# relocatable, as the bundled conda-unpack rewrites the baked prefix on this
+# runner. asp_deps may be split into parts under the GitHub 2 GB asset limit,
+# and the cat-glob handles 1 or more parts. The python env is a separate
+# tarball. conda is not on PATH this early, so derive the envs dir from $HOME
+# (the env-discovery glob below also expects $HOME/*conda3/envs).
+bbUrl=https://github.com/NeoGeographyToolkit/BinaryBuilder/releases/download/${tag}
+envParent="$HOME/miniconda3/envs"
+fetch_tarball ${bbUrl}/asp_deps_p1.tar.gz   asp_deps_p1.tar.gz   required part
+fetch_tarball ${bbUrl}/asp_deps_p2.tar.gz   asp_deps_p2.tar.gz   optional part # may not exist (single part)
+fetch_tarball ${bbUrl}/python_isis10.tar.gz python_isis10.tar.gz required
+if ! cat asp_deps_p*.tar.gz | gzip -t 2>/dev/null; then
+    echo "Error: the asp_deps parts do not form a valid gzip stream"
+    exit 1
+fi
+cat asp_deps_p*.tar.gz | unpack_env "$envParent/asp_deps"
+unpack_env "$envParent/python_isis10" < python_isis10.tar.gz
+
+if [ "$isMacArm64" != "" ]; then
+    # Re-sign all Mach-O: conda-unpack patches binaries, which invalidates their
+    # code signature, and Apple Silicon SIGKILLs binaries with a bad signature
+    # (exit 137). An ad-hoc codesign fixes it. x86_64 macOS does not enforce
+    # signatures, and Linux has none.
     for e in asp_deps python_isis10; do
         find "$envParent/$e" -type f \( -name '*.dylib' -o -name '*.so' \) -print0 2>/dev/null \
             | xargs -0 -P8 codesign --force -s - 2>/dev/null
@@ -119,28 +197,20 @@ if [ "$isArm64" != "" ]; then
               [ -n "$v" ] && ln -sf "$v" "$stem.dylib"
           fi
       done )
-else
-    # Intel x64: conda-pack tarballs (relocatable; the bundled conda-unpack
-    # rewrites the baked prefix on this runner). asp_deps is one part (~1.6 GB
-    # < 2 GB after conda-pack); the cat-glob handles 1 or 2 parts if it ever
-    # grows past the GitHub 2 GB asset limit. The python env is a separate
-    # conda-pack tarball.
-    # conda is not on PATH this early in build_test.sh, so derive the envs dir
-    # from $HOME (the env-discovery glob below also expects $HOME/*conda3/envs).
-    envParent="$HOME/miniconda3/envs"
-    fetch_tarball ${bbUrl}/asp_deps_p1.tar.gz   asp_deps_p1.tar.gz   required part
-    fetch_tarball ${bbUrl}/asp_deps_p2.tar.gz   asp_deps_p2.tar.gz   optional part # may not exist (single part)
-    fetch_tarball ${bbUrl}/python_isis10.tar.gz python_isis10.tar.gz required
-    mkdir -p "$envParent/asp_deps"
-    if ! cat asp_deps_p*.tar.gz | gzip -t 2>/dev/null; then
-        echo "Error: the asp_deps parts do not form a valid gzip stream"
-        exit 1
+fi
+
+# Optional overlay: libraries rebuilt after the tarball was packed, untarred on
+# top of the env. It goes away when the tarball is next repacked.
+if fetch_tarball ${bbUrl}/asp_deps_overlay.tar.gz asp_deps_overlay.tar.gz optional; then
+    echo "Applying asp_deps_overlay.tar.gz"
+    tar xzf asp_deps_overlay.tar.gz -C "$envParent/asp_deps" 2>/dev/null
+    cat "$envParent/asp_deps/share/asp_deps_overlay/manifest.txt"
+    # Re-sign the overlaid libraries, as for the rest of the env on Arm64
+    if [ "$isMacArm64" != "" ]; then
+        for f in $(tar tzf asp_deps_overlay.tar.gz | grep '\.dylib$'); do
+            [ -L "$envParent/asp_deps/$f" ] || codesign --force -s - "$envParent/asp_deps/$f"
+        done
     fi
-    cat asp_deps_p*.tar.gz | tar xzf - -C "$envParent/asp_deps" 2>/dev/null
-    "$envParent/asp_deps/bin/conda-unpack"
-    mkdir -p "$envParent/python_isis10"
-    tar xzf python_isis10.tar.gz -C "$envParent/python_isis10" 2>/dev/null
-    "$envParent/python_isis10/bin/conda-unpack"
 fi
 
 # Sanity-check the python env actually populated. An empty env here is exactly
@@ -150,6 +220,8 @@ if [ ! -x "$envParent/python_isis10/bin/python" ]; then
     echo "Error: python_isis10 env is missing bin/python after unpack"
     exit 1
 fi
+# Free the disk taken by the dependency tarballs, now unpacked
+rm -f asp_deps_p*.tar.gz python_isis10.tar.gz asp_deps_overlay.tar.gz
 
 # The env can be in miniconda3 or anaconda3
 envPath=$(ls -d $HOME/*conda3/envs/${envName})
@@ -158,53 +230,51 @@ if [ ! -d "$envPath" ]; then
     exit 1
 fi
 
-# Check a representative lib from each asp_* dep package is the host arch (a
-# wrong-arch dylib is silently ignored by ld and later looks like undefined
-# symbols). Check all, not just isis - they share a build string across arches.
-wantArch=$(uname -m); [ "$wantArch" = "arm64" ] || wantArch="x86_64"
-archCheckLibs="lib/libcore.dylib lib/libtexture_reconstruction.dylib lib/libmveCore.dylib lib/libtheia.dylib lib/libale.dylib lib/csmplugins/libusgscsm.dylib"
-for rel in $archCheckLibs; do
-    [ -e "$envPath/$rel" ] || continue
-    gotArch=$(lipo -archs "$envPath/$rel" 2>/dev/null)
-    case " $gotArch " in
-        *" $wantArch "*) echo "Deps arch OK: $rel=[$gotArch], host=$wantArch" ;;
-        *) echo "Error: DEPS TARBALL ARCH MISMATCH - $rel is [$gotArch] but host is $wantArch."
-           echo "Re-pack with an isolated CONDA_PKGS_DIRS, force-reinstalling all asp_* packages."
-           exit 1 ;;
-    esac
-done
+if [ "$isLinux" != "" ]; then
+    # Linker: conda ISIS leaves some symbols ASP references (e.g.
+    # Isis::FileName::expanded()) undefined in libisis (resolved at runtime). On
+    # Linux .so undefined symbols are allowed by default, but pass the GNU flag
+    # explicitly, plus -lfmt -lm -L for the ASP cmake ABI probe.
+    LF="-Wl,--allow-shlib-undefined -lfmt -lm -L$envPath/lib"
+    vwCmakeOpts=(-DCMAKE_SHARED_LINKER_FLAGS="$LF" -DCMAKE_EXE_LINKER_FLAGS="$LF")
+    aspCmakeOpts=("${vwCmakeOpts[@]}")
+fi
+
+# On Mac, check a representative lib from each asp_* dep package is the host
+# arch (a wrong-arch dylib is silently ignored by ld and later looks like
+# undefined symbols). Check all, not just isis, as they share a build string
+# across arches.
+if [ "$isMac" != "" ]; then
+    wantArch=$(uname -m); [ "$wantArch" = "arm64" ] || wantArch="x86_64"
+    archCheckLibs="lib/libcore.dylib lib/libtexture_reconstruction.dylib lib/libmveCore.dylib lib/libtheia.dylib lib/libale.dylib lib/csmplugins/libusgscsm.dylib"
+    for rel in $archCheckLibs; do
+        [ -e "$envPath/$rel" ] || continue
+        gotArch=$(lipo -archs "$envPath/$rel" 2>/dev/null)
+        case " $gotArch " in
+            *" $wantArch "*) echo "Deps arch OK: $rel=[$gotArch], host=$wantArch" ;;
+            *) echo "Error: DEPS TARBALL ARCH MISMATCH - $rel is [$gotArch] but host is $wantArch."
+               echo "Re-pack with an isolated CONDA_PKGS_DIRS, force-reinstalling all asp_* packages."
+               exit 1 ;;
+        esac
+    done
+fi
 
 export PATH=$envPath/bin:$PATH
 
 # Activate the env. conda may not be on PATH this early (the workflow does not run
-# setup-miniconda before build_test.sh), and the deps env is conda-pack relocated,
+# setup-miniconda before this script), and the deps env is conda-pack relocated,
 # so use the env's own activate script. This sets CONDA_PREFIX and the compiler
 # environment - the conda clang wrapper needs CONDA_PREFIX to find its sysroot and
 # headers, otherwise cmake's compiler checks (exp2, log2, ...) fail and the build
 # cannot configure.
 source "$envPath/bin/activate"
 
-# No special linker flags needed. The deps tarball provides x86_64 isis libs and
-# ASP links them with the default toolchain. (The earlier "undefined isis symbol"
-# failures were an ARCH MISMATCH: the deps tarball had arm64 isis libs that ld
-# silently ignores on this x86_64 runner - caused by a shared conda pkgs-cache
-# collision at pack time. Fixed by packing the deps with an isolated x86_64
-# pkgs cache. See env_update_06_2026_mac_intel.sh.)
-cmake_opts=""
-
-# Set up the compiler
-if [ "$(uname)" = "Darwin" ]; then
-    cc_comp=clang
-    cxx_comp=clang++
-else
-    cc_comp=x86_64-conda-linux-gnu-gcc
-    cxx_comp=x86_64-conda-linux-gnu-g++
+# Build libelas from source. The asp_deps tarball does not ship elas (the old
+# code used x86 SSE intrinsics, ported to ARM via sse2neon).
+if [ "$isLinux" != "" ]; then
+    elasOpts=(-DCMAKE_C_COMPILER=${envPath}/bin/$cc_comp
+              -DCMAKE_CXX_COMPILER=${envPath}/bin/$cxx_comp)
 fi
-echo cc_comp=$cc_comp
-echo cxx_comp=$cxx_comp
-
-# Build libelas from source. The asp_deps tarball does not ship elas on Mac
-# ARM64 (the old code used x86 SSE intrinsics).
 mkdir -p $baseDir
 cd $baseDir
 git clone https://github.com/NeoGeographyToolkit/libelas.git
@@ -212,10 +282,11 @@ cd libelas
 mkdir -p build
 cd build
 $envPath/bin/cmake ..                                      \
-  -DTIFF_LIBRARY_RELEASE=$envPath/lib/libtiff.dylib        \
+  -DTIFF_LIBRARY_RELEASE=$envPath/lib/libtiff.$libExt      \
   -DTIFF_INCLUDE_DIR=$envPath/include                      \
+  "${elasOpts[@]}"                                         \
   -DCMAKE_CXX_FLAGS=-I$envPath/include
-make -j10
+make -j$numProc
 ans=$?
 if [ "$ans" -ne 0 ]; then
     echo "Error: libelas build failed"
@@ -233,13 +304,12 @@ mkdir -p build
 cd build
 $envPath/bin/cmake ..                             \
   -DASP_DEPS_DIR=$envPath                         \
-  -DCMAKE_OSX_DEPLOYMENT_TARGET=10.10             \
   -DCMAKE_INSTALL_PREFIX=$installDir              \
   -DCMAKE_C_COMPILER=${envPath}/bin/$cc_comp      \
   -DCMAKE_CXX_COMPILER=${envPath}/bin/$cxx_comp   \
-  $cmake_opts
+  "${vwCmakeOpts[@]}"
 echo Building VisionWorkbench
-make -j10 install > /dev/null 2>&1 # this is too verbose
+make -j$numProc install > /dev/null 2>&1 # this is too verbose
 
 # Log of the build, for inspection, in case it fails.
 # This will resume from earlier.
@@ -248,17 +318,8 @@ make install > $out_build_vw 2>&1
 tail -n 500 $out_build_vw
 echo Log of VW build will be saved with the artifacts in $(basename $out_build_vw)
 
-# Run the VisionWorkbench unit tests. Reported, not fatal to the build.
-echo Running VisionWorkbench unit tests
 out_gtest_vw=$(pwd)/output_gtest_vw.txt
-( export DYLD_FALLBACK_LIBRARY_PATH=$envPath/lib
-  export ISISROOT=$envPath
-  export PROJ_DATA=$envPath/share/proj
-  export GDAL_DATA=$envPath/share/gdal
-  export PROJ_LIB=$envPath/share/proj
-  make gtest_all ) > $out_gtest_vw 2>&1
-if [ $? -ne 0 ]; then echo "VisionWorkbench unit tests failed"; unit_test_failed=1; fi
-tail -n 200 $out_gtest_vw
+run_gtest VisionWorkbench $out_gtest_vw
 
 # Build StereoPipeline
 cd $aspRepoDir
@@ -266,14 +327,13 @@ mkdir -p build
 cd build
 $envPath/bin/cmake ..                             \
   -DASP_DEPS_DIR=$envPath                         \
-  -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13             \
   -DCMAKE_INSTALL_PREFIX=$installDir              \
   -DVISIONWORKBENCH_INSTALL_DIR=$installDir       \
   -DCMAKE_C_COMPILER=${envPath}/bin/$cc_comp      \
   -DCMAKE_CXX_COMPILER=${envPath}/bin/$cxx_comp   \
-   $cmake_opts
+  "${aspCmakeOpts[@]}"
 echo Building StereoPipeline
-make -j10 install > /dev/null 2>&1 # this is too verbose
+make -j$numProc install > /dev/null 2>&1 # this is too verbose
 ans=$?
 if [ "$ans" -ne 0 ]; then
     echo "Error: StereoPipeline build failed"
@@ -286,34 +346,23 @@ make install > $out_build_asp 2>&1
 tail -n 500 $out_build_asp
 echo Log of ASP build will be saved with the artifacts in $(basename $out_build_asp)
 
-# Run the StereoPipeline unit tests. Reported, not fatal to the build.
-echo Running StereoPipeline unit tests
 out_gtest_asp=$(pwd)/output_gtest_asp.txt
-( export DYLD_FALLBACK_LIBRARY_PATH=$envPath/lib
-  export ISISROOT=$envPath
-  export ISISDATA=$HOME/isisdata
-  export PROJ_DATA=$envPath/share/proj
-  export GDAL_DATA=$envPath/share/gdal
-  export PROJ_LIB=$envPath/share/proj
-  make gtest_all ) > $out_gtest_asp 2>&1
-if [ $? -ne 0 ]; then echo "StereoPipeline unit tests failed"; unit_test_failed=1; fi
-tail -n 200 $out_gtest_asp
+run_gtest StereoPipeline $out_gtest_asp
 
-# Bugfix for duplicate LC_PATH failure. Wipe all values of LC_PATH.
-for lib in $installDir/lib/*dylib; do
-    for f in $(otool -l $lib | grep -A 3 LC_RPATH | grep path | awk '{print $2}'); do
-        install_name_tool -delete_rpath  $f $lib
+if [ "$isMac" != "" ]; then
+    # Bugfix for duplicate LC_PATH failure. Wipe all values of LC_PATH.
+    for lib in $installDir/lib/*dylib; do
+        for f in $(otool -l $lib | grep -A 3 LC_RPATH | grep path | awk '{print $2}'); do
+            install_name_tool -delete_rpath  $f $lib
+        done
     done
-done
-export DYLD_LIBRARY_PATH=$installDir/lib:$DYLD_LIBRARY_PATH
+    export DYLD_LIBRARY_PATH=$installDir/lib:$DYLD_LIBRARY_PATH
+fi
 
-# Package with BinaryBuilder. The Mac Arm and Mac x64 use
-# different paths to the python environment.
+# Package with BinaryBuilder
 echo Packaging the build
 cd $baseDir
-# Clone BinaryBuilder BEFORE setting DYLD_LIBRARY_PATH to include conda
-# libs, as conda's libiconv conflicts with system git.
-/usr/bin/git clone https://github.com/NeoGeographyToolkit/BinaryBuilder
+$gitCmd clone https://github.com/NeoGeographyToolkit/BinaryBuilder
 cd BinaryBuilder
 num=$(ls -d $HOME/*conda3/envs/python* | wc -l)
 # Must have exactly one python env
@@ -321,16 +370,20 @@ if [ "$num" -ne 1 ]; then
     echo "Error: Expected exactly one python env, found $num"
     exit 1
 fi
-export ISISROOT=$envPath # needed for Mac Arm
-# Do not add $envPath/lib to DYLD_LIBRARY_PATH. Conda's libiconv and ICU libs
-# shadow system frameworks and crash CoreFoundation (Qt6 static init dies with
-# "unrecognized selector" in CFStringGetFileSystemRepresentation on Sequoia).
-# Use DYLD_FALLBACK_LIBRARY_PATH instead - it only kicks in when rpath/install_name
-# lookup fails, so system libs are never shadowed.
-export DYLD_FALLBACK_LIBRARY_PATH=$envPath/lib
-# Qt6 crashes on macOS 15 during os version check in its static initializer.
-# SYSTEM_VERSION_COMPAT=1 tells macOS to report version in a compatible way.
-export SYSTEM_VERSION_COMPAT=1
+export ISISROOT=$envPath
+if [ "$isMac" != "" ]; then
+    # Do not add $envPath/lib to DYLD_LIBRARY_PATH. Conda's libiconv and ICU libs
+    # shadow system frameworks and crash CoreFoundation (Qt6 static init dies with
+    # "unrecognized selector" in CFStringGetFileSystemRepresentation on Sequoia).
+    # Use DYLD_FALLBACK_LIBRARY_PATH instead - it only kicks in when rpath/install_name
+    # lookup fails, so system libs are never shadowed.
+    export DYLD_FALLBACK_LIBRARY_PATH=$envPath/lib
+    # Qt6 crashes on macOS 15 during os version check in its static initializer.
+    # SYSTEM_VERSION_COMPAT=1 tells macOS to report version in a compatible way.
+    export SYSTEM_VERSION_COMPAT=1
+else
+    export LD_LIBRARY_PATH=$installDir/lib:$envPath/lib:$LD_LIBRARY_PATH
+fi
 ./make-dist.py $installDir \
   --asp-deps-dir $envPath  \
   --python-env $(ls -d $HOME/*conda3/envs/python*)
@@ -377,7 +430,7 @@ echo Testing the build.
 testUrl=https://github.com/NeoGeographyToolkit/StereoPipelineTest/releases/download/0.0.1/StereoPipelineTest.tar
 for i in 1 2 3 4; do
     rm -f StereoPipelineTest.tar
-    if wget --tries=5 --timeout=30 -O StereoPipelineTest.tar "$testUrl" 2>/dev/null \
+    if wget --tries=5 --timeout=30 "${testWgetOpts[@]}" -O StereoPipelineTest.tar "$testUrl" 2>/dev/null \
          && [ -s StereoPipelineTest.tar ] && tar tf StereoPipelineTest.tar > /dev/null 2>&1; then
         break
     fi
@@ -389,6 +442,8 @@ if [ ! -f "StereoPipelineTest.tar" ] || ! tar tf StereoPipelineTest.tar > /dev/n
     build_failed=1
 fi
 tar xf StereoPipelineTest.tar > /dev/null 2>&1
+# Free the tarball after extraction, to save runner disk
+rm -f StereoPipelineTest.tar
 
 # Note: If the test results change, a new tarball with latest scripts and test
 # results must be uploaded. That is done by running the script:
@@ -409,7 +464,7 @@ cd $testDir
 reportFile=$(pwd)/output_test.txt
 rm -f $reportFile
 ans=0
-for d in ss*; do 
+for d in ss*; do
     # Skip unless a directory
     if [ ! -d "$d" ]; then continue; fi
 
@@ -427,7 +482,7 @@ done
 echo ans is $ans
 
 # Set the test status. This is parsed after the build is downloaded.
-echo test_status $ans >> $reportFile 
+echo test_status $ans >> $reportFile
 
 if [ "$ans" -eq 0 ]; then
     echo "All tests passed"
@@ -438,8 +493,8 @@ fi
 
 # Create the artifacts dir that will be saved
 mkdir -p $packageDir
-    
-# Save the resulting test results as part of the artifacts. See above for how 
+
+# Save the resulting test results as part of the artifacts. See above for how
 # to use this to update the test results in the cloud.
 echo Copying the build
 (cd $testDir/..; tar cf $packageDir/$(basename $testDir).tar $(basename $testDir))
